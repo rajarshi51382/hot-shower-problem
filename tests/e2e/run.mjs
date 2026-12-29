@@ -182,7 +182,7 @@ for (const vp of VIEWPORTS) {
     const native=e=>e.matches('a[href],button,input,select,textarea,summary');
     // A visible native control must be reachable even if someone set tabindex=-1 on it (that is the bug
     // to catch); other elements with tabindex=-1 are focus targets for scripts, not Tab stops.
-    const els=[...document.querySelectorAll(sel)].filter(e=>(native(e)||e.getAttribute('tabindex')!=='-1')&&e.getClientRects().length&&!e.closest('fieldset:disabled,[inert]'));
+    const els=[...document.querySelectorAll(sel)].filter(e=>(native(e)||e.getAttribute('tabindex')!=='-1')&&e.getClientRects().length&&!e.closest('fieldset:disabled,[inert]')&&!(e.closest('details:not([open])')&&!e.matches('details:not([open]) > summary')));
     const keys=new Set();els.forEach((e,i)=>{const k=e.type==='radio'?'radio:'+e.name:'stop:'+i;e.dataset.e2eStop=k;keys.add(k)});
     return [...keys]})()`);
   const seen = new Map();
