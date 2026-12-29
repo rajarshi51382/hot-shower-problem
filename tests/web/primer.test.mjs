@@ -1,4 +1,4 @@
-// Run: node --test tests/primer/primer.test.mjs
+// Run: node --test "tests/web/*.test.mjs"
 import test from "node:test";
 import assert from "node:assert/strict";
 import { STEPS, SCENES, STOPS, NEEDED, DAMAGED, arrives, lastStop, sceneFor, outcomeText, mount, SAFETY } from "../../web/js/primer.js";
