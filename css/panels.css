@@ -36,8 +36,8 @@
 /* sensitivity chart */
 .sens-svg { display: block; width: 100%; height: auto; background: var(--p-bg); font-family: inherit; }
 .sens-frame { fill: none; stroke: var(--p-slate); stroke-width: 1; }
-.sens-tick { fill: var(--p-slate); font-size: 11px; }
-.sens-axis { fill: var(--p-slate); font-size: 11px; font-weight: 600; }
+.sens-tick { fill: var(--p-slate); font-size: 12px; }
+.sens-axis { fill: var(--p-slate); font-size: 12px; font-weight: 600; }
 .sens-grid { stroke: #e6e8ea; stroke-width: 1; }
 .sens-ref { stroke: #9aa3ab; stroke-width: 1; stroke-dasharray: 4 3; }
 .sens-you { stroke: var(--p-slate); stroke-width: 1; stroke-dasharray: 2 2; }
