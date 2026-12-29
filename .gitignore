@@ -6,3 +6,6 @@ __pycache__/
 .claude/
 .env
 *.egg-info/
+
+# written by "uv run" (scripts/check-final-data.mjs runs the contract tests that way)
+uv.lock
