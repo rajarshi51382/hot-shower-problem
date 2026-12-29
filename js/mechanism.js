@@ -34,7 +34,7 @@ export async function mount(element, store) {
   } catch (err) {
     element.textContent = 'The heat-effect switch could not be loaded.';
     console.error('mechanism.js: data load failed', err);
-    return;
+    return () => {};
   }
   const ids = index.mechanisms;
   const name = `mech-${Math.random().toString(36).slice(2, 8)}`;
