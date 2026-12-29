@@ -38,13 +38,6 @@ export function findCurve(map, mechanism, kBlockPct) {
 }
 
 /**
- * Outcome for one nerve. Rules (Q11): arrives only if tempC < failure_temp_c,
- * equal counts as fails; conducts_to_max always arrives; fails_at_min always fails.
- * Returns { arrives, status, failureTempC, marginC, marginIsLowerBound }.
- * marginC > 0 means degrees of warming left before failure;
- * marginC <= 0 means degrees of cooling needed to restore the signal.
- */
-/**
  * Simulated result from the arrives grid, if the data has one:
  * map.temps_c plus curve.arrives[loss index][temperature index]. Otherwise undefined.
  */
@@ -56,6 +49,15 @@ export function gridArrives(map, curve, lossPct, tempC) {
   return typeof v === 'boolean' ? v : undefined;
 }
 
+/** The coolest tested temperature above tempC where the grid says the signal fails, or null. */
+export function nextGridFailure(map, curve, lossPct, tempC) {
+  if (!curve?.arrives || !Array.isArray(map.temps_c)) return null;
+  const row = curve.arrives[map.loss_pct.indexOf(lossPct)];
+  if (!row) return null;
+  const ti = map.temps_c.findIndex((t, i) => t > tempC + 1e-6 && row[i] === false);
+  return ti < 0 ? null : map.temps_c[ti];
+}
+
 /**
  * Outcome for one nerve. The simulated arrives grid decides when present, because the
  * signal can fail, briefly get through again, and fail again above failure_temp_c (the
@@ -63,7 +65,11 @@ export function gridArrives(map, curve, lossPct, tempC) {
  * arrives only if tempC < failure_temp_c, equal fails; conducts_to_max always arrives;
  * fails_at_min always fails.
  * Returns { arrives, status, failureTempC, marginC, marginIsLowerBound, returnsAbove }.
- * returnsAbove: the signal arrives here although it already failed at a cooler temperature.
+ * returnsAbove: the signal arrives here although it already failed at a cooler temperature;
+ * then failsAgainAtC is the next hotter tested temperature where it fails, or null if it
+ * gets through all the way to the hottest temperature tested.
+ * marginC > 0 means degrees of warming left before failure;
+ * marginC <= 0 means degrees of cooling needed to restore the signal.
  */
 export function outcome(map, curve, lossPct, tempC) {
   const i = map.loss_pct.indexOf(lossPct);
@@ -76,10 +82,14 @@ export function outcome(map, curve, lossPct, tempC) {
     return { arrives: sim ?? true, status, failureTempC: null, marginC: tMax - tempC, marginIsLowerBound: true, returnsAbove: false };
   }
   if (status === 'fails_at_min') {
-    return { arrives: sim ?? false, status, failureTempC: null, marginC: tMin - tempC, marginIsLowerBound: true, returnsAbove: !!sim };
+    const back = !!sim;
+    return { arrives: sim ?? false, status, failureTempC: null, marginC: tMin - tempC, marginIsLowerBound: true,
+      returnsAbove: back, failsAgainAtC: back ? nextGridFailure(map, curve, lossPct, tempC) : null };
   }
   const arrives = sim ?? tempC < ft;
-  return { arrives, status, failureTempC: ft, marginC: ft - tempC, marginIsLowerBound: false, returnsAbove: arrives && tempC >= ft };
+  const back = arrives && tempC >= ft;
+  return { arrives, status, failureTempC: ft, marginC: ft - tempC, marginIsLowerBound: false,
+    returnsAbove: back, failsAgainAtC: back ? nextGridFailure(map, curve, lossPct, tempC) : null };
 }
 
 const fmt = x => (Math.round(x * 10) / 10).toFixed(1);
@@ -112,7 +122,9 @@ export function describe(o, tempC, map) {
   if (o.returnsAbove) {
     const first = o.failureTempC != null ? `${fmt(o.failureTempC)} °C` : `${fmt(tMin)} °C, the coolest temperature tested`;
     return `The signal arrives here, but only just: this nerve first fails at ${first}. ` +
-      'In a narrow band above that, the model lets the signal through again before it fails for good.';
+      (o.failsAgainAtC != null
+        ? `In a narrow band above that, the model lets the signal through again; it fails again at ${fmt(o.failsAgainAtC)} °C.`
+        : `Above that, the model lets the signal through again, all the way up to ${fmt(tMax)} °C, the hottest temperature tested.`);
   }
   if (o.arrives) {
     return `The signal arrives. This nerve fails at ${fmtFail(o.failureTempC, o.marginC)} °C, ` +
@@ -294,7 +306,7 @@ export async function mount(element, store) {
     <p class="map-hint">Myelin is stripped from three neighboring segments of the nerve; the number is the share stripped from each of them. Click or tap the map to move your nerve (drag sideways to change the damage). With the map focused, arrow keys change damage (left, right) and temperature (up, down). The gray band marks one degree of warming, from 37 to 38 °C. The bold line is your potassium-block setting; thin dashed lines show the others.</p>
     <div class="map-plot"></div>
     <p class="map-status"></p>
-    <p class="map-return-note" hidden>Small rings above the line mark settings where the model lets the signal through again, in a narrow band, before it fails for good.</p>`;
+    <p class="map-return-note" hidden>Small rings above the line mark settings where the model lets the signal through again after it first failed.</p>`;
   const plot = element.querySelector('.map-plot');
   const statusEl = element.querySelector('.map-status');
 
