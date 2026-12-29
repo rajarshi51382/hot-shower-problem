@@ -1,1 +1,99 @@
-/* evidence.css: owned by its task, see the board */
+/* Evidence panel. Matches and mismatches get the same size and weight. */
+
+.evidence {
+  color: var(--ink);
+}
+
+.evidence__summary {
+  font-weight: 600;
+}
+
+.evidence-group {
+  margin-top: 1.5rem;
+}
+
+.evidence-group__title {
+  margin: 0 0 0.75rem;
+  font-size: 1.15rem;
+}
+
+.evidence-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence-check {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--slate);
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+
+.evidence-check--fail {
+  border-top-color: var(--red);
+}
+
+.evidence-check--reported {
+  border-top-style: dashed;
+}
+
+.evidence-check--published {
+  border-top: 1px solid var(--line);
+}
+
+.evidence-check__finding {
+  margin-top: 0;
+  font-weight: 600;
+}
+
+.evidence-check__source {
+  margin-bottom: 0;
+}
+
+.evidence-check__status {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.evidence-check--fail .evidence-check__status {
+  color: var(--red);
+}
+
+.evidence-check__title {
+  margin: 0.25rem 0 0.75rem;
+  font-size: 1rem;
+}
+
+.evidence-check__details summary {
+  padding: 0.4rem 0;
+  cursor: pointer;
+}
+
+.evidence-check__facts {
+  margin: 0;
+}
+
+.evidence-check__facts dt {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.evidence-check__facts dd {
+  margin: 0 0 0.6rem;
+}
+
+.evidence-limits {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.evidence-limits li + li {
+  margin-top: 0.4rem;
+}
