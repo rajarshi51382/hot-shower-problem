@@ -7,16 +7,16 @@ const INDEX_URL = new URL('../data/traces/index.json', import.meta.url);
 // Plain-language text for known mechanisms. Unknown ids still get a button.
 export const MECHANISM_TEXT = {
   all: {
-    label: 'All heat effects',
-    detail: 'Heat speeds up every channel at once, as in a real nerve.',
+    label: 'Everything',
+    detail: 'Heat acts on every temperature-sensitive part of the model.',
   },
   na_inactivation: {
-    label: 'Sodium shut-off only',
-    detail: 'Heat only makes sodium channels close sooner, cutting each signal short.',
+    label: 'Sodium channels shutting off',
+    detail: 'Sodium channels drive the signal. Heat makes them shut off sooner.',
   },
   k_channels: {
-    label: 'Potassium only',
-    detail: 'Heat only speeds up potassium channels, which leak the signal away.',
+    label: 'Potassium channels',
+    detail: 'Potassium channels help end the signal. Heat makes them respond faster.',
   },
 };
 
@@ -42,8 +42,8 @@ export async function mount(element, store) {
   element.innerHTML = `
     <fieldset class="panel-fieldset">
       <legend class="panel-title">Which heat effect?</legend>
-      <p class="panel-intro">Scientists still argue about how warmth stops a damaged nerve.
-        Let heat act on one kind of channel at a time and watch the map move.</p>
+      <p class="panel-intro">Warming changes several parts of a nerve at once.
+        Let heat act on one part at a time to see how much each contributes in this model.</p>
       <div class="mech-options"></div>
     </fieldset>
     <p class="panel-note" aria-live="polite"></p>`;
@@ -71,7 +71,7 @@ export async function mount(element, store) {
       input.closest('.mech-option').classList.toggle('is-selected', input.checked);
     }
     note.textContent = cur === 'all' || !ids.includes(cur) ? ''
-      : `Showing only: ${textFor(cur).label.toLowerCase()}. Real nerves feel all effects together.`;
+      : `Showing heat acting on ${textFor(cur).label.toLowerCase()}. In a real nerve, warming changes all of these together.`;
   };
   render();
   return store.subscribe(render);
