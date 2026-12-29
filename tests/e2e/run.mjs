@@ -1,5 +1,7 @@
 // T13 — Browser checks for the whole page: phone and laptop sizes, keyboard focus,
-// reduced motion, touch scrolling, sample-data label and console errors.
+// reduced motion, touch scrolling, sample-data label and console errors; and, so a restyle
+// cannot quietly break them: nothing loaded from other sites, no photos or generated images,
+// readable text contrast and size, content not left hidden by scroll effects, and a 320 px reflow.
 //
 // Run:   node tests/e2e/run.mjs            (uses installed Chrome; no npm packages)
 //        CHROME=/path/to/chrome node tests/e2e/run.mjs
@@ -89,7 +91,7 @@ await new Promise((ok, no) => {
   ws.onopen = () => { clearTimeout(t); ok(); };
   ws.onerror = () => { clearTimeout(t); no(new Error('DevTools connection failed')); };
 });
-let seq = 0; const pending = new Map(); let consoleErrors = [];
+let seq = 0; const pending = new Map(); let consoleErrors = []; let requests = [];
 // A component file that is not written yet, allowed with --allow-missing: main.js asks for it and gets a 404.
 const MISSING_OK = /\/js\/[a-z]+\.js$/;
 ws.onmessage = m => {
@@ -101,6 +103,8 @@ ws.onmessage = m => {
     const { url, status } = d.params.response;
     if (!(ALLOW_MISSING && status === 404 && MISSING_OK.test(url))) consoleErrors.push(`HTTP ${status} ${url}`);
   }
+  if (d.method === 'Network.requestWillBeSent') requests.push(d.params.request.url);
+  if (d.method === 'Network.responseReceived') requests.push({ url: d.params.response.url, mime: d.params.response.mimeType, type: d.params.type });
   if (d.method === 'Network.loadingFailed' && !d.params.canceled) consoleErrors.push(`load failed: ${d.params.errorText}`);
   if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); }
 };
@@ -123,7 +127,7 @@ const check = (viewport, name, pass, detail = '') => results.push({ viewport, na
 const skip = (viewport, name, detail) => results.push({ viewport, name, pass: true, skipped: true, detail });
 
 async function load(vp, { reducedMotion = false } = {}) {
-  consoleErrors = [];
+  consoleErrors = []; requests = [];
   await send('Emulation.setDeviceMetricsOverride', { width: vp.width, height: vp.height, deviceScaleFactor: vp.scale, mobile: vp.mobile });
   await send('Emulation.setTouchEmulationEnabled', { enabled: vp.mobile, maxTouchPoints: vp.mobile ? 1 : 0 });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reducedMotion ? 'reduce' : 'no-preference' }] });
@@ -193,6 +197,50 @@ for (const vp of VIEWPORTS) {
   check(vp.name, 'every Tab stop is reachable', expected.length > 0 && missed.length === 0,
     expected.length ? `${expected.length - missed.length} of ${expected.length} reached${missed.length ? `; not reached: ${missedLabels.slice(0, 5).join(', ')}` : ''}` : 'no focusable controls on the page');
   check(vp.name, 'visible focus ring on every focused element', noRing.length === 0, noRing.map(x => x.label).slice(0, 5).join(', '));
+
+  // 8. nothing from other sites: the page must work offline from its own folder
+  const own = new URL(BASE).origin;
+  const foreign = [...new Set(requests.filter(r => typeof r === 'string').filter(u => !/^(data|blob|about):/.test(u) && new URL(u).origin !== own))];
+  check(vp.name, 'nothing loaded from other sites', foreign.length === 0, foreign.slice(0, 5).join(', '));
+  // 9. no photos or generated pictures: every image is SVG drawn by us (team rule for the revamp)
+  const raster = [...new Set(requests.filter(r => typeof r === 'object' && /^image\//.test(r.mime) && r.mime !== 'image/svg+xml').map(r => r.url.replace(own, '')))];
+  const cssRaster = await ev(`[...document.querySelectorAll('*')].flatMap(e=>{const b=getComputedStyle(e).backgroundImage;return [...b.matchAll(/url\\("?([^")]+)"?\\)/g)].map(m=>m[1])}).filter(u=>!/\\.svg(\\?|#|$)|^data:image\\/svg/.test(u))`);
+  const rasters = [...new Set([...raster, ...cssRaster])];
+  check(vp.name, 'no photos or generated images (SVG only)', rasters.length === 0, rasters.slice(0, 5).join(', '));
+  // 10-12 need every scroll-triggered effect to have run: scroll through the page first.
+  await ev(`(async()=>{const h=document.documentElement.scrollHeight;for(let y=0;y<=h;y+=Math.max(200,innerHeight/2)){scrollTo(0,y);await new Promise(r=>setTimeout(r,60))}scrollTo(0,0)})()`);
+  await sleep(1500);
+  // 10. nothing left invisible: text that a reader should see is not stuck at opacity 0 or hidden by a reveal effect
+  const ghosts = await ev(`(()=>{const out=[];for(const e of document.querySelectorAll('main *, header *, footer *')){
+    if(!e.childNodes.length||![...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()))continue;
+    if(e.closest('[hidden],[aria-hidden="true"],.visually-hidden,.sr-only,details:not([open])'))continue;
+    if(!e.getClientRects().length)continue;
+    let o=1,el=e;while(el&&el!==document.documentElement){const s=getComputedStyle(el);o*=parseFloat(s.opacity);if(s.visibility==='hidden'){o=0;break}el=el.parentElement}
+    if(o<0.2)out.push((e.closest('section[id]')?.id||'page')+':'+e.tagName+':'+e.textContent.trim().slice(0,30))}return out.slice(0,8)})()`);
+  check(vp.name, 'no text left invisible after scrolling', ghosts.length === 0, ghosts.join(', '));
+  // 11. text contrast meets WCAG AA (4.5:1, or 3:1 for large text) on a solid background.
+  // Text over a picture or gradient cannot be measured this way; it is listed, not failed.
+  const contrast = await ev(`(()=>{const parse=c=>{const m=c.match(/rgba?\\(([^)]+)\\)/);if(!m)return null;const p=m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number);return {r:p[0],g:p[1],b:p[2],a:p.length>3?p[3]:1}};
+    const lum=c=>{const f=v=>{v/=255;return v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4};return 0.2126*f(c.r)+0.7152*f(c.g)+0.0722*f(c.b)};
+    const over=(t,b)=>({r:t.r*t.a+b.r*(1-t.a),g:t.g*t.a+b.g*(1-t.a),b:t.b*t.a+b.b*(1-t.a),a:1});
+    const bgOf=e=>{const layers=[];for(let el=e;el;el=el.parentElement){const s=getComputedStyle(el);if(s.backgroundImage!=='none')return null;const c=parse(s.backgroundColor);if(c&&c.a>0){layers.push(c);if(c.a>=1)break}}
+      let bg={r:255,g:255,b:255,a:1};for(const c of layers.reverse())bg=over(c,bg);return bg};
+    const bad=[],unknown=[];for(const e of document.querySelectorAll('body *')){
+      if(!e.getClientRects().length||![...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()))continue;
+      if(e.closest('[hidden],[aria-hidden="true"],svg'))continue;
+      const s=getComputedStyle(e);const bg=bgOf(e);const label=(e.closest('section[id]')?.id||'page')+':'+e.tagName+':'+e.textContent.trim().slice(0,25);
+      if(!bg){unknown.push(label);continue}
+      let fg=parse(s.color);let op=1;for(let el=e;el;el=el.parentElement)op*=parseFloat(getComputedStyle(el).opacity);if(op<0.2)continue;fg={...fg,a:fg.a*op};fg=over(fg,bg);
+      const L1=lum(fg),L2=lum(bg),ratio=(Math.max(L1,L2)+0.05)/(Math.min(L1,L2)+0.05);
+      const px=parseFloat(s.fontSize),large=px>=24||(px>=18.66&&parseInt(s.fontWeight)>=700);
+      if(ratio<(large?3:4.5))bad.push(label+' '+ratio.toFixed(2)+':1')}
+    return {bad:bad.slice(0,8),badCount:bad.length,unknown:unknown.length}})()`);
+  check(vp.name, 'text contrast meets WCAG AA', contrast.badCount === 0,
+    `${contrast.badCount ? contrast.bad.join(' | ') : 'all measured text passes'}${contrast.unknown ? `; ${contrast.unknown} over a picture or gradient, not measured` : ''}`);
+  // 12. readable size: no visible text smaller than 12 px (chart labels included)
+  const tiny = await ev(`[...document.querySelectorAll('body *')].filter(e=>e.getClientRects().length&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())&&!e.closest('[hidden],[aria-hidden="true"]')&&parseFloat(getComputedStyle(e).fontSize)*(e.closest('svg')?(e.closest('svg').getBoundingClientRect().width/(e.closest('svg').viewBox?.baseVal?.width||e.closest('svg').getBoundingClientRect().width)):1)<11.5)
+    .map(e=>(e.closest('section[id]')?.id||'page')+':'+e.tagName+':'+e.textContent.trim().slice(0,20)).slice(0,8)`);
+  check(vp.name, 'no text smaller than 12 px', tiny.length === 0, tiny.join(', '));
   // screenshot
   const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
   await writeFile(join(OUT, `${vp.name}.png`), Buffer.from(shot.result.data, 'base64'));
@@ -206,6 +254,13 @@ for (const vp of VIEWPORTS) {
     .slice(0,8)`);
   check(vp.name, 'reduced motion turns off transitions and animations', moving.length === 0, moving.join(', '));
 
+
+  // 13. reflow at 320 px (WCAG 1.4.10): the phone layout must still fit the narrowest common screen
+  if (vp.mobile) {
+    await load({ ...vp, width: 320 });
+    const sw320 = await ev('document.documentElement.scrollWidth');
+    check(vp.name, 'no horizontal overflow at 320 px', sw320 <= 320, `page is ${sw320}px wide`);
+  }
   // 7. touch: a vertical swipe over the map scrolls the page (phone only)
   if (vp.mobile && !(await ev("!!document.querySelector('#map svg')"))) skip(vp.name, 'vertical swipe over the map scrolls the page', 'map not on the page');
   else if (vp.mobile) {
