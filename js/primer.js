@@ -32,21 +32,25 @@ export const STEPS = [
   },
   {
     title: "Myelin speeds it up",
-    body: "Myelin is a fatty wrapping around the fiber. It cuts down leaks, so the push carries much farther. The signal is renewed only at the small gaps between wrapped sections, so it moves much faster.",
+    body: "Myelin is a fatty wrapping around the fiber. It cuts down leaks, so the push carries much farther. The signal is renewed only at the small gaps in the wrapping, called nodes, so it moves much faster.",
     scene: "wrapped",
   },
   {
     title: "Losing myelin uses up the spare push",
-    body: "In multiple sclerosis, the immune system damages myelin. Charge leaks out through the bare stretches, so less push reaches the next gap. The signal can still arrive, but with little to spare.",
+    body: "In multiple sclerosis, the immune system damages myelin. Charge is lost through the bare stretches, and the bare membrane also takes more charge to fill, so less push reaches the next gap. The signal can still arrive, but with little to spare.",
     scene: "damaged",
   },
   {
     title: "Warmth can tip the balance",
-    body: "Warm channels open and shut faster, so each pulse is shorter and gives less push. A healthy fiber has plenty to spare. A damaged one may not, and the signal can stop. Cool the fiber and the signal can get through again: a stopped signal does not have to mean new injury.",
+    body: "Warmth makes channels work faster, so each pulse is shorter and gives less push. A healthy fiber has plenty to spare. A damaged one may not, and the signal can stop. Cool the fiber and the signal may get through again: a stopped signal does not have to mean new injury.",
     scene: "damagedWarm",
     temperature: true,
   },
 ];
+
+export const LOCAL_NOTE = "It shows damage in one stretch. Evenly spread damage may respond differently to heat.";
+// Safety wording supplied by the T10 copy audit (docs/copy.md). Keep the two in step.
+export const SAFETY = "Heat can still be dangerous. Sudden weakness or blurred vision in hot water can cause falls, burns or drowning. Do not use heat to test your symptoms.";
 
 // Index of the last stop the signal sets off, or -1 if it never starts.
 export function lastStop(push) {
@@ -150,7 +154,10 @@ export function mount(element, _store) {
   const key = el("p", { class: "primer-key" },
     "Bars show the push reaching each point. The dashed line is the push needed to keep going.");
   const note = el("p", { class: "primer-note" },
-    "This is a simplified drawing, not a result from our model.");
+    "This is a simplified drawing, not a result from our model. ");
+  const local = el("span", {}, LOCAL_NOTE);
+  note.append(local);
+  const safety = el("p", { class: "primer-safety" }, SAFETY);
   const status = el("p", { class: "primer-status", role: "status" });
 
   const cooler = el("button", { type: "button", class: "primer-button" }, "Cooler");
@@ -163,7 +170,7 @@ export function mount(element, _store) {
   const nav = el("div", { class: "primer-row" }, back, replay, next);
 
   const root = el("div", { class: "primer" },
-    heading, text, el("div", { class: "primer-figure" }, picture, key, note), status, temps, nav);
+    heading, text, el("div", { class: "primer-figure" }, picture, key, note), status, temps, safety, nav);
   element.replaceChildren(root);
 
   function draw(sceneName, reached, done) {
@@ -196,7 +203,8 @@ export function mount(element, _store) {
     title.textContent = s.title;
     body.textContent = s.body;
     key.hidden = replay.hidden = !SCENES[s.scene].push;
-    temps.hidden = !s.temperature;
+    temps.hidden = safety.hidden = !s.temperature;
+    local.hidden = SCENES[s.scene].myelin !== "stripped";
     cooler.setAttribute("aria-pressed", String(!warm));
     warmer.setAttribute("aria-pressed", String(warm));
     // aria-disabled keeps keyboard focus on the button at either end.
