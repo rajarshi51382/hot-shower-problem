@@ -7,7 +7,7 @@ The site is plain static files in `web/`: HTML, CSS, JavaScript modules and JSON
 ## Before publishing
 
 1. Final data is in `web/data/` (no file has `meta.fixture: true`), and the sample-data banner no longer shows.
-2. Tests pass: `node --test "tests/web/*.test.mjs"` and `uv run pytest`.
+2. Tests pass: `node --test "tests/web/*.test.mjs"` and `uv run --extra dev pytest` (pytest is a dev extra).
 3. The page passes the browser checks without `--allow-missing`: `node tests/e2e/run.mjs` (see `docs/qa.md`).
 4. The site works from a subfolder, as Pages will serve it: `node scripts/check-site.mjs --self-test`.
 5. The safety statement, limits, references and AI disclosure are final and approved.
@@ -33,12 +33,12 @@ To update the site later, run the workflow again. To take the site down, go to *
 
 ## Option B: a `gh-pages` branch
 
-Without Actions, publish the contents of `web/` as the root of a branch:
+Without Actions, publish the contents of `web/` as the root of a branch. First add and commit an empty `web/.nojekyll`, so that Pages serves every file as-is (the split only includes committed files):
 
     git subtree split --prefix web -b gh-pages-build
     git push origin gh-pages-build:gh-pages
 
-Then set **Settings → Pages → Source** to "Deploy from a branch", branch `gh-pages`, folder `/ (root)`. Add an empty `web/.nojekyll` first, so that Pages serves every file as-is. Option A is simpler to repeat, because the branch must be rebuilt by hand after every change.
+Then set **Settings → Pages → Source** to "Deploy from a branch", branch `gh-pages`, folder `/ (root)`. Option A is simpler to repeat, because the branch must be rebuilt by hand after every change.
 
 ## Check the live site
 

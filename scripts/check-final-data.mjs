@@ -75,8 +75,20 @@ const curvesMissing = index.mechanisms.flatMap((m) => index.k_block_pct.filter((
 check(!curvesMissing.length, 'a failure-map curve for every heat effect and potassium block', curvesMissing.slice(0, 5).join(', '));
 const traceNames = index.mechanisms.flatMap((m) => index.k_block_pct.flatMap((k) => index.loss_pct.map((l) => `${m}_k${k}_l${l}.json`)));
 const absent = [];
-for (const n of traceNames) { try { await access(join(DATA, 'traces', n)); } catch { absent.push(n); } }
-check(!absent.length, `all ${traceNames.length} trace files present`, absent.length ? `${absent.length} missing, e.g. ${absent.slice(0, 3).join(', ')}` : '');
+const sampleTraces = [];
+const otherVersion = [];
+for (const n of traceNames) {
+  try {
+    const meta = JSON.parse(await readFile(join(DATA, 'traces', n), 'utf8')).meta ?? {};
+    if (meta.fixture) sampleTraces.push(n);
+    if (meta.model_version !== versions[0]) otherVersion.push(`${n} (${meta.model_version})`);
+  } catch { absent.push(n); }
+}
+check(traceNames.length > 0 && !absent.length, `all ${traceNames.length} trace files present and readable`, absent.length ? `${absent.length} missing or unreadable, e.g. ${absent.slice(0, 3).join(', ')}` : '');
+// A trace the export failed to rewrite would still be the old sample file under the same name.
+if (sampleTraces.length && ALLOW_SAMPLE) report('SKIP', 'no sample trace files left', `${sampleTraces.length} still sample (--allow-sample)`);
+else check(!sampleTraces.length, 'no sample trace files left', sampleTraces.length ? `${sampleTraces.length} still sample, e.g. ${sampleTraces.slice(0, 3).join(', ')}` : '');
+check(!otherVersion.length, 'every trace file has the same model version', otherVersion.slice(0, 3).join(', '));
 
 // ---------- 2. every check ----------
 console.log('\n2. Tests and checks (none with --allow-missing)');
@@ -88,7 +100,8 @@ function run(name, cmd, cmdArgs, { optionalFile } = {}) {
 }
 run('web tests, including agreement with every trace', process.execPath, ['--test', 'tests/web/*.test.mjs']);
 const hasCmd = (c, a) => spawnSync(c, a, { encoding: 'utf8' }).status === 0;
-if (hasCmd('uv', ['--version'])) run('contract tests', 'uv', ['run', 'pytest', '-q', 'tests/contracts']);
+// pytest is a dev extra in pyproject.toml, so plain "uv run pytest" would not find it in a fresh checkout.
+if (hasCmd('uv', ['--version'])) run('contract tests', 'uv', ['run', '--extra', 'dev', 'pytest', '-q', 'tests/contracts']);
 else if (hasCmd('python3', ['-c', 'import pytest'])) run('contract tests', 'python3', ['-m', 'pytest', '-q', 'tests/contracts']);
 else report('SKIP', 'contract tests', 'neither uv nor pytest is installed here');
 run('browser check at 360 px and 1280 px', process.execPath, ['tests/e2e/run.mjs'], { optionalFile: 'tests/e2e/run.mjs' });

@@ -28,6 +28,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Refuse to publish sample data
+        # Any data file still marked meta.fixture=true is made-up sample data, not model results.
+        run: |
+          node -e '
+            const fs = require("fs"), path = require("path");
+            const files = ["traces/index.json", "failure_map.json", "sensitivity.json", "checks.json"]
+              .concat(fs.readdirSync("web/data/traces").map((f) => "traces/" + f));
+            const sample = files.filter((f) => JSON.parse(fs.readFileSync(path.join("web/data", f), "utf8")).meta?.fixture);
+            if (sample.length) { console.error("Sample data still in web/data: " + sample.slice(0, 5).join(", ")); process.exit(1); }
+          '
       - name: Web tests
         run: node --test "tests/web/*.test.mjs"
       - name: Check the site locally under the Pages subfolder

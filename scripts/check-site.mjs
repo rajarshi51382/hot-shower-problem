@@ -24,7 +24,8 @@ if (SELF_TEST) {
   const WEB = resolve(fileURLToPath(new URL('../web/', import.meta.url)));
   const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
   server = createServer(async (req, res) => {
-    let p = posix.normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    let p;
+    try { p = posix.normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)); } catch { res.writeHead(400).end(); return; }
     if (!p.startsWith(SUBFOLDER)) { res.writeHead(404).end(); return; } // like Pages: nothing at the root
     p = p.slice(SUBFOLDER.length - 1);
     if (p.endsWith('/')) p += 'index.html';
@@ -45,13 +46,15 @@ if (!base) {
 if (!base.endsWith('/')) base += '/';
 
 const results = [];
+const importsChecked = new Set(); // URLs whose imports were already followed
 const pass = (name, detail = '') => results.push({ ok: true, name, detail });
 const fail = (name, detail = '') => results.push({ ok: false, name, detail });
 const note = (name, detail = '') => results.push({ ok: true, skipped: true, name, detail });
 
 async function get(url, method = 'GET') {
   try {
-    const r = await fetch(url, { method, redirect: 'follow' });
+    // A stalled host must not hang the check.
+    const r = await fetch(url, { method, redirect: 'follow', signal: AbortSignal.timeout(15000) });
     return { status: r.status, type: r.headers.get('content-type') || '', text: method === 'GET' ? await r.text() : '' };
   } catch (err) {
     return { status: 0, type: '', text: '', error: err.message };
@@ -97,6 +100,7 @@ for (const ref of new Set(refs)) {
 
 // 3. Components and data that main.js loads at run time
 for (const [url, text] of mainJs) {
+  await checkImports(url, text); // main.js's own imports (store.js), and theirs
   const list = name => (text.match(new RegExp(`const ${name}\\s*=\\s*\\[([^\\]]*)\\]`)) || [, ''])[1].match(/['"][^'"]+['"]/g)?.map(s => s.slice(1, -1)) || [];
   for (const name of list('COMPONENTS')) {
     const u = new URL(`./${name}.js`, url);
@@ -114,26 +118,34 @@ for (const [url, text] of mainJs) {
   }
 }
 
-// static imports inside components (e.g. challenges.js imports map.js)
+// Static imports, followed through every file (main.js -> store.js, challenges.js -> map.js -> ...).
 async function checkImports(fromUrl, text) {
-  for (const m of text.matchAll(/^\s*import\s[^'"]*['"](\.{1,2}\/[^'"]+)['"]/gm)) {
-    const u = new URL(m[1], fromUrl);
-    const r = await get(u, 'HEAD');
-    if (r.status !== 200) fail(`import ${m[1]} from ${posix.basename(fromUrl.pathname)}`, `HTTP ${r.status}`);
+  const specs = [...text.matchAll(/^\s*(?:import|export)\s[^'"]*?['"](\.{1,2}\/[^'"]+)['"]/gm)].map(m => m[1]);
+  for (const spec of specs) {
+    const u = new URL(spec, fromUrl);
+    if (importsChecked.has(u.href)) continue;
+    importsChecked.add(u.href);
+    const r = await get(u);
+    if (r.status !== 200) { fail(`import ${spec} from ${posix.basename(fromUrl.pathname)}`, `HTTP ${r.status}`); continue; }
+    checkRootPaths(posix.basename(u.pathname), r.text);
+    await checkImports(u, r.text);
   }
 }
 
 // 4. Every precomputed trace the sliders can reach
 const idx = await get(new URL('data/traces/index.json', base));
 if (idx.status === 200) {
-  const { mechanisms = [], k_block_pct: ks = [], loss_pct: ls = [] } = JSON.parse(idx.text);
+  let parsed = {};
+  try { parsed = JSON.parse(idx.text); } catch { /* reported below as no trace names */ }
+  const { mechanisms = [], k_block_pct: ks = [], loss_pct: ls = [] } = parsed;
   const names = mechanisms.flatMap(m => ks.flatMap(k => ls.map(l => `${m}_k${k}_l${l}.json`)));
+  if (!names.length) fail('traces/index.json lists the slider values', 'no mechanisms, potassium blocks or losses: no traces to check');
   const missing = [];
   for (let i = 0; i < names.length; i += 16) {
     const batch = await Promise.all(names.slice(i, i + 16).map(async n => [n, (await get(new URL(`data/traces/${n}`, base), 'HEAD')).status]));
     for (const [n, s] of batch) if (s !== 200) missing.push(n);
   }
-  if (missing.length) fail(`all ${names.length} trace files load`, `${missing.length} missing, e.g. ${missing.slice(0, 3).join(', ')}`);
+  if (!names.length) { /* already failed above */ } else if (missing.length) fail(`all ${names.length} trace files load`, `${missing.length} missing, e.g. ${missing.slice(0, 3).join(', ')}`);
   else pass(`all ${names.length} trace files load`);
 }
 
