@@ -9,6 +9,8 @@
 }
 .panel-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .panel-title { font-size: 1.1rem; font-weight: 700; margin: 0 0 .35rem; padding: 0; }
+/* A heading inside the legend, so heading navigation finds this section; it looks like the legend. */
+.panel-heading { margin: 0; font: inherit; color: inherit; }
 .panel-intro { margin: 0 0 .6rem; line-height: 1.45; }
 .panel-note { min-height: 1.2em; margin: .4rem 0 0; font-size: .9rem; }
 .panel-sample {
