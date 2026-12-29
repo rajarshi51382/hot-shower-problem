@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: 22
       - name: Web tests
-        run: node --test tests/web/
+        run: node --test "tests/web/*.test.mjs"
       - name: Check the site locally under the Pages subfolder
         run: node scripts/check-site.mjs --self-test
       - uses: actions/configure-pages@v5

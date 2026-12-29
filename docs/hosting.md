@@ -7,7 +7,7 @@ The site is plain static files in `web/`: HTML, CSS, JavaScript modules and JSON
 ## Before publishing
 
 1. Final data is in `web/data/` (no file has `meta.fixture: true`), and the sample-data banner no longer shows.
-2. Tests pass: `node --test tests/web/` and `uv run pytest`.
+2. Tests pass: `node --test "tests/web/*.test.mjs"` and `uv run pytest`.
 3. The page passes the browser checks without `--allow-missing`: `node tests/e2e/run.mjs` (see `docs/qa.md`).
 4. The site works from a subfolder, as Pages will serve it: `node scripts/check-site.mjs --self-test`.
 5. The safety statement, limits, references and AI disclosure are final and approved.
