@@ -282,7 +282,8 @@ for (const vp of VIEWPORTS) {
     for (let i = 0; i < 12 && !FAILS.test(after[0]); i++) {
       const clicked = await ev(`(()=>{const b=[...document.querySelectorAll('#controls button')].find(b=>/warm/i.test(b.textContent)&&!b.disabled);if(b)b.click();return !!b})()`);
       if (!clicked) break;
-      await sleep(700); after = await words();
+      // The nerve plays its signal first ("Signal travelling…"); wait for the result, up to 15 s.
+      for (let w = 0; w < 50; w++) { await sleep(300); after = await words(); if (ARRIVES.test(after[0]) || FAILS.test(after[0])) break; }
     }
     const legend = await ev(`(document.querySelector('#map')?.textContent||'')`);
     const ok = ARRIVES.test(before[0]) && FAILS.test(after[0]) && (!after[1] || FAILS.test(after[1])) && ARRIVES.test(legend) && FAILS.test(legend);
