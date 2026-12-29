@@ -107,6 +107,7 @@ We did not discover this. We combined temperature, damage and channel block in o
 ## Limits
 
 - This is one simulated fiber. A real nerve contains many, with different sizes and damage.
+- This is a thick fiber. Many fibers in the brain and optic nerve are far thinner. When we shrank the whole model to {thin_um} µm, the same percentages of myelin loss did not stop the signal at any body temperature. {confirm_against_final_checks} So the model shows that a little heat can stop a signal, not that this is exactly what happens in the optic nerve.
 - The model leaves out inflammation and repeated signals.
 - Some inputs come from animal experiments, and some are uncertain.
 - The potassium-channel slider does not represent a dose of 4-AP (fampridine) or any other drug. Blocking these channels at laboratory concentrations raised the failure temperature of most damaged fibers in rat experiments [12], but clinical doses did not consistently restore their signals [13].
