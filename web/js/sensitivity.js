@@ -40,6 +40,9 @@ export function valueAtLoss(c, lossPct) {
 }
 
 /** Plain sentence summarising how sensitive the answer is; always names the reference case. */
+// One decimal at most, no trailing ".0": whole percents hid real spreads (13.2 and 14.4 read "13% to 14%").
+const pct = (x) => String(Math.round(x * 10) / 10);
+
 export function summary(cases) {
   const base = baselineOf(cases);
   const sp = spread(cases);
@@ -47,8 +50,8 @@ export function summary(cases) {
   const ref = base.id === 'baseline'
     ? `With our main settings ("${base.label}")`
     : `No case is marked as the main one, so we compare against the first case, "${base.label}". With it`;
-  return `${ref}, a nerve fails at 37.5 °C once about ${fmt(base.loss_at_37_5c, 0)}% of the myelin is stripped from each damaged segment. ` +
-    `Across the uncertain settings below, that number ranges from ${fmt(sp.min, 0)}% to ${fmt(sp.max, 0)}%.`;
+  return `${ref}, a nerve fails at 37.5 °C once about ${pct(base.loss_at_37_5c)}% of the myelin is stripped from each damaged segment. ` +
+    `Across the uncertain settings below, that number ranges from ${pct(sp.min)}% to ${pct(sp.max)}%.`;
 }
 
 function el(name, attrs = {}, parent) {
@@ -128,7 +131,7 @@ export async function mount(element, store) {
   } catch (err) {
     element.textContent = 'The sensitivity results could not be loaded.';
     console.error('sensitivity.js: data load failed', err);
-    return;
+    return () => {};
   }
   const cases = data.cases || [];
   const base = baselineOf(cases);
@@ -145,7 +148,7 @@ export async function mount(element, store) {
     </table>`;
   if (data.meta?.fixture) element.querySelector('.panel-sample').hidden = false;
   element.querySelector('.panel-intro').textContent = summary(cases);
-  if (!cases.length) return;
+  if (!cases.length) return () => {};
 
   const plot = element.querySelector('.sens-plot');
   fitTo(plot.clientWidth);

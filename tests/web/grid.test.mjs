@@ -86,3 +86,13 @@ test('repo sample data without a grid uses the fallback', async () => {
   assert.equal(C.hasGrid(map) , Array.isArray(map.temps_c) && map.curves.every(c => Array.isArray(c.arrives)));
   assert.equal(C.hasGrid(C.withTraces({ ...grid, curves: [] })), false);
 });
+test('a fails_at_min row whose grid lets the signal through is described as arriving, not failing', () => {
+  const temps = [35, 35.5, 36, 36.5, 37];
+  const m = { meta: { t_min_c: 35, t_max_c: 37 }, loss_pct: [30], k_block_pct: [0], mechanisms: ['all'], temps_c: temps,
+    curves: [{ mechanism: 'all', k_block_pct: 0, failure_temp_c: [null], status: ['fails_at_min'], arrives: [[false, false, true, false, false]] }] };
+  const o = M.outcome(m, M.findCurve(m, 'all', 0), 30, 36);
+  assert.equal(o.arrives, true);
+  const text = M.describe(o, 36, m);
+  assert.match(text, /^The signal arrives here, but only just/);
+  assert.doesNotMatch(text, /^The signal fails/);
+});

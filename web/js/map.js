@@ -91,14 +91,19 @@ export function outcome(map, curve, lossPct, tempC) {
     return { arrives: sim ?? false, status, failureTempC: null, marginC: tMin - tempC, marginIsLowerBound: true,
       returnsAbove: back, failsAgainAtC: back ? nextGridFailure(map, curve, lossPct, tempC) : null };
   }
-  const arrives = sim ?? tempC < ft;
-  const back = arrives && tempC >= ft;
+  if (ft == null) return null; // an "ok" row without a failure temperature: no result, never "fails at 0 °C"
+  // EPS: grid temperatures can carry float noise (37.30000000000006); equal to the failure temperature fails.
+  const arrives = sim ?? tempC < ft - EPS;
+  const back = arrives && tempC >= ft - EPS;
   return { arrives, status, failureTempC: ft, marginC: ft - tempC, marginIsLowerBound: false,
     returnsAbove: back, failsAgainAtC: back ? nextGridFailure(map, curve, lossPct, tempC) : null };
 }
 
-const fmt = x => (Math.round(x * 10) / 10).toFixed(1);
-const SMALL = 0.1; // below this, one decimal would round a real margin to 0.0
+const EPS = 1e-6;
+// Temperatures and gaps at the data's own precision (up to two decimals): rounding 37.03 to "37.0", or a
+// gap of 0.97 to "more than 1.0", would say something the data does not.
+const fmt = (x) => { const v = Math.round(x * 100) / 100; return Number.isInteger(v) ? v.toFixed(1) : String(v); };
+const SMALL = 0.1; // below this, say "less than 0.1 °C" rather than a tiny number
 
 /** A positive temperature difference in words; never shows "0.0" for a non-zero gap. */
 export function fmtGap(d) {
@@ -106,8 +111,8 @@ export function fmtGap(d) {
 }
 
 /** Failure temperature with two decimals when the margin is too small for one. */
-function fmtFail(ft, margin) {
-  return Math.abs(margin) < SMALL ? ft.toFixed(2) : fmt(ft);
+function fmtFail(ft) {
+  return fmt(ft);
 }
 
 /** Plain-language sentence for the outcome; never relies on color. */
@@ -119,7 +124,7 @@ export function describe(o, tempC, map) {
       (tempC >= tMax ? 'so we cannot say how much more warming it would take to fail.'
         : `so failure is more than ${fmtGap(o.marginC)} warmer than now.`);
   }
-  if (o.status === 'fails_at_min') {
+  if (o.status === 'fails_at_min' && !o.returnsAbove) {
     return `The signal fails. It fails even at ${fmt(tMin)} °C, the coolest temperature tested, ` +
       (tempC <= tMin ? 'so we cannot say how much cooling would bring it back.'
         : `so it would need more than ${fmtGap(-o.marginC)} of cooling.`);
@@ -137,7 +142,7 @@ export function describe(o, tempC, map) {
   }
   const cool = -o.marginC;
   return `The signal fails. This nerve fails at ${fmtFail(o.failureTempC, o.marginC)} °C. ` +
-    (cool === 0 ? 'It is exactly at that temperature, so any cooling would bring the signal back.'
+    (Math.abs(cool) < EPS ? 'It is exactly at that temperature, so any cooling would bring the signal back.'
       : cool < SMALL ? 'It is less than 0.1 °C above that, so a tiny amount of cooling would bring the signal back.'
         : `Cooling by more than ${fmtGap(cool)} would bring the signal back.`);
 }
@@ -315,7 +320,7 @@ export async function mount(element, store) {
     <p class="map-sample" hidden>Sample data: these numbers are made up for testing, not model results.</p>
     <p class="map-hint">Myelin is stripped from three neighboring segments of the nerve; the number is the share stripped from each of them. Click or tap the map to move your nerve (drag sideways to change the damage). With the map focused, arrow keys change damage (left, right) and temperature (up, down). The gray band marks one degree of warming, from 37 to 38 °C. The bold line is your potassium-block setting; thin dashed lines show the others.</p>
     <div class="map-plot"></div>
-    <p class="map-status"></p>
+    <p class="map-status" role="status" aria-atomic="true"></p>
     <p class="map-return-note" hidden>Small rings above the line mark settings where the model lets the signal through again after it first failed.</p>`;
   const plot = element.querySelector('.map-plot');
   const statusEl = element.querySelector('.map-status');
@@ -329,7 +334,7 @@ export async function mount(element, store) {
   } catch (err) {
     statusEl.textContent = 'The failure map could not be loaded.';
     console.error('map.js: data load failed', err);
-    return;
+    return () => {};
   }
   if (map.meta?.fixture || index.meta?.fixture) element.querySelector('.map-sample').hidden = false;
 
