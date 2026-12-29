@@ -60,26 +60,41 @@ export function outcome(map, curve, lossPct, tempC) {
 }
 
 const fmt = x => (Math.round(x * 10) / 10).toFixed(1);
+const SMALL = 0.1; // below this, one decimal would round a real margin to 0.0
+
+/** A positive temperature difference in words; never shows "0.0" for a non-zero gap. */
+export function fmtGap(d) {
+  return d < SMALL ? 'less than 0.1 °C' : `${fmt(d)} °C`;
+}
+
+/** Failure temperature with two decimals when the margin is too small for one. */
+function fmtFail(ft, margin) {
+  return Math.abs(margin) < SMALL ? ft.toFixed(2) : fmt(ft);
+}
 
 /** Plain-language sentence for the outcome; never relies on color. */
 export function describe(o, tempC, map) {
   if (!o) return 'No result for this setting.';
+  const { t_min_c: tMin, t_max_c: tMax } = map.meta;
   if (o.status === 'conducts_to_max') {
-    return `The signal arrives. It still arrives at ${fmt(map.meta.t_max_c)} °C, the hottest temperature tested, ` +
-      `so failure is more than ${fmt(o.marginC)} °C away.`;
+    return `The signal arrives. It still arrives at ${fmt(tMax)} °C, the hottest temperature tested, ` +
+      (tempC >= tMax ? 'so we cannot say how much more warming it would take to fail.'
+        : `so failure is more than ${fmtGap(o.marginC)} warmer than now.`);
   }
   if (o.status === 'fails_at_min') {
-    return `The signal fails. It fails even at ${fmt(map.meta.t_min_c)} °C, the coolest temperature tested, ` +
-      `so it would need more than ${fmt(-o.marginC)} °C of cooling.`;
+    return `The signal fails. It fails even at ${fmt(tMin)} °C, the coolest temperature tested, ` +
+      (tempC <= tMin ? 'so we cannot say how much cooling would bring it back.'
+        : `so it would need more than ${fmtGap(-o.marginC)} of cooling.`);
   }
   if (o.arrives) {
-    return `The signal arrives. This nerve fails at ${fmt(o.failureTempC)} °C, ` +
-      `${fmt(o.marginC)} °C warmer than now.`;
+    return `The signal arrives. This nerve fails at ${fmtFail(o.failureTempC, o.marginC)} °C, ` +
+      `${fmtGap(o.marginC)} warmer than now.`;
   }
   const cool = -o.marginC;
-  return `The signal fails. This nerve fails at ${fmt(o.failureTempC)} °C. ` +
-    (cool < 0.05 ? 'It is right at that temperature; any cooling would bring the signal back.'
-      : `Cooling by more than ${fmt(cool)} °C would bring the signal back.`);
+  return `The signal fails. This nerve fails at ${fmtFail(o.failureTempC, o.marginC)} °C. ` +
+    (cool === 0 ? 'It is exactly at that temperature, so any cooling would bring the signal back.'
+      : cool < SMALL ? 'It is less than 0.1 °C above that, so a tiny amount of cooling would bring the signal back.'
+        : `Cooling by more than ${fmtGap(cool)} would bring the signal back.`);
 }
 
 // ---------- drawing ----------
@@ -124,7 +139,7 @@ function boundary(map, curve) {
 function drawStatic(svg, map) {
   const s = scales(map);
   const g = el('g', { class: 'map-axes' }, svg);
-  // normal body-temperature band
+  // one degree of warming: 37-38 C band
   const b0 = Math.max(NORMAL_BAND[0], s.t0), b1 = Math.min(NORMAL_BAND[1], s.t1);
   if (b1 > b0) {
     el('rect', { class: 'map-band', x: PAD.left, y: s.py(b1), width: W - PAD.left - PAD.right, height: s.py(b0) - s.py(b1) }, g);
@@ -141,15 +156,41 @@ function drawStatic(svg, map) {
   }
   el('rect', { class: 'map-frame', x: PAD.left, y: PAD.top, width: W - PAD.left - PAD.right, height: H - PAD.top - PAD.bottom }, g);
   const xl = el('text', { class: 'map-axis-label', x: (PAD.left + W - PAD.right) / 2, y: H - 6, 'text-anchor': 'middle' }, g);
-  xl.textContent = 'Myelin lost (%)';
+  xl.textContent = 'Myelin stripped (% of each damaged segment)';
   const yl = el('text', { class: 'map-axis-label', transform: `translate(11 ${(PAD.top + H - PAD.bottom) / 2}) rotate(-90)`, 'text-anchor': 'middle' }, g);
   yl.textContent = 'Temperature (°C)';
+}
+
+/** Label a curve at its left end, outside the line; flips inside the plot if there is no room. */
+function curveLabel(parent, cls, [x, y], text) {
+  const room = x - PAD.left > 52;
+  const t = el('text', { class: cls, x: room ? x - 5 : x + 5, y: y + 3.5, 'text-anchor': room ? 'end' : 'start' }, parent);
+  t.textContent = text;
+}
+
+/** Thin dashed curves for the potassium-block settings that are not selected, labelled in words. */
+function drawOtherBlocks(layer, map, state, s) {
+  for (const k of map.k_block_pct) {
+    if (k === state.kBlockPct) continue;
+    const c = findCurve(map, state.mechanism, k);
+    if (!c) continue;
+    const g = el('g', { class: 'map-other' }, layer);
+    let seg = [], first = null;
+    const flush = () => { if (seg.length > 1) el('polyline', { points: seg.join(' ') }, g); seg = []; };
+    map.loss_pct.forEach((v, i) => {
+      const t = c.failure_temp_c[i];
+      if (c.status[i] === 'ok' && t != null) { seg.push(`${s.px(v)},${s.py(t)}`); first ??= [s.px(v), s.py(t)]; } else flush();
+    });
+    flush();
+    if (first) curveLabel(g, 'map-other-label', first, `${k}% block`);
+  }
 }
 
 function drawDynamic(layer, map, curve, state, o) {
   layer.replaceChildren();
   if (!curve) return;
   const s = scales(map);
+  drawOtherBlocks(layer, map, state, s);
   const bt = boundary(map, curve);
   // failing region: everything at or above the boundary
   const pts = map.loss_pct.map((v, i) => `${s.px(v)},${s.py(bt[i])}`);
@@ -163,9 +204,12 @@ function drawDynamic(layer, map, curve, state, o) {
   const la = el('text', { class: 'map-region-label map-region-ok', x: PAD.left + 6, y: H - PAD.bottom - 7 }, layer);
   la.textContent = 'Signal arrives';
   // failure curve, drawn only where an exact failure temperature exists
-  let seg = [];
+  let seg = [], labelled = false;
   const flush = () => {
-    if (seg.length > 1) el('polyline', { class: 'map-curve', points: seg.join(' ') }, layer);
+    if (seg.length > 1) {
+      el('polyline', { class: 'map-curve', points: seg.join(' ') }, layer);
+      if (!labelled) { curveLabel(layer, 'map-curve-label', seg[0].split(',').map(Number), `${state.kBlockPct}% block`); labelled = true; }
+    }
     else if (seg.length === 1) { const [x, y] = seg[0].split(','); el('circle', { class: 'map-curve-dot', cx: x, cy: y, r: 2 }, layer); }
     seg = [];
   };
@@ -208,9 +252,9 @@ export async function mount(element, store) {
   element.innerHTML = `
     <h2 class="map-title">When does the damaged nerve fail?</h2>
     <p class="map-sample" hidden>Sample data: these numbers are made up for testing, not model results.</p>
-    <p class="map-hint">Click or tap the map to move your nerve (drag sideways to change myelin loss). With the map focused, arrow keys change myelin loss (left, right) and temperature (up, down). The gray band is normal body temperature, 37–38 °C.</p>
+    <p class="map-hint">Myelin is stripped from three neighboring segments of the nerve; the number is the share stripped from each of them. Click or tap the map to move your nerve (drag sideways to change the damage). With the map focused, arrow keys change damage (left, right) and temperature (up, down). The gray band marks one degree of warming, from 37 to 38 °C. The bold line is your potassium-block setting; thin dashed lines show the others.</p>
     <div class="map-plot"></div>
-    <p class="map-status" aria-live="polite"></p>`;
+    <p class="map-status"></p>`;
   const plot = element.querySelector('.map-plot');
   const statusEl = element.querySelector('.map-status');
 
@@ -231,12 +275,15 @@ export async function mount(element, store) {
   const tempList = [...index.temps_c].sort((a, b) => a - b);
 
   const svg = el('svg', {
-    viewBox: `0 0 ${W} ${H}`, class: 'map-svg', role: 'img', tabindex: '0',
-    'aria-label': 'Failure map: myelin loss across, temperature up. Above the line the signal fails; below it the signal arrives.',
+    viewBox: `0 0 ${W} ${H}`, class: 'map-svg', role: 'group', tabindex: '0',
+    'aria-roledescription': 'interactive map',
+    'aria-label': 'Failure map. Myelin stripped across, temperature up; above the line the signal fails, below it the signal arrives. ' +
+      'Left and right arrow keys change myelin stripped, up and down change temperature. The sliders do the same. The result is written below the map.',
   });
   plot.appendChild(svg);
   drawStatic(svg, map);
-  const layer = el('g', { class: 'map-dynamic' }, svg);
+  const layer = el('g', { class: 'map-dynamic', 'aria-hidden': 'true' }, svg);
+  svg.querySelector('.map-axes').setAttribute('aria-hidden', 'true');
 
   const s = scales(map);
   const toPlot = evt => {
@@ -289,7 +336,7 @@ export async function mount(element, store) {
     const curve = findCurve(map, state.mechanism, state.kBlockPct);
     const o = outcome(map, curve, state.lossPct, state.tempC);
     drawDynamic(layer, map, curve, state, o);
-    statusEl.textContent = `${state.lossPct}% myelin lost at ${fmt(state.tempC)} °C. ` + describe(o, state.tempC, map);
+    statusEl.textContent = `${state.lossPct}% of the myelin stripped from each damaged segment, at ${fmt(state.tempC)} °C. ` + describe(o, state.tempC, map);
     statusEl.classList.toggle('is-failing', !!o && !o.arrives);
   };
   render(); // subscribe() fires on changes only, so draw once now

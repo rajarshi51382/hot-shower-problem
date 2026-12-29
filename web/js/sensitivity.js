@@ -42,7 +42,7 @@ export function summary(cases) {
   const ref = base.id === 'baseline'
     ? `With our main settings ("${base.label}")`
     : `No case is marked as the main one, so we compare against the first case, "${base.label}". With it`;
-  return `${ref}, a nerve fails at 37.5 °C once about ${fmt(base.loss_at_37_5c, 0)}% of its myelin is lost. ` +
+  return `${ref}, a nerve fails at 37.5 °C once about ${fmt(base.loss_at_37_5c, 0)}% of the myelin is stripped from each damaged segment. ` +
     `Across the uncertain settings below, that number ranges from ${fmt(sp.min, 0)}% to ${fmt(sp.max, 0)}%.`;
 }
 
@@ -91,7 +91,7 @@ function drawChart(svg, cases, base, tMin, tMax) {
     r.textContent = '37.5 °C';
   }
   const xl = el('text', { class: 'sens-axis', x: (PAD.left + W - PAD.right) / 2, y: H - 6, 'text-anchor': 'middle' }, svg);
-  xl.textContent = 'Myelin lost (%)';
+  xl.textContent = 'Myelin stripped (% of each damaged segment)';
   const yl = el('text', { class: 'sens-axis', transform: `translate(11 ${(PAD.top + H - PAD.bottom) / 2}) rotate(-90)`, 'text-anchor': 'middle' }, svg);
   yl.textContent = 'Fails at (°C)';
 
@@ -135,7 +135,7 @@ export async function mount(element, store) {
     <div class="sens-plot"></div>
     <table class="sens-table">
       <caption>Each row changes one uncertain setting. Select a row to highlight its line.</caption>
-      <thead><tr><th scope="col">Case</th><th scope="col">What changed</th><th scope="col">Myelin loss that fails at 37.5 °C</th><th scope="col" class="sens-live-head">Fails at, for your nerve</th></tr></thead>
+      <thead><tr><th scope="col">Case</th><th scope="col">What changed</th><th scope="col">Myelin stripped per damaged segment that fails at 37.5 °C</th><th scope="col" class="sens-live-head">Fails at, for your nerve</th></tr></thead>
       <tbody></tbody>
     </table>`;
   if (data.meta?.fixture) element.querySelector('.panel-sample').hidden = false;
@@ -144,7 +144,7 @@ export async function mount(element, store) {
 
   const svg = el('svg', {
     viewBox: `0 0 ${W} ${H}`, class: 'sens-svg', role: 'img',
-    'aria-label': 'Failure temperature against myelin loss for each uncertain setting. The table below gives the same results.',
+    'aria-label': 'Failure temperature against myelin stripped from each damaged segment, for each uncertain setting. The table below gives the same results.',
   });
   element.querySelector('.sens-plot').appendChild(svg);
   const chart = drawChart(svg, cases, base, data.meta?.t_min_c, data.meta?.t_max_c);
@@ -183,7 +183,7 @@ export async function mount(element, store) {
     const inRange = lossPct >= chart.x0 && lossPct <= chart.x1;
     marker.style.display = inRange ? '' : 'none';
     if (inRange) { marker.setAttribute('x1', chart.px(lossPct)); marker.setAttribute('x2', chart.px(lossPct)); }
-    element.querySelector('.sens-live-head').textContent = `Fails at, with ${fmt(lossPct, 0)}% myelin lost`;
+    element.querySelector('.sens-live-head').textContent = `Fails at, with ${fmt(lossPct, 0)}% stripped`;
     for (const [c, td] of liveCells) {
       const v = valueAtLoss(c, lossPct);
       td.textContent = !v ? 'Not tested here'
