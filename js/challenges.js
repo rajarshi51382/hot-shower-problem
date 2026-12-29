@@ -4,12 +4,16 @@
 // so the challenges still work when the real model gives different numbers.
 
 import { findCurve, outcome, snap } from './map.js';
+import { textFor } from './mechanism.js';
+
+// Switch labels come from mechanism.js so the instructions always match the buttons.
+const ALL = textFor('all').label, NA = textFor('na_inactivation').label, K = textFor('k_channels').label;
 
 const MAP_URL = new URL('../data/failure_map.json', import.meta.url);
 const INDEX_URL = new URL('../data/traces/index.json', import.meta.url);
 
 const fmt = (x, d = 1) => (Math.round(x * 10 ** d) / 10 ** d).toFixed(d);
-const MECH_NAME = { na_inactivation: 'sodium shut-off', k_channels: 'potassium' };
+const MECH_NAME = { na_inactivation: 'sodium channels shutting off', k_channels: 'potassium channels' };
 
 // ---------- pure helpers (exported for tests) ----------
 
@@ -147,7 +151,7 @@ function oneDegree(map, index, store) {
   c.body.append(predictionStep('How much myelin do you think must be stripped from each damaged segment?', bins, id => {
     guess = bins.find(b => b.id === id);
     c.body.append(h('p', { class: 'ch-try' },
-      'Now test it: change the myelin stripped with the sliders or the map. Keep the heat effect on "All heat effects" and potassium block at its lowest.'));
+      `Now test it: change the myelin stripped with the sliders or the map. Keep the heat effect on "${ALL}" and potassium block at its lowest.`));
     check();
   }));
   const check = () => {
@@ -161,7 +165,7 @@ function oneDegree(map, index, store) {
       done = true; return;
     }
     if (st.mechanism !== mech || st.kBlockPct !== k) {
-      c.status.textContent = 'Set the heat effect to "All heat effects" and potassium block to its lowest to test this one.';
+      c.status.textContent = `Set the heat effect to "${ALL}" and potassium block to its lowest to test this one.`;
       return;
     }
     if (good.includes(loss)) {
@@ -212,7 +216,7 @@ function rescue(map, index, store) {
     const st = store.get();
     const loss = snap(st.lossPct, index.loss_pct), t = snap(st.tempC, index.temps_c);
     if (loss !== start.lossPct || st.mechanism !== start.mechanism) {
-      c.status.textContent = `Keep the myelin stripped at ${start.lossPct}% and the heat effect on "All heat effects".`;
+      c.status.textContent = `Keep the myelin stripped at ${start.lossPct}% and the heat effect on "${ALL}".`;
       return;
     }
     const ok = arrivesAt(map, st.mechanism, st.kBlockPct, loss, t);
@@ -225,7 +229,7 @@ function rescue(map, index, store) {
       solved(c, document.createTextNode(
         `You brought the signal back by ${ways}. You guessed "${choices.find(x => x.id === guess).label}"; ` +
         `the data says "${choices.find(x => x.id === truth).label}". ` +
-        'Why: cooling gives each signal more time to cross the damaged stretch. Blocking potassium channels stops some current leaking out, which also helps it cross.'));
+        'Why: cooling gives each signal more time to cross the damaged stretch. Potassium channels help end each signal, so blocking some of them keeps it going a little longer, which also helps it cross.'));
       return;
     }
     const left = need.filter(k => !got[k]).map(k => (k === 'cooling' ? 'cooling (lower the temperature)' : `potassium block (keep at least ${fmt(start.tempC)} °C)`));
@@ -243,15 +247,15 @@ function whichEffect(map, index, store) {
     return { node: c.node, update: () => {} };
   }
   const choices = [
-    { id: 'na_inactivation', label: 'Heat on sodium shut-off makes the nerve fail at a lower temperature' },
-    { id: 'k_channels', label: 'Heat on potassium makes it fail at a lower temperature' },
+    { id: 'na_inactivation', label: 'Heat on sodium channels shutting off makes the nerve fail at a lower temperature' },
+    { id: 'k_channels', label: 'Heat on potassium channels makes it fail at a lower temperature' },
     { id: 'same', label: 'About the same' },
   ];
   let guess = null, done = false;
   const seen = new Set();
   c.body.append(predictionStep('For your current nerve, which single heat effect is worse?', choices, id => {
     guess = id;
-    c.body.append(h('p', { class: 'ch-try' }, 'Now try both "Sodium shut-off only" and "Potassium only" on the switch, and watch where the map line moves.'));
+    c.body.append(h('p', { class: 'ch-try' }, `Now try both "${NA}" and "${K}" on the switch, and watch where the map line moves.`));
     check();
   }));
   const check = () => {
@@ -270,7 +274,7 @@ function whichEffect(map, index, store) {
     const verdict = r.winner === 'same' ? 'about the same'
       : `heat on ${MECH_NAME[r.winner]} is worse`;
     solved(c, document.createTextNode(
-      `At ${loss}% stripped the nerve fails ${desc(r.na)} with sodium shut-off only, and ${desc(r.k)} with potassium only, so ${verdict}. ` +
+      `At ${loss}% stripped the nerve fails ${desc(r.na)} with heat on sodium channels shutting off, and ${desc(r.k)} with heat on potassium channels, so ${verdict}. ` +
       `You guessed "${choices.find(x => x.id === guess).label.toLowerCase()}", which was ${guess === r.winner ? 'right' : 'not what this model shows'}. ` +
       'This is one model\'s answer with these settings, not a settled fact. Try other amounts of damage: the answer can change.'));
   };
