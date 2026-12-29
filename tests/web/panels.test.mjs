@@ -27,3 +27,14 @@ test('summary keeps one decimal so a narrow spread is not hidden', () => {
   const s = summary([{ id: 'baseline', label: 'Main', loss_at_37_5c: 13.2 }, { id: 'b', label: 'B', loss_at_37_5c: 13.6 }]);
   assert.match(s, /about 13\.2%.*from 13\.2% to 13\.6%/);
 });
+
+test('estimateAtLoss: tested value, straight line between tested neighbours, else nearest', async () => {
+  const { estimateAtLoss } = await import('../../web/js/sensitivity.js');
+  const c = { loss_pct: [8, 10, 12, 14], failure_temp_c: [41, 39, 38.2, 37], status: ['ok', 'ok', 'ok', 'ok'] };
+  assert.deepEqual(estimateAtLoss(c, 12), { tempC: 38.2, lossPct: 12, estimated: false });
+  const v = estimateAtLoss(c, 13);
+  assert.ok(v.estimated && Math.abs(v.tempC - 37.6) < 1e-9);
+  const gap = { loss_pct: [8, 10, 12], failure_temp_c: [41, null, 38], status: ['ok', 'conducts_to_max', 'ok'] };
+  assert.equal(estimateAtLoss(gap, 10), null);
+  assert.equal(estimateAtLoss(gap, 9).estimated, undefined); // no straight line across an untested value: nearest instead
+});
