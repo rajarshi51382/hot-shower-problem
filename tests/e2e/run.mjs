@@ -9,7 +9,7 @@
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, extname, resolve, sep, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,45 +38,85 @@ const EXPECTED_SECTIONS = ['map', 'mechanism', 'sensitivity', 'challenges'];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const server = createServer(async (req, res) => {
   // URL paths always use "/", so normalize them with posix rules on every OS (Windows included).
-  let path = posix.normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  let path;
+  try { path = posix.normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)); } catch { res.writeHead(400).end(); return; }
   if (path.endsWith('/')) path += 'index.html';
   const file = resolve(WEB, ...path.split('/').filter(Boolean));
   if (!file.startsWith(resolve(WEB) + sep)) { res.writeHead(403).end(); return; }
   let body;
   try { body = await readFile(file); } catch { res.writeHead(404).end(); return; }
-  res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' }).end(body);
+  res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' }).end(req.method === 'HEAD' ? undefined : body);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}/`;
 
 // ---------- Chrome over the DevTools protocol ----------
-const chromePath = CHROME_PATHS.find(p => existsSync(p));
-if (!chromePath) { console.error('Chrome not found; set CHROME=/path/to/chrome'); process.exit(2); }
-const port = 9400 + Math.floor(Math.random() * 400);
-const chrome = spawn(chromePath, ['--headless=new', '--disable-gpu', `--remote-debugging-port=${port}`,
-  '--remote-allow-origins=*', `--user-data-dir=${join(OUT, 'profile')}`, 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let targets;
-for (let i = 0; i < 50 && !targets; i++) {
-  await sleep(200);
-  try { targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); } catch { /* not up yet */ }
+const chromePath = CHROME_PATHS.find(p => existsSync(p));
+if (!chromePath) { console.error('Chrome not found; set CHROME=/path/to/chrome'); server.close(); process.exit(2); }
+// Own profile folder, deleted at the end. Port 0 lets Chrome pick a free port and write it to
+// DevToolsActivePort, so we can never attach to some other Chrome that happens to use a port.
+const PROFILE = mkdtempSync(join(tmpdir(), 'hotshower-e2e-profile-'));
+const chrome = spawn(chromePath, ['--headless=new', '--disable-gpu', '--remote-debugging-port=0',
+  '--remote-allow-origins=*', `--user-data-dir=${PROFILE}`, 'about:blank'], { stdio: 'ignore' });
+let ws;
+let finished = false;
+function cleanup() {
+  if (finished) return;
+  finished = true;
+  try { ws?.close(); } catch { /* already closed */ }
+  try { chrome.kill(); } catch { /* already gone */ }
+  server.close();
+  // Chrome may hold files for a moment after it exits (Windows), so retry briefly.
+  try { rmSync(PROFILE, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* left in the temp folder */ }
 }
-const ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl);
-await new Promise(r => { ws.onopen = r; });
+const fail = (msg) => { console.error(`FAIL  ${msg}`); cleanup(); process.exit(1); };
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { cleanup(); process.exit(130); });
+process.on('uncaughtException', (err) => fail(`runner error: ${err?.stack || err}`));
+process.on('unhandledRejection', (err) => fail(`runner error: ${err?.stack || err}`));
+chrome.on('exit', (code) => { if (!finished) fail(`Chrome exited early (code ${code})`); });
+
+let port;
+for (let i = 0; i < 100 && !port; i++) {
+  await sleep(150);
+  try { port = Number(readFileSync(join(PROFILE, 'DevToolsActivePort'), 'utf8').split('\n')[0]); } catch { /* not written yet */ }
+}
+if (!port) fail('Chrome did not open a DevTools port within 15 s');
+const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(10000) })).json();
+ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl);
+await new Promise((ok, no) => {
+  const t = setTimeout(() => no(new Error('DevTools connection timed out')), 10000);
+  ws.onopen = () => { clearTimeout(t); ok(); };
+  ws.onerror = () => { clearTimeout(t); no(new Error('DevTools connection failed')); };
+});
 let seq = 0; const pending = new Map(); let consoleErrors = [];
+// A component file that is not written yet, allowed with --allow-missing: main.js asks for it and gets a 404.
+const MISSING_OK = /\/js\/[a-z]+\.js$/;
 ws.onmessage = m => {
   const d = JSON.parse(m.data);
   if (d.method === 'Runtime.exceptionThrown') consoleErrors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text);
   if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') consoleErrors.push(d.params.args.map(a => a.value ?? a.description).join(' '));
+  // Failed file loads (a missing stylesheet, script or data file) are reported here, not by Runtime.
+  if (d.method === 'Network.responseReceived' && d.params.response.status >= 400) {
+    const { url, status } = d.params.response;
+    if (!(ALLOW_MISSING && status === 404 && MISSING_OK.test(url))) consoleErrors.push(`HTTP ${status} ${url}`);
+  }
+  if (d.method === 'Network.loadingFailed' && !d.params.canceled) consoleErrors.push(`load failed: ${d.params.errorText}`);
   if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); }
 };
-const send = (method, params = {}) => new Promise(r => { const id = ++seq; pending.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
+ws.onclose = () => { if (!finished) fail('DevTools connection closed unexpectedly'); };
+const send = (method, params = {}) => new Promise((ok, no) => {
+  const id = ++seq;
+  const t = setTimeout(() => { pending.delete(id); no(new Error(`DevTools call ${method} timed out`)); }, 30000);
+  pending.set(id, (d) => { clearTimeout(t); ok(d); });
+  ws.send(JSON.stringify({ id, method, params }));
+});
 const ev = async expr => (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result?.result?.value;
 const key = async (k, code) => {
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: k, windowsVirtualKeyCode: code });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: k, windowsVirtualKeyCode: code });
 };
-await send('Runtime.enable'); await send('Page.enable');
+await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable');
 
 const results = [];
 const check = (viewport, name, pass, detail = '') => results.push({ viewport, name, pass, detail });
@@ -88,7 +128,12 @@ async function load(vp, { reducedMotion = false } = {}) {
   await send('Emulation.setTouchEmulationEnabled', { enabled: vp.mobile, maxTouchPoints: vp.mobile ? 1 : 0 });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reducedMotion ? 'reduce' : 'no-preference' }] });
   await send('Page.navigate', { url: BASE });
-  await sleep(3000);
+  // Wait until every section is either hidden or filled in by its component (at most 15 s).
+  for (let i = 0; i < 60; i++) {
+    await sleep(250);
+    if (await ev("document.readyState === 'complete' && [...document.querySelectorAll('main > section')].every(s => s.hidden || s.children.length || s.textContent.trim())")) break;
+  }
+  await sleep(500); // let first draws and announcements settle
   await assertOurPage(vp);
 }
 
@@ -102,9 +147,7 @@ async function assertOurPage(vp) {
   if (!EXPECTED_H1.test(h1)) problems.push(`h1 is "${h1}", not the site title`);
   if (missing?.length) problems.push(`missing sections: ${missing.join(', ')}`);
   if (problems.length) {
-    console.error(`FAIL  [${vp.name}] not testing our page: ${problems.join('; ')}`);
-    ws.close(); chrome.kill(); server.close();
-    process.exit(1);
+    fail(`[${vp.name}] not testing our page: ${problems.join('; ')}`);
   }
 }
 
@@ -124,23 +167,32 @@ for (const vp of VIEWPORTS) {
   const h1 = await ev("document.querySelectorAll('h1').length");
   check(vp.name, 'exactly one h1', h1 === 1, `${h1} found`);
   // 5. keyboard: every focusable element can be reached with Tab and shows a visible focus ring
-  // expected Tab stops: visible focusable elements, counting each radio group once
-  const total = await ev(`(()=>{const els=[...document.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])')]
-    .filter(e=>e.getClientRects().length&&!e.closest('fieldset:disabled'));const groups=new Set();let n=0;
-    for(const e of els){if(e.type==='radio'){if(!groups.has(e.name)){groups.add(e.name);n++}}else n++}return n})()`);
+  // Expected Tab stops: every visible focusable element, each radio group counted once. Each one is
+  // tagged first, so the check compares WHICH stops are reached, not just how many.
+  const expected = await ev(`(()=>{const sel='a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]';
+    const native=e=>e.matches('a[href],button,input,select,textarea,summary');
+    // A visible native control must be reachable even if someone set tabindex=-1 on it (that is the bug
+    // to catch); other elements with tabindex=-1 are focus targets for scripts, not Tab stops.
+    const els=[...document.querySelectorAll(sel)].filter(e=>(native(e)||e.getAttribute('tabindex')!=='-1')&&e.getClientRects().length&&!e.closest('fieldset:disabled,[inert]'));
+    const keys=new Set();els.forEach((e,i)=>{const k=e.type==='radio'?'radio:'+e.name:'stop:'+i;e.dataset.e2eStop=k;keys.add(k)});
+    return [...keys]})()`);
   const seen = new Map();
   await ev('document.activeElement && document.activeElement.blur(); window.scrollTo(0,0)');
-  for (let i = 0; i < total + 10; i++) {
+  for (let i = 0; i < expected.length + 10; i++) {
     await key('Tab', 9);
     const info = await ev(`(()=>{const a=document.activeElement;if(!a||a===document.body)return null;
       const host=a.closest('label,.mech-option,.ch-option')||a;const s=getComputedStyle(a),h=getComputedStyle(host);
-      const ring=(s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>0)||(h.outlineStyle!=='none'&&parseFloat(h.outlineWidth)>0)||s.boxShadow!=='none';
-      const sec=a.closest('section[id]')?.id||'page';return {id:sec+':'+a.tagName+':'+(a.name||a.value||a.className?.baseVal||a.className||'')+':'+[...document.querySelectorAll('*')].indexOf(a),sec,ring}})()`);
-    if (info && !seen.has(info.id)) seen.set(info.id, info);
+      const seen=st=>st.outlineStyle!=='none'&&parseFloat(st.outlineWidth)>0&&!/rgba\\(.*,\\s*0\\)$|transparent/.test(st.outlineColor);
+      const ring=seen(s)||seen(h)||(s.boxShadow!=='none'&&!/rgba\\(.*,\\s*0\\)/.test(s.boxShadow));
+      const sec=a.closest('section[id]')?.id||'page';return {key:a.dataset.e2eStop||'untagged:'+a.tagName,label:sec+':'+a.tagName+':'+(a.textContent||a.name||a.className||'').trim().slice(0,30),ring}})()`);
+    if (info && !seen.has(info.key)) seen.set(info.key, info);
   }
+  const missed = expected.filter(k => !seen.has(k));
+  const missedLabels = missed.length ? await ev(`${JSON.stringify(missed)}.map(k=>{const e=document.querySelector('[data-e2e-stop="'+k+'"]');return (e?.closest('section[id]')?.id||'page')+':'+e?.tagName+':'+(e?.textContent||e?.name||'').trim().slice(0,30)})`) : [];
   const noRing = [...seen.values()].filter(x => !x.ring);
-  check(vp.name, 'every Tab stop is reachable', total > 0 && seen.size >= total, total ? `${seen.size} reached, ${total} expected` : 'no focusable controls on the page');
-  check(vp.name, 'visible focus ring on every focused element', noRing.length === 0, noRing.map(x => x.id).slice(0, 5).join(', '));
+  check(vp.name, 'every Tab stop is reachable', expected.length > 0 && missed.length === 0,
+    expected.length ? `${expected.length - missed.length} of ${expected.length} reached${missed.length ? `; not reached: ${missedLabels.slice(0, 5).join(', ')}` : ''}` : 'no focusable controls on the page');
+  check(vp.name, 'visible focus ring on every focused element', noRing.length === 0, noRing.map(x => x.label).slice(0, 5).join(', '));
   // screenshot
   const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
   await writeFile(join(OUT, `${vp.name}.png`), Buffer.from(shot.result.data, 'base64'));
@@ -149,7 +201,9 @@ for (const vp of VIEWPORTS) {
   await load(vp, { reducedMotion: true });
   const moving = await ev(`[...document.querySelectorAll('*')].filter(e=>{const s=getComputedStyle(e);
     const t=Math.max(...s.transitionDuration.split(',').map(parseFloat)),a=Math.max(...s.animationDuration.split(',').map(parseFloat));
-    return (t>0.01 && s.transitionProperty!=='none') || (a>0.01 && s.animationName!=='none')}).map(e=>(e.closest('section[id]')?.id||'page')+':'+(e.className?.baseVal??e.className)).slice(0,8)`);
+    return (t>0.01 && s.transitionProperty!=='none') || (a>0.01 && s.animationName!=='none')}).map(e=>(e.closest('section[id]')?.id||'page')+':'+(e.className?.baseVal??e.className))
+    .concat(document.getAnimations().filter(an=>an.playState==='running'&&(an.effect?.getTiming().duration||0)>10).map(an=>'script animation:'+(an.effect?.target?.className?.baseVal??an.effect?.target?.className??'')))
+    .slice(0,8)`);
   check(vp.name, 'reduced motion turns off transitions and animations', moving.length === 0, moving.join(', '));
 
   // 7. touch: a vertical swipe over the map scrolls the page (phone only)
@@ -169,7 +223,7 @@ for (const vp of VIEWPORTS) {
   }
 }
 
-ws.close(); chrome.kill(); server.close();
+cleanup();
 const failed = results.filter(r => !r.pass);
 for (const r of results) console.log(`${r.skipped ? 'SKIP' : r.pass ? 'PASS' : 'FAIL'}  [${r.viewport}] ${r.name}${r.detail ? ` — ${r.detail}` : ''}`);
 const skipped = results.filter(r => r.skipped).length;
