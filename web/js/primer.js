@@ -134,16 +134,13 @@ function drawFiber(sceneName, reached) {
   return g;
 }
 
-let nextId = 0;
-
 export function mount(element, _store) {
-  const uid = `primer-${++nextId}`;
   const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
   let step = 0;
   let warm = true;
   let timer = null;
 
-  const heading = el("h2", { id: `${uid}-title`, class: "primer-heading" }, "How a nerve signal travels");
+  const heading = el("h2", { class: "primer-heading" }, "How a nerve signal travels");
   const count = el("p", { class: "primer-count" });
   const title = el("h3", { class: "primer-title" });
   const body = el("p", { class: "primer-body" });
@@ -165,7 +162,7 @@ export function mount(element, _store) {
   const next = el("button", { type: "button", class: "primer-button primer-button-main" }, "Next");
   const nav = el("div", { class: "primer-row" }, back, replay, next);
 
-  const root = el("div", { class: "primer", role: "group", "aria-labelledby": `${uid}-title` },
+  const root = el("div", { class: "primer" },
     heading, text, el("div", { class: "primer-figure" }, picture, key, note), status, temps, nav);
   element.replaceChildren(root);
 
