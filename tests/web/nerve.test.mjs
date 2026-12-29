@@ -43,6 +43,27 @@ const trace = (name) => JSON.parse(readFileSync(new URL(`${name}.json`, TRACES),
 const runAt = (file, temp) => file.runs.find((r) => Math.abs(r.temp_c - temp) < 1e-9);
 const expectedText = (run) => (run.arrives ? 'The signal arrives.'
   : run.last_node ? `The signal stops after node\u00a0${run.last_node}.` : 'The signal did not start.');
+// Every setting below is chosen from index.json and the trace files, so real data cannot break a test
+// for the wrong reason. Heat effect "all" and no potassium block when the index has them.
+const INDEX = JSON.parse(readFileSync(new URL('index.json', TRACES), 'utf8'));
+const MECH = INDEX.mechanisms.includes('all') ? 'all' : INDEX.mechanisms[0];
+const K = INDEX.k_block_pct.includes(0) ? 0 : INDEX.k_block_pct[0];
+const LOSSES = [...INDEX.loss_pct].sort((a, b) => a - b);
+const fileName = (loss) => `${MECH}_k${K}_l${loss}`;
+const files = new Map(LOSSES.map((l) => [l, trace(fileName(l))]));
+const traceAt = (loss) => files.get(loss);
+const tempsOf = (loss) => traceAt(loss).runs.map((r) => r.temp_c).sort((a, b) => a - b);
+// Three different losses: where the page starts (a damaged one), one served slowly, one served at once.
+const damagedLosses = LOSSES.filter((l) => l > 0);
+const START = damagedLosses[Math.floor(damagedLosses.length / 2)];
+const START_TEMP = tempsOf(START)[Math.floor(tempsOf(START).length / 2)];
+const others = LOSSES.filter((l) => l !== START);
+const SLOW = others.at(-1);
+const FAST = others[0];
+const ALL_RUNS = LOSSES.flatMap((loss) => traceAt(loss).runs.map((run) => ({ loss, temp: run.temp_c, run })));
+const ARRIVING = ALL_RUNS.find((x) => x.run.arrives);
+const FAILING = ALL_RUNS.find((x) => !x.run.arrives);
+if (others.length < 2 || START === undefined) throw new Error('nerve tests need at least three losses, one above 0%');
 const flipRun = (run, nodes) => (run.arrives
   ? { ...run, arrives: false, last_node: nodes[2] } // stops early, though the voltages show it arriving
   : { ...run, arrives: true, last_node: nodes.at(-1) });
@@ -55,7 +76,7 @@ const harness = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 import { createStore } from './js/store.js';
 import { mount } from './js/nerve.js';
 const q = new URLSearchParams(location.search);
-window.store = createStore({ lossPct: +(q.get('loss') ?? 12), tempC: +(q.get('temp') ?? 37), kBlockPct: 0, mechanism: 'all' });
+window.store = createStore({ lossPct: +q.get('loss'), tempC: +q.get('temp'), kBlockPct: +q.get('k'), mechanism: q.get('mech') });
 window.seen = [];
 const el = document.getElementById('nerve');
 const watch = () => { const o = el.querySelector('.nv-outcome'), s = el.querySelector('.nv-settings');
@@ -87,7 +108,7 @@ const server = createServer(async (req, res) => {
     const d = JSON.parse(body); d.runs[0].v_mv.pop(); body = JSON.stringify(d);
   }
   if (aimed && kind === 'damaged') {
-    const d = JSON.parse(body); d.damaged_nodes = d.nodes.slice(6, 10); body = JSON.stringify(d);
+    const d = JSON.parse(body); const n = d.nodes.length; d.damaged_nodes = d.nodes.slice(Math.floor(n / 3), Math.floor(n / 3) + 3); body = JSON.stringify(d);
   }
   if (aimed && kind === 'flip') {
     const d = JSON.parse(body); d.runs = d.runs.map((r) => flipRun(r, d.nodes)); body = JSON.stringify(d);
@@ -117,15 +138,17 @@ const settings = () => ev('document.querySelector(".nv-settings").textContent');
 const settled = `(() => { const t = document.querySelector('.nv-outcome')?.textContent;
   return window.ready && t && t !== '${LOADING}' && t !== 'Signal travelling…'; })()`;
 
-async function open(mode, { loss = 12, temp = 37, reduced = true } = {}) {
+async function open(mode, { loss = START, temp = START_TEMP, reduced = true } = {}) {
   exceptions = [];
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }] });
-  await send('Page.navigate', { url: `${base}s/${mode}/harness.html?loss=${loss}&temp=${temp}` });
+  await send('Page.navigate', { url: `${base}s/${mode}/harness.html?loss=${loss}&temp=${temp}&k=${K}&mech=${MECH}` });
   await until('window.ready === true', 'the nerve to mount');
 }
-const degrees = (t) => `${Number.isInteger(t) ? t.toFixed(1) : t} °C`;
-const showing = (loss, temp) => `(document.querySelector('.nv-settings')?.textContent || '').includes(${JSON.stringify(
-  `nerve at ${degrees(temp)}, ${loss === 0 ? 'no myelin stripped' : `${loss}% of myelin`}`)})`;
+// Same rounding as nerve.js, which shows grid values such as 37.300000000000061 as 37.3.
+const tidy = (x) => Number(x.toFixed(2));
+const degrees = (t) => `${Number.isInteger(tidy(t)) ? tidy(t).toFixed(1) : tidy(t)} °C`;
+const settingText = (loss, temp) => `nerve at ${degrees(temp)}, ${loss === 0 ? 'no myelin stripped' : `${tidy(loss)}% of myelin`}`;
+const showing = (loss, temp) => `(document.querySelector('.nv-settings')?.textContent || '').includes(${JSON.stringify(settingText(loss, temp))})`;
 
 before(async () => {
   if (skip) return;
@@ -160,131 +183,140 @@ after(() => {
 // ---------- 1. outcome from arrives and last_node, never from the voltages ----------
 test('outcome follows arrives and last_node for unmodified data', { skip }, async () => {
   await open('plain');
-  for (const [loss, temps] of [[12, [33, 36, 37.5, 45]], [4, [40, 42]], [20, [33, 34.5]]]) {
-    const file = trace(`all_k0_l${loss}`);
-    for (const temp of temps) {
+  // Every loss in the index; per loss the ends of the range and the last arriving / first failing step.
+  for (const loss of LOSSES) {
+    const runs = traceAt(loss).runs;
+    const picks = [runs[0], runs.at(-1), runs.findLast((r) => r.arrives), runs.find((r) => !r.arrives)].filter(Boolean);
+    for (const temp of [...new Set(picks.map((r) => r.temp_c))]) {
       await ev(`store.set({ lossPct: ${loss}, tempC: ${temp} })`);
       await until(`${showing(loss, temp)} && ${settled}`, `${loss}% at ${temp} °C`);
-      assert.equal(await outcome(), expectedText(runAt(file, temp)), `${loss}% at ${temp} °C`);
+      assert.equal(await outcome(), expectedText(runAt(traceAt(loss), temp)), `${loss}% at ${temp} °C`);
     }
   }
   assert.deepEqual(exceptions, []);
 });
 
-test('outcome and mark ignore voltages that say otherwise', { skip }, async () => {
-  // l0 at 37 °C: voltages show full travel, but the doctored file says it stops at node 3.
-  await open('flip', { loss: 0, temp: 37 });
-  await until(settled, 'the doctored result');
-  const stopped = flipRun(runAt(trace('all_k0_l0'), 37), trace('all_k0_l0').nodes);
-  assert.equal(stopped.arrives, false);
-  assert.equal(await outcome(), expectedText(stopped));
+test('a run that arrives, doctored to stop, shows it stopping', { skip: skip || (!ARRIVING && 'no arriving run in the data') }, async () => {
+  const { loss, temp, run } = ARRIVING;
+  await open('flip', { loss, temp });
+  await until(`${showing(loss, temp)} && ${settled}`, 'the doctored result');
+  assert.equal(await outcome(), expectedText(flipRun(run, traceAt(loss).nodes)));
   assert.ok(await ev('[...document.querySelectorAll(".nv-mark text")].some(t => t.textContent === "Stopped here")'));
   assert.ok(!(await ev('!!document.querySelector(".nv-mark .nv-ring")')), 'no arrival ring');
+});
 
-  // l20 at 40 °C: voltages show it failing at node 8, but the doctored file says it arrives.
-  await ev('store.set({ lossPct: 20, tempC: 40 })');
-  await until(`${showing(20, 40)} && ${settled}`, 'the second doctored result');
-  assert.equal(trace('all_k0_l20').runs.find((r) => r.temp_c === 40).arrives, false, 'the real run fails');
+test('a run that fails, doctored to arrive, shows it arriving', { skip: skip || (!FAILING && 'no failing run in the data') }, async () => {
+  const { loss, temp } = FAILING;
+  await open('flip', { loss, temp });
+  await until(`${showing(loss, temp)} && ${settled}`, 'the doctored result');
   assert.equal(await outcome(), 'The signal arrives.');
   assert.ok(await ev('!!document.querySelector(".nv-mark .nv-ring")'), 'arrival ring drawn');
   assert.ok(!(await ev('!!document.querySelector(".nv-mark .nv-cross")')), 'no cross');
 });
 
 // ---------- 2. quick slider changes never show an older result ----------
+const neverDrawn = async (loss) => assert.deepEqual(
+  (await ev('window.seen')).filter((s) => s.includes(settingText(loss, START_TEMP))), [], `the ${loss}% result was never drawn`);
+
 test('a slow older file never replaces a newer result', { skip }, async () => {
-  await open('slow.all_k0_l20');
+  await open(`slow.${fileName(SLOW)}`);
   await until(settled, 'first result');
-  await ev('window.seen = []; store.set({ lossPct: 20 }); setTimeout(() => store.set({ lossPct: 4 }), 30)');
-  await until(`${showing(4, 37)} && ${settled}`, 'the 4% result');
-  await sleep(SLOW_MS + 600); // the 20% file has now arrived, and the announcement delay has passed
-  assert.match(await settings(), /4% of myelin/);
-  assert.equal(await outcome(), expectedText(runAt(trace('all_k0_l4'), 37)));
-  const stale = (await ev('window.seen')).filter((s) => s.includes('20% of myelin'));
-  assert.deepEqual(stale, [], 'the 20% result was never drawn');
-  assert.doesNotMatch(await ev('document.querySelector(".nv-live").textContent'), /20%/);
+  await ev(`window.seen = []; store.set({ lossPct: ${SLOW} }); setTimeout(() => store.set({ lossPct: ${FAST} }), 30)`);
+  await until(`${showing(FAST, START_TEMP)} && ${settled}`, 'the newer result');
+  await sleep(SLOW_MS + 600); // the slow file has now arrived, and the announcement delay has passed
+  assert.ok(await ev(showing(FAST, START_TEMP)), 'still the newer setting');
+  assert.equal(await outcome(), expectedText(runAt(traceAt(FAST), START_TEMP)));
+  await neverDrawn(SLOW);
+  assert.ok(!(await ev('document.querySelector(".nv-live").textContent')).includes(settingText(SLOW, START_TEMP).split(',')[1]));
 });
 
 test('an older file still downloading after the loading pause is ignored', { skip }, async () => {
-  await open('slow.all_k0_l20');
+  await open(`slow.${fileName(SLOW)}`);
   await until(settled, 'first result');
-  // 300 ms: past the 150 ms pause, so the 20% file is already being fetched when 4% is chosen.
-  await ev('window.seen = []; store.set({ lossPct: 20 }); setTimeout(() => store.set({ lossPct: 4 }), 300)');
-  await until(`${showing(4, 37)} && ${settled}`, 'the 4% result');
+  // 300 ms: past the 150 ms pause, so the slow file is already being fetched when the next one is chosen.
+  await ev(`window.seen = []; store.set({ lossPct: ${SLOW} }); setTimeout(() => store.set({ lossPct: ${FAST} }), 300)`);
+  await until(`${showing(FAST, START_TEMP)} && ${settled}`, 'the newer result');
   await sleep(SLOW_MS + 300);
-  assert.match(await settings(), /4% of myelin/);
-  assert.deepEqual((await ev('window.seen')).filter((s) => s.includes('20% of myelin')), []);
+  assert.ok(await ev(showing(FAST, START_TEMP)), 'still the newer setting');
+  await neverDrawn(SLOW);
 });
 
 test('going back to a setting that is still loading shows that setting', { skip }, async () => {
-  await open('slow.all_k0_l20');
+  await open(`slow.${fileName(SLOW)}`);
   await until(settled, 'first result');
-  await ev('store.set({ lossPct: 20 }); setTimeout(() => store.set({ lossPct: 4 }), 30); setTimeout(() => store.set({ lossPct: 20 }), 300)');
-  await until(`${showing(20, 37)} && ${settled}`, 'the 20% result', SLOW_MS + 3000);
+  await ev(`store.set({ lossPct: ${SLOW} }); setTimeout(() => store.set({ lossPct: ${FAST} }), 30); setTimeout(() => store.set({ lossPct: ${SLOW} }), 300)`);
+  await until(`${showing(SLOW, START_TEMP)} && ${settled}`, 'the slow result', SLOW_MS + 3000);
   await sleep(400);
-  assert.match(await settings(), /20% of myelin/);
-  assert.equal(await outcome(), expectedText(runAt(trace('all_k0_l20'), 37)));
+  assert.ok(await ev(showing(SLOW, START_TEMP)));
+  assert.equal(await outcome(), expectedText(runAt(traceAt(SLOW), START_TEMP)));
 });
 
 test('quick temperature changes end on the last one', { skip }, async () => {
+  const t = tempsOf(START);
+  const sequence = [t[0], t.at(-1), t[1], t[Math.floor(t.length * 0.6)]];
+  const last = sequence.at(-1);
   await open('plain');
   await until(settled, 'first result');
-  await ev('[33, 45, 36, 38.5].forEach((t, i) => setTimeout(() => store.set({ tempC: t }), i * 10))');
-  await until(`${showing(12, 38.5)} && ${settled}`, '38.5 °C');
+  await ev(`${JSON.stringify(sequence)}.forEach((t, i) => setTimeout(() => store.set({ tempC: t }), i * 10))`);
+  await until(`${showing(START, last)} && ${settled}`, `${last} °C`);
   await sleep(300);
-  assert.match(await settings(), /38\.5 °C/);
-  assert.equal(await outcome(), expectedText(runAt(trace('all_k0_l12'), 38.5)));
+  assert.ok(await ev(showing(START, last)));
+  assert.equal(await outcome(), expectedText(runAt(traceAt(START), last)));
 });
 
 // ---------- 3. 0% loss shows no damaged stretch ----------
-test('0% loss draws no damaged stretch, even if the file lists damaged nodes', { skip }, async () => {
-  await open('damaged', { loss: 12 });
-  await until(settled, '12% result');
-  assert.ok(await ev('!!document.querySelector(".nv-band")'), 'sanity: 12% draws a damaged stretch');
+test('0% loss draws no damaged stretch, even if the file lists damaged nodes', { skip: skip || (!LOSSES.includes(0) && 'no 0% loss in the index') }, async () => {
+  await open('damaged');
+  await until(settled, 'first result');
+  assert.ok(await ev('!!document.querySelector(".nv-band")'), `sanity: ${START}% draws a damaged stretch`);
   await ev('store.set({ lossPct: 0 })');
-  await until(`${showing(0, 37)} && ${settled}`, '0% result');
+  await until(`${showing(0, START_TEMP)} && ${settled}`, '0% result');
   assert.equal(await ev('document.querySelectorAll(".nv-band, .nv-bare, .is-hurt").length'), 0);
   assert.ok(!(await ev('[...document.querySelectorAll(".nv-figure text")].some(t => /Damaged/.test(t.textContent))')));
-  assert.deepEqual(await ev('[...document.querySelectorAll(".nv-details tbody tr td:first-of-type")].map(td => td.textContent)').then((a) => [...new Set(a)]), ['No']);
+  assert.deepEqual(await ev('[...new Set([...document.querySelectorAll(".nv-details tbody tr td:first-of-type")].map(td => td.textContent))]'), ['No']);
   assert.match(await settings(), /no myelin stripped/);
 });
 
 // ---------- 4. missing or malformed trace: error and retry ----------
+const showsError = `document.querySelector('.nv-outcome')?.textContent === ${JSON.stringify(ERROR_TEXT)}`;
 for (const kind of ['missing', 'malformed', 'badjson']) {
   test(`${kind} trace shows the error and a working retry`, { skip }, async () => {
     await open(`${kind}.any.${Date.now()}`);
-    await until(`document.querySelector('.nv-outcome')?.textContent === ${JSON.stringify(ERROR_TEXT)}`, 'the error');
+    await until(showsError, 'the error');
     assert.equal(await ev('document.querySelector(".nv-retry").hidden'), false, 'retry shown');
     assert.equal(await ev('document.querySelector(".nv-body").hidden'), true, 'old drawing hidden');
     await ev('document.querySelector(".nv-retry").click()');
     assert.equal(await ev('document.activeElement.className'), 'nv-result', 'focus moves off the vanishing button');
     await until(settled, 'the retried result');
-    assert.equal(await outcome(), expectedText(runAt(trace('all_k0_l12'), 37)));
+    assert.equal(await outcome(), expectedText(runAt(traceAt(START), START_TEMP)));
     assert.equal(await ev('document.querySelector(".nv-retry").hidden'), true, 'retry hidden again');
   });
 }
 
 test('a failure after a good result replaces it, not leaves it on screen', { skip }, async () => {
-  await open(`missing.all_k0_l16.${Date.now()}`);
+  await open(`missing.${fileName(SLOW)}.${Date.now()}`);
   await until(settled, 'first result');
-  await ev('store.set({ lossPct: 16 })');
-  await until(`document.querySelector('.nv-outcome')?.textContent === ${JSON.stringify(ERROR_TEXT)}`, 'the error');
+  await ev(`store.set({ lossPct: ${SLOW} })`);
+  await until(showsError, 'the error');
   assert.equal(await ev('document.querySelector(".nv-body").hidden'), true);
   assert.equal(await ev('document.querySelector(".nv-live").textContent'), ERROR_TEXT, 'announced');
 });
 
 test('missing index shows the error and a working retry', { skip }, async () => {
   await open(`missing.index.${Date.now()}`);
-  await until(`document.querySelector('.nv-outcome')?.textContent === ${JSON.stringify(ERROR_TEXT)}`, 'the error');
+  await until(showsError, 'the error');
   await ev('document.querySelector(".nv-retry").click()');
   await until(settled, 'the retried result');
 });
 
 // ---------- 5. reduced motion shows the finished result ----------
+const finished = expectedText(runAt(traceAt(START), START_TEMP));
+
 test('reduced motion: finished result at once, no playback', { skip }, async () => {
   await open('plain', { reduced: true });
   await until(settled, 'result');
   assert.ok(!(await ev('window.seen')).some((s) => s.startsWith('Signal travelling')), 'never shown mid-flight');
-  assert.equal(await outcome(), expectedText(runAt(trace('all_k0_l12'), 37)));
+  assert.equal(await outcome(), finished);
   assert.equal(await ev('document.querySelector(".nv-play").hidden'), true, 'no play button');
   assert.ok(await ev('document.querySelector(".nv-figure").classList.contains("is-revealed")'), 'outcome mark shown');
   assert.equal(await ev('document.querySelector("#nv-time").value'), await ev('document.querySelector("#nv-time").max'), 'time at the end');
@@ -303,6 +335,6 @@ test('turning on reduced motion mid-playback jumps to the finished result', { sk
   await until(`document.querySelector('.nv-outcome')?.textContent === 'Signal travelling…'`, 'playback');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await until(settled, 'the finished result', 1500);
-  assert.equal(await outcome(), expectedText(runAt(trace('all_k0_l12'), 37)));
+  assert.equal(await outcome(), finished);
   assert.equal(await ev('document.querySelector(".nv-play").hidden'), true);
 });
