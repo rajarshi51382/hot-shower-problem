@@ -41,7 +41,7 @@ export async function mount(element, store) {
 
   element.innerHTML = `
     <fieldset class="panel-fieldset">
-      <legend class="panel-title">Which heat effect?</legend>
+      <legend class="panel-title"><h2 class="panel-heading">Which heat effect?</h2></legend>
       <p class="panel-intro">Warming changes several parts of a nerve at once.
         Let heat act on one part at a time to see how much each contributes in this model.</p>
       <div class="mech-options"></div>
