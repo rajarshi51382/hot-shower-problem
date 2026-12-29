@@ -31,6 +31,9 @@ def test_failure_map():
     assert set(found) == {(m, k) for m in d["mechanisms"] for k in d["k_block_pct"]}
     for c in found.values():
         assert len(c["failure_temp_c"]) == len(c["status"]) == len(d["loss_pct"])
+        if "arrives" in c:
+            assert len(c["arrives"]) == len(d["loss_pct"])
+            assert all(len(row) == len(d["temps_c"]) and all(isinstance(a, bool) for a in row) for row in c["arrives"])
         for t, s in zip(c["failure_temp_c"], c["status"]):
             assert s in STATUSES and (t is not None) == (s == "ok")
 
@@ -47,7 +50,15 @@ def test_trace_matches_map(mech, k, loss):
         assert len(r["v_mv"]) == len(d["nodes"]) == 15
         assert all(len(row) == len(d["time_ms"]) for row in r["v_mv"])
         assert r["arrives"] == (r["last_node"] == 15)
-        expected = status == "conducts_to_max" or (status == "ok" and r["temp_c"] < ft)
+        # The signal can get through again in a narrow range above failure_temp_c, so the simulated
+        # arrives grid is the outcome when the map has one; below failure_temp_c it must be true.
+        if "arrives" in c:
+            assert fm["temps_c"] == INDEX["temps_c"]
+            expected = c["arrives"][i][fm["temps_c"].index(r["temp_c"])]
+            assert expected is True or not (status == "conducts_to_max" or (status == "ok" and r["temp_c"] < ft))
+            assert expected is False or status != "fails_at_min" or r["temp_c"] > INDEX["temps_c"][0]
+        else:
+            expected = status == "conducts_to_max" or (status == "ok" and r["temp_c"] < ft)
         assert r["arrives"] == expected, f"{r['temp_c']} C disagrees with the map"
 
 

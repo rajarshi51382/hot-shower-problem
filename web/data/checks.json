@@ -1,1 +1,341 @@
-{"meta":{"fixture":true,"model_version":"sample","t_min_c":33.0,"t_max_c":45.0},"checks":[{"id":"sample","title":"Sample check","expectation":"made up","result":"made up","status":"reported","evidence":"none"}]}
+{
+ "meta": {
+  "fixture": false,
+  "model_version": "model-11d197d4",
+  "generated_utc": "2026-12-29T21:05:36Z",
+  "command": "python -m hotshower.checks",
+  "counts": {
+   "pass": 3,
+   "fail": 2,
+   "reported": 1
+  },
+  "crashed": [],
+  "seconds": {
+   "speed": 0.8,
+   "cooling": 2.9,
+   "kblock": 76.7,
+   "even": 50.1,
+   "thin": 44.5,
+   "converge": 100.2
+  },
+  "total_seconds": 103.3
+ },
+ "checks": [
+  {
+   "id": "speed",
+   "title": "Healthy fiber conducts at normal speed at 37 °C",
+   "expectation": "69.0 to 85.5 m/s for a 15 um fiber: 4.6 to 5.7 m/s per um of diameter, measured in cat nerve (Boyd & Kalu 1979, abstract only)",
+   "result": "57.7 m/s, or 3.85 m/s per um. This is 16% below the bottom of the published range",
+   "status": "fail",
+   "evidence": "hotshower/checks/speed.py"
+  },
+  {
+   "id": "rescue_by_cooling",
+   "title": "Cooling restores a blocked signal",
+   "expectation": "At 8-20% loss, a fiber blocked at 42 C conducts at 30 C, switching once on the way down; an undamaged fiber conducts throughout.",
+   "result": "7 of 7 loss values were rescued (not rescued: none). The undamaged fiber conducted at every temperature. Warmest tested temperature that conducts, in C: 8%: 41.0; 10%: 39.5; 12%: 38.0; 14%: 37.0; 16%: 36.0; 18%: 35.0; 20%: 34.5. Blocked at 37 C: 16, 18, 20%; of these, conducting at 30 C: 16, 18, 20%. With potassium gate n^2 (not part of the rule), still blocked at 30 C: none. With exposed capacitance 2 uF/cm2 (not part of the rule), still blocked at 30 C: 16, 18, 20%. Each temperature is a separate run, and the model contains no injury process.",
+   "status": "pass",
+   "evidence": "python -m hotshower.checks.cooling"
+  },
+  {
+   "id": "kblock",
+   "title": "Potassium block raises the failure temperature",
+   "expectation": "At every whole-percent loss from 8 to 20%, 25% and 50% block each raise the failure temperature by at least 0.1 C and never stop a signal that arrives without block",
+   "result": "25% block: +0.82 to +0.94 C. 50% block: +1.98 to +2.83 C. hotshower/model/NOTES.md puts the 50%-block line at 18-20% loss as uncertain by about 0.6 C, because the signal there can fail, conduct again and fail. The gain depends on the parameters. At 12% loss, 25% / 50% block under other settings, in C: node leak 0.0728 S/cm2 +0.97 / +1.22; node leak 0.130 S/cm2 +0.00 / +0.00; node sodium conductance 1.0 S/cm2 +0.00 / +0.01; MRG 15 um geometry +1.30 / +1.31.",
+   "status": "pass",
+   "evidence": "python -m hotshower.checks.kblock"
+  },
+  {
+   "id": "even",
+   "title": "Evenly spread damage: does warming help or hurt?",
+   "expectation": "None is judged: either direction is reported. Warming hurts if the loss that first blocks is lower at 45 C than at 21 C by more than 0.1 points and never rises by more than that between neighboring temperatures; helps is the reverse; otherwise mixed or no effect. The status is reported if the three controls hold and fail if one does not.",
+   "result": "Equal amount, 20-45 C. Paranodal fails at 8% 41.48 C, 12% 38.21 C, 16% 36.06 C, 20% 34.63 C. Even damage in the same three segments: 8% conducts to max, 12% conducts to max, 16% conducts to max, 20% conducts to max. Loss that first blocks (%), at 21 to 45 C in steps of 3: paranodal >99, >99, 63.15, 43.54, 29.34, 16.14, 10.85, 7.50, 5.23 (warming hurts); even, three segments 98.07, 97.70, 97.24, 96.66, 95.93, 95.01, 93.83, 92.32, 90.36 (warming hurts); even, all 14 segments 78.99, 81.92, 84.30, 86.25, 87.83, 89.13, 90.19, 91.04, 89.07 (warming mixed). All controls held.",
+   "status": "reported",
+   "evidence": "python -m hotshower.checks.even",
+   "temps_c": [
+    21,
+    24,
+    27,
+    30,
+    33,
+    36,
+    39,
+    42,
+    45
+   ],
+   "blocking_loss_pct": {
+    "paranodal": [
+     null,
+     null,
+     63.15,
+     43.54,
+     29.34,
+     16.14,
+     10.85,
+     7.5,
+     5.23
+    ],
+    "even_three": [
+     98.07,
+     97.7,
+     97.24,
+     96.66,
+     95.93,
+     95.01,
+     93.83,
+     92.32,
+     90.36
+    ],
+    "even_all": [
+     78.99,
+     81.92,
+     84.3,
+     86.25,
+     87.83,
+     89.13,
+     90.19,
+     91.04,
+     89.07
+    ]
+   },
+   "failure_c": {
+    "paranodal": {
+     "8": [
+      41.4753125,
+      "ok"
+     ],
+     "12": [
+      38.2059375,
+      "ok"
+     ],
+     "16": [
+      36.058437500000004,
+      "ok"
+     ],
+     "20": [
+      34.634687500000005,
+      "ok"
+     ]
+    },
+    "even_three": {
+     "8": [
+      null,
+      "conducts_to_max"
+     ],
+     "12": [
+      null,
+      "conducts_to_max"
+     ],
+     "16": [
+      null,
+      "conducts_to_max"
+     ],
+     "20": [
+      null,
+      "conducts_to_max"
+     ]
+    },
+    "even_all": {
+     "8": [
+      null,
+      "conducts_to_max"
+     ],
+     "12": [
+      null,
+      "conducts_to_max"
+     ],
+     "16": [
+      null,
+      "conducts_to_max"
+     ],
+     "20": [
+      null,
+      "conducts_to_max"
+     ]
+    }
+   },
+   "directions": {
+    "paranodal": "hurts",
+    "even_three": "hurts",
+    "even_all": "mixed"
+   },
+   "controls": {
+    "healthy fiber conducts": true,
+    "paranodal damage fails with heat": true,
+    "arrival window long enough": true
+   }
+  },
+  {
+   "id": "thin",
+   "title": "A thinner fiber: does the failure line keep its shape?",
+   "expectation": "At every diameter the failure temperature falls with loss, flattens, and stays within 1 C of the 15 um line once both are lined up at 12% loss. Position is reported, not judged.",
+   "result": "Failure at 12% loss: 15 um 38.21 C, 10 um 41.78 C, 5 um 47.72 C, 2 um 55.12 C, 1 um 59.93 C. Largest shape difference from 15 um: 10 um 0.04 C, 5 um 0.14 C, 2 um 0.56 C, 1 um 1.25 C. Rule not met: 1 um: shape differs by 1.25 C. At 5, 2, 1 um no loss up to 20% fails at or below 42 C, so those lines lie above any body temperature.",
+   "status": "fail",
+   "evidence": "python -m hotshower.checks.thin",
+   "losses_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "fibers": [
+    {
+     "fiber_diameter_um": 15.0,
+     "axon_diameter_um": 10.5,
+     "segment_length_um": 1500.0,
+     "myelin_layers": 145.0,
+     "healthy_velocity_m_s_at_37c": 57.701383552988105,
+     "failure_c": [
+      41.4753125,
+      39.6553125,
+      38.2059375,
+      37.026562500000004,
+      36.058437500000004,
+      35.2678125,
+      34.6346875
+     ],
+     "failure_status": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "max_shape_difference_c": 0.0,
+     "matched_loss_pct": 12.0,
+     "matched_failure_c": 38.2059375,
+     "matched_failure_status": "ok"
+    },
+    {
+     "fiber_diameter_um": 10.0,
+     "axon_diameter_um": 7.0,
+     "segment_length_um": 1000.0,
+     "myelin_layers": 96.7,
+     "healthy_velocity_m_s_at_37c": 38.458460593610894,
+     "failure_c": [
+      45.004687499999996,
+      43.21093750000001,
+      41.777187500000004,
+      40.602812500000006,
+      39.630937499999995,
+      38.8246875,
+      38.16406249999999
+     ],
+     "failure_status": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "max_shape_difference_c": 0.04187500000001165,
+     "matched_loss_pct": 14.696938456699067,
+     "matched_failure_c": 40.243437500000006,
+     "matched_failure_status": "ok"
+    },
+    {
+     "fiber_diameter_um": 5.0,
+     "axon_diameter_um": 3.5,
+     "segment_length_um": 500.0,
+     "myelin_layers": 48.3,
+     "healthy_velocity_m_s_at_37c": 19.2266800599293,
+     "failure_c": [
+      50.8434375,
+      49.11593750000001,
+      47.7178125,
+      46.5590625,
+      45.58656250000001,
+      44.7646875,
+      44.0703125
+     ],
+     "failure_status": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "max_shape_difference_c": 0.14375000000000426,
+     "matched_loss_pct": 20.784609690826528,
+     "matched_failure_c": 43.8290625,
+     "matched_failure_status": "ok"
+    },
+    {
+     "fiber_diameter_um": 2.0,
+     "axon_diameter_um": 1.4,
+     "segment_length_um": 200.0,
+     "myelin_layers": 19.3,
+     "healthy_velocity_m_s_at_37c": 7.6937392862613,
+     "failure_c": [
+      57.833437499999995,
+      56.36906249999999,
+      55.1240625,
+      54.055937500000006,
+      53.13218750000001,
+      52.3290625,
+      51.6284375
+     ],
+     "failure_status": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "max_shape_difference_c": 0.5600000000000094,
+     "matched_loss_pct": 32.863353450309965,
+     "matched_failure_c": 48.9534375,
+     "matched_failure_status": "ok"
+    },
+    {
+     "fiber_diameter_um": 1.0,
+     "axon_diameter_um": 0.7,
+     "segment_length_um": 100.0,
+     "myelin_layers": 9.7,
+     "healthy_velocity_m_s_at_37c": 3.8528332052179155,
+     "failure_c": [
+      61.9503125,
+      60.880937499999995,
+      59.931562500000005,
+      59.0803125,
+      58.3128125,
+      57.620312500000004,
+      56.995312500000004
+     ],
+     "failure_status": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "max_shape_difference_c": 1.2506250000000065,
+     "matched_loss_pct": 46.47580015448901,
+     "matched_failure_c": 53.39593750000001,
+     "matched_failure_status": "ok"
+    }
+   ]
+  },
+  {
+   "id": "converge",
+   "title": "Finer time steps and finer spatial detail",
+   "expectation": "Halving the time step, doubling the spatial detail, or both, moves the failure temperature by less than 0.1 C at 8-20% loss, with 0% and 50% potassium block.",
+   "result": "half time step: largest shift -0.0006 C (at 20% loss, 50% block); double spatial detail: largest shift +0.0025 C (at 20% loss, 0% block); both: largest shift +0.0025 C (at 20% loss, 0% block); each failure temperature is located to within 0.001 C, so smaller shifts are not resolved.",
+   "status": "pass",
+   "evidence": "python -m hotshower.checks.converge"
+  }
+ ]
+}
