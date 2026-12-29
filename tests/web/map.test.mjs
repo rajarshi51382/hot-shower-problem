@@ -34,3 +34,27 @@ test('wording at the tested limits (review item 4)', () => {
   const bottom = describe(outcome(m,c0,20,33),33,m);
   assert.match(bottom, /cannot say how much cooling/); assert.doesNotMatch(bottom, /0\.0/);
 });
+test('failure temperatures and gaps keep the data\'s precision (no "more than 1.0" for 0.97)', () => {
+  const m = { meta: { t_min_c: 33, t_max_c: 45 }, loss_pct: [14], k_block_pct: [0], mechanisms: ['all'],
+    curves: [{ mechanism: 'all', k_block_pct: 0, failure_temp_c: [37.03], status: ['ok'] }] };
+  const c = findCurve(m, 'all', 0);
+  const f = describe(outcome(m, c, 14, 38), 38, m);
+  assert.match(f, /fails at 37\.03 °C\. Cooling by more than 0\.97 °C/);
+  const a = describe(outcome(m, c, 14, 36), 36, m);
+  assert.match(a, /arrives\. This nerve fails at 37\.03 °C, 1\.03 °C warmer/);
+});
+test('float noise: equal to the failure temperature fails, and reads as exactly at it', () => {
+  const m = { meta: { t_min_c: 33, t_max_c: 45 }, loss_pct: [12], k_block_pct: [0], mechanisms: ['all'],
+    curves: [{ mechanism: 'all', k_block_pct: 0, failure_temp_c: [37.3], status: ['ok'] }] };
+  const c = findCurve(m, 'all', 0);
+  for (const t of [37.29999999999999, 37.3, 37.300000000000061]) {
+    assert.equal(outcome(m, c, 12, t).arrives, false, String(t));
+    assert.match(describe(outcome(m, c, 12, t), t, m), /exactly at that temperature/, String(t));
+  }
+});
+test('an "ok" row with no failure temperature gives no result, not "fails at 0.0 °C"', () => {
+  const m = { meta: { t_min_c: 33, t_max_c: 45 }, loss_pct: [12], k_block_pct: [0], mechanisms: ['all'],
+    curves: [{ mechanism: 'all', k_block_pct: 0, failure_temp_c: [null], status: ['ok'] }] };
+  assert.equal(outcome(m, findCurve(m, 'all', 0), 12, 37), null);
+  assert.equal(describe(null, 37, m), 'No result for this setting.');
+});
