@@ -6,6 +6,8 @@
 // Run:   node tests/e2e/run.mjs            (uses installed Chrome; no npm packages)
 //        CHROME=/path/to/chrome node tests/e2e/run.mjs
 //        node tests/e2e/run.mjs --allow-missing   (ignore components not written yet)
+//        node tests/e2e/run.mjs --web <folder>      (test another copy of the site, e.g. a revamp worktree's web/)
+//        node tests/e2e/run.mjs --url <url>         (test a site that is already being served)
 // Screenshots go to the system temp folder; the path is printed at the end.
 
 import { createServer } from 'node:http';
@@ -16,7 +18,10 @@ import { tmpdir } from 'node:os';
 import { join, extname, resolve, sep, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const WEB = fileURLToPath(new URL('../../web/', import.meta.url));
+const argOf = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
+const WEB = argOf('--web') ? resolve(argOf('--web')) : fileURLToPath(new URL('../../web/', import.meta.url));
+const URL_ARG = argOf('--url');
+if (!URL_ARG && !existsSync(join(WEB, 'index.html'))) { console.error(`No index.html in ${WEB}`); process.exit(2); }
 const ALLOW_MISSING = process.argv.includes('--allow-missing');
 const OUT = mkdtempSync(join(tmpdir(), 'hotshower-e2e-'));
 const VIEWPORTS = [
@@ -49,13 +54,13 @@ const server = createServer(async (req, res) => {
   try { body = await readFile(file); } catch { res.writeHead(404).end(); return; }
   res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' }).end(req.method === 'HEAD' ? undefined : body);
 });
-await new Promise(r => server.listen(0, '127.0.0.1', r));
-const BASE = `http://127.0.0.1:${server.address().port}/`;
+if (!URL_ARG) await new Promise(r => server.listen(0, '127.0.0.1', r));
+const BASE = URL_ARG ? (URL_ARG.endsWith('/') || /\.html?$/.test(URL_ARG) ? URL_ARG : URL_ARG + '/') : `http://127.0.0.1:${server.address().port}/`;
 
 // ---------- Chrome over the DevTools protocol ----------
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const chromePath = CHROME_PATHS.find(p => existsSync(p));
-if (!chromePath) { console.error('Chrome not found; set CHROME=/path/to/chrome'); server.close(); process.exit(2); }
+if (!chromePath) { console.error('Chrome not found; set CHROME=/path/to/chrome'); if (server.listening) server.close(); process.exit(2); }
 // Own profile folder, deleted at the end. Port 0 lets Chrome pick a free port and write it to
 // DevToolsActivePort, so we can never attach to some other Chrome that happens to use a port.
 const PROFILE = mkdtempSync(join(tmpdir(), 'hotshower-e2e-profile-'));
@@ -68,7 +73,7 @@ function cleanup() {
   finished = true;
   try { ws?.close(); } catch { /* already closed */ }
   try { chrome.kill(); } catch { /* already gone */ }
-  server.close();
+  if (server.listening) server.close();
   // Chrome may hold files for a moment after it exits (Windows), so retry briefly.
   try { rmSync(PROFILE, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* left in the temp folder */ }
 }
@@ -245,6 +250,25 @@ for (const vp of VIEWPORTS) {
   const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
   await writeFile(join(OUT, `${vp.name}.png`), Buffer.from(shot.result.data, 'base64'));
 
+  // 14. outcomes in words, never by colour alone: warm the nerve until it fails; the nerve result and
+  // the map status must say so in words, and the map legend must name both outcomes.
+  if (!(await ev("!!document.querySelector('#controls') && !!document.querySelector('.nv-outcome')"))) skip(vp.name, 'outcomes are given in words, not colour alone', 'controls or nerve not on the page');
+  else {
+    const words = () => ev(`[document.querySelector('.nv-outcome')?.textContent||'', document.querySelector('#map [role=status]')?.textContent||'']`);
+    const FAILS = /fail|stop|block|does not|doesn't|no longer/i, ARRIVES = /arriv|gets through|reach/i;
+    let before = await words();
+    for (let i = 0; i < 20 && !ARRIVES.test(before[0]) && !FAILS.test(before[0]); i++) { await sleep(300); before = await words(); }
+    let after = before;
+    for (let i = 0; i < 12 && !FAILS.test(after[0]); i++) {
+      const clicked = await ev(`(()=>{const b=[...document.querySelectorAll('#controls button')].find(b=>/warm/i.test(b.textContent)&&!b.disabled);if(b)b.click();return !!b})()`);
+      if (!clicked) break;
+      await sleep(700); after = await words();
+    }
+    const legend = await ev(`(document.querySelector('#map')?.textContent||'')`);
+    const ok = ARRIVES.test(before[0]) && FAILS.test(after[0]) && (!after[1] || FAILS.test(after[1])) && ARRIVES.test(legend) && FAILS.test(legend);
+    check(vp.name, 'outcomes are given in words, not colour alone', ok, `start: "${before[0].slice(0, 40)}"; after warming: "${after[0].slice(0, 40)}" / map: "${after[1].slice(0, 120)}"`);
+  }
+
   // 6. reduced motion: no running transitions or animations longer than 0.01 s
   await load(vp, { reducedMotion: true });
   const moving = await ev(`[...document.querySelectorAll('*')].filter(e=>{const s=getComputedStyle(e);
@@ -253,6 +277,12 @@ for (const vp of VIEWPORTS) {
     .concat(document.getAnimations().filter(an=>an.playState==='running'&&(an.effect?.getTiming().duration||0)>10).map(an=>'script animation:'+(an.effect?.target?.className?.baseVal??an.effect?.target?.className??'')))
     .slice(0,8)`);
   check(vp.name, 'reduced motion turns off transitions and animations', moving.length === 0, moving.join(', '));
+  // ...and no scroll pinning or smooth scrolling: nothing tall stuck to the screen while the page scrolls.
+  const pinned = await ev(`(async()=>{const out=new Set();const h=document.documentElement.scrollHeight;
+    for(let y=0;y<=h;y+=innerHeight){scrollTo(0,y);await new Promise(r=>setTimeout(r,80));
+      for(const e of document.querySelectorAll('body *')){const s=getComputedStyle(e);if((s.position==='fixed'||s.position==='sticky')&&e.getBoundingClientRect().height>innerHeight*0.4&&e.getBoundingClientRect().bottom>0&&e.getBoundingClientRect().top<innerHeight)out.add((e.closest('section[id]')?.id||'page')+':'+e.tagName+'.'+(e.className?.baseVal??e.className))}}
+    scrollTo(0,0);if(getComputedStyle(document.documentElement).scrollBehavior==='smooth')out.add('html: scroll-behavior smooth');return [...out].slice(0,6)})()`);
+  check(vp.name, 'reduced motion: no scroll pinning or smooth scrolling', pinned.length === 0, pinned.join(', '));
 
 
   // 13. reflow at 320 px (WCAG 1.4.10): the phone layout must still fit the narrowest common screen
