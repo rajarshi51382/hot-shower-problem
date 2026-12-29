@@ -338,3 +338,30 @@ test('turning on reduced motion mid-playback jumps to the finished result', { sk
   assert.equal(await outcome(), finished);
   assert.equal(await ev('document.querySelector(".nv-play").hidden'), true);
 });
+
+// ---------- heat effect: same names as the switch; an unknown one gets no pointless retry ----------
+const OTHER_MECH = INDEX.mechanisms.find((m) => m !== MECH);
+
+test('heat-effect wording matches the switch in mechanism.js', { skip: skip || (!OTHER_MECH && 'only one heat effect in the index') }, async () => {
+  const { textFor } = await import(new URL('../../web/js/mechanism.js', import.meta.url).href);
+  const label = textFor(OTHER_MECH).label;
+  await open('plain');
+  await until(settled, 'first result');
+  await ev(`store.set({ mechanism: ${JSON.stringify(OTHER_MECH)} })`);
+  await until(`(document.querySelector('.nv-settings')?.textContent || '').includes('heat effect:') && ${settled}`, 'the heat-effect result');
+  assert.ok((await settings()).includes(`heat effect: ${label[0].toLowerCase()}${label.slice(1)} only`), await settings());
+});
+
+test('a heat effect with no computed results says so, with no retry button', { skip }, async () => {
+  await open('plain');
+  await until(settled, 'first result');
+  await ev('store.set({ mechanism: "not_computed" })');
+  await until(`document.querySelector('.nv-outcome')?.textContent === 'No results were computed for this heat effect.'`, 'the message');
+  assert.equal(await ev('document.querySelector(".nv-retry").hidden'), true, 'no retry');
+  assert.equal(await ev('document.querySelector(".nv-body").hidden'), true, 'no stale drawing');
+  assert.match(await ev('document.querySelector(".nv-live").textContent'), /No results/);
+  await ev(`store.set({ mechanism: ${JSON.stringify(MECH)} })`);
+  await until(settled, 'recovery');
+  assert.equal(await outcome(), expectedText(runAt(traceAt(START), START_TEMP)));
+  assert.deepEqual(exceptions, []);
+});
