@@ -58,7 +58,7 @@ export async function mount(element, store) {
   try {
     index = await getJSON(INDEX_URL);
   } catch (err) {
-    element.textContent = 'The heat-effect switch could not be loaded.';
+    element.textContent = 'We couldn\u2019t load the heat-effect switch. Check your connection, then refresh the page.';
     console.error('mechanism.js: data load failed', err);
     return () => {};
   }

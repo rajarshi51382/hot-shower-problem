@@ -1,5 +1,10 @@
 import { createStore } from './store.js';
 import { getJSON } from './data.js';
+import { mount as mountMotion } from './motion.js';
+
+// Section entrances. Started first, so sections below the fold fade in when reached. It hides nothing
+// unless motion is allowed, and shows any section already reached after a short wait (see motion.js).
+try { mountMotion(document); } catch (err) { console.warn('motion did not start', err); }
 
 const COMPONENTS = ['story', 'primer', 'controls', 'nerve', 'map', 'mechanism', 'sensitivity', 'challenges', 'evidence'];
 const DATA = ['traces/index.json', 'failure_map.json', 'sensitivity.json', 'checks.json'];
@@ -29,7 +34,7 @@ async function exists(url) {
 }
 function broken(el, name, err) {
   console.error(`${name} did not load`, err);
-  el.textContent = 'This part of the page is not available.';
+  el.textContent = "This part of the page didn't load. Refreshing the page usually fixes it.";
 }
 
 // A component that is missing or broken must not take the rest of the page down.

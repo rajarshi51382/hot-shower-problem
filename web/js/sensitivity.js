@@ -1,4 +1,8 @@
 import { getJSON } from './data.js';
+import { skeletonHTML } from './motion.js';
+
+export const SENS_LOADING_TEXT = 'Lining up the other plausible settings…';
+export const SENS_ERROR_TEXT = 'We couldn\u2019t load the sensitivity results. Check your connection, then refresh the page.';
 // T9 — Sensitivity panel: how much does the answer depend on uncertain parameters?
 // Site contract: export mount(element, store). Reads web/data/sensitivity.json:
 // { meta, cases:[{id,label,change,loss_pct:[...],failure_temp_c:[...],status:[...],loss_at_37_5c}] }
@@ -265,10 +269,11 @@ function drawChart(svg, cases, base, tMin, tMax) {
 export async function mount(element, store) {
   element.classList.add('panel', 'sensitivity-panel');
   let data;
+  element.innerHTML = `<h2 class="panel-title">How sure are we?</h2>${skeletonHTML('chart', SENS_LOADING_TEXT)}`;
   try {
     data = await getJSON(SENS_URL);
   } catch (err) {
-    element.textContent = 'The sensitivity results could not be loaded.';
+    element.textContent = SENS_ERROR_TEXT;
     console.error('sensitivity.js: data load failed', err);
     return () => {};
   }
@@ -378,7 +383,7 @@ export async function mount(element, store) {
       loss.dataset.label = LOSS_LABEL;
       loss.textContent = c.loss_at_37_5c != null ? `${fmt(c.loss_at_37_5c, 1)}%`
         : why === 'never_falls_to_37_5c' ? `More than ${Math.max(...c.loss_pct)}%`
-        : why === 'already_below_37_5c' ? `Less than ${Math.min(...c.loss_pct)}%` : 'Unavailable';
+        : why === 'already_below_37_5c' ? `Less than ${Math.min(...c.loss_pct)}%` : 'Not in the results';
       const live = tr.insertCell();
       live.className = 'sens-live';
       liveCells.push([c, live]);

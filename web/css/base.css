@@ -1,10 +1,32 @@
+/* Humanized craft tokens. Variable names are shared with every component: change values, never names. */
 :root {
-  --slate: #34495e; --red: #b03a2e; --red-tint: #f4e1dc; --band: #d5dce4;
-  --bg: #fdfcfa; --ink: #1f2a36; --muted: #5b6875; --line: #d9d5ce;
+  /* one accent (slate) for primary actions, selection and focus; red is reserved for damage and failure */
+  --slate: #3f5466; --slate-deep: #2c3d4c; --slate-tint: #e9edf0;
+  --red: #a8432f; --red-tint: #fbede8;
+  --sage: #3f6b4e; --sage-tint: #eef4ef;
+  --band: #dfdcd4;
+  --bg: #faf9f6; --canvas: #faf9f6; --canvas-alt: #f5f4f0; --surface: #ffffff;
+  --ink: #27272a; --muted: #52525b; --line: #e2ded6;
+  --hairline: rgba(0, 0, 0, .06);
+  --shadow-1: 0 8px 30px rgba(0, 0, 0, .04), 0 1px 2px rgba(0, 0, 0, .04);
+  --shadow-2: 0 12px 36px rgba(0, 0, 0, .07), 0 2px 4px rgba(0, 0, 0, .05);
+  --radius: 14px; --radius-s: 10px;
+  --font-display: ui-serif, "Iowan Old Style", "Charter", "Palatino Linotype", Georgia, serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-num: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --ease: cubic-bezier(.2, .7, .2, 1);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0 auto; max-width: 70rem; padding: 1rem; background: var(--bg); color: var(--ink); font: 1rem/1.55 system-ui, sans-serif; }
-h1, h2, h3 { color: var(--slate); line-height: 1.2; }
+body {
+  margin: 0 auto; max-width: 70rem; padding: 1rem 1.25rem; background: var(--canvas); color: var(--ink);
+  font: 1rem/1.6 var(--font-body); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+h1, h2, h3 { color: var(--ink); font-family: var(--font-display); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; }
+h1 { letter-spacing: -.03em; }
+a { color: var(--slate); text-decoration-thickness: 1px; text-underline-offset: .2em; }
+a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--slate); outline-offset: 2px; }
-.sample-label { border: 2px dashed var(--red); padding: .5rem .75rem; color: var(--red); font-weight: 600; }
+::selection { background: var(--slate-tint); color: var(--ink); }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.sample-label { border: 1px dashed var(--red); border-radius: var(--radius-s); padding: .5rem .75rem; color: var(--red); font-weight: 600; }

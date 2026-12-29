@@ -167,7 +167,7 @@ function predictionStep(question, options, onLock) {
     type: 'button', class: 'ch-button',
     onclick: () => {
       const picked = fs.querySelector('input:checked');
-      if (!picked) { msg.textContent = 'Pick a guess first.'; return; }
+      if (!picked) { msg.textContent = 'Pick one of the answers first, then lock it in.'; return; }
       fs.disabled = true; btn.disabled = true; msg.textContent = '';
       onLock(picked.value);
     },
@@ -359,7 +359,7 @@ function rescue(map, index, store) {
 
   const begin = async () => {
     btn.disabled = true;
-    say(c, 'Loading…');
+    say(c, 'Finding a nerve that fails…');
     // Load the traces for the likely starting nerve at every potassium block, then pick for real.
     const cand = rescueCandidates(map, index)[0];
     if (cand != null) await ensureTraces(map, index.k_block_pct.map(k => traceKey('all', k, cand)));
@@ -453,7 +453,7 @@ function whichEffect(map, index, store) {
     }
     const loss = snap(st.lossPct, index.loss_pct);
     const r = compareMechanisms(map, st.kBlockPct, loss);
-    if (!r) { say(c, 'No result for this setting. Try another amount of damage.'); return; }
+    if (!r) { say(c, 'The map has no result for this exact setting. Try another amount of damage.'); return; }
     done = true;
     const desc = e => (e.bound === 'above' ? `still arrives at ${fmt(e.tempC)}\u00a0°C, the hottest tested`
       : e.bound === 'below' ? `already fails at ${fmt(e.tempC)}\u00a0°C, the coolest tested` : `fails at ${fmt(e.tempC)}\u00a0°C`);
@@ -476,7 +476,7 @@ export async function mount(element, store) {
   try {
     [map, index] = await Promise.all([MAP_URL, INDEX_URL].map(u => getJSON(u)));
   } catch (err) {
-    element.append(h('p', {}, 'The challenges could not be loaded.'));
+    element.append(h('p', {}, 'We couldn\u2019t load the challenges. Check your connection, then refresh the page.'));
     console.error('challenges.js: data load failed', err);
     return () => {};
   }

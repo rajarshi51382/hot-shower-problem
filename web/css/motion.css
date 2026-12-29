@@ -1,0 +1,89 @@
+/* Motion, icons and loading skeletons. Uses the theme's variables, with fallbacks, so it works on its own.
+   Everything that moves stops under prefers-reduced-motion. */
+
+/* ---------- icons ---------- */
+.icon { width: 1em; height: 1em; flex: none; vertical-align: -0.14em; stroke-width: 1.75; }
+.icon-lead { margin-right: .35em; }
+.icon-trail { margin-left: .35em; }
+
+/* ---------- section entrances (html.reveal-ready is set by motion.js only when motion is allowed) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  html.reveal-ready main > section > *,
+  html.reveal-ready footer > * {
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 320ms ease-out, transform 320ms ease-out;
+    transition-delay: calc(var(--reveal-i, 0) * 40ms);
+  }
+  html.reveal-ready main > section.is-in > *,
+  html.reveal-ready footer.is-in > * { opacity: 1; transform: none; }
+}
+@media print {
+  html.reveal-ready main > section > *, html.reveal-ready footer > * { opacity: 1 !important; transform: none !important; }
+}
+
+/* ---------- trailing arrow nudge ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .icon-trail { transition: transform 200ms ease-out; }
+  a:hover > .icon-trail, button:hover > .icon-trail,
+  a:focus-visible > .icon-trail, button:focus-visible > .icon-trail { transform: translateX(2px); }
+  a:hover > .icon-arrow-down.icon-trail, a:focus-visible > .icon-arrow-down.icon-trail { transform: translateY(2px); }
+  a:hover > .icon-arrow-up.icon-trail, a:focus-visible > .icon-arrow-up.icon-trail { transform: translateY(-2px); }
+}
+
+/* ---------- status icons next to the nerve's and the dock's result words ---------- */
+.result-icon { display: inline-flex; align-items: center; margin-right: .35em; vertical-align: -0.1em; }
+.result-icon:empty { display: none; }
+
+/* ---------- loading skeletons ---------- */
+.skel {
+  display: grid; gap: .75rem; padding: 1rem 0;
+  --skel-base: var(--skel, rgba(39, 39, 42, .08));
+  --skel-hi: rgba(255, 255, 255, .55);
+}
+.skel-block {
+  display: block; border-radius: 6px; min-height: .75rem;
+  background-color: var(--skel-base);
+  background-image: linear-gradient(90deg, transparent 0, var(--skel-hi) 50%, transparent 100%);
+  background-size: 200% 100%; background-repeat: no-repeat; background-position: 150% 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skel-block { animation: skel-shimmer 1.4s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skel-block { background-image: none; animation: none; }
+}
+@keyframes skel-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+
+.skel-shape { display: grid; gap: 1rem; }
+
+/* Text for screen readers only; sighted readers see the skeleton. */
+.skel-sr {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* Nerve: a row of node bars over a baseline, then the player. */
+.skel-nerve .skel-bars { display: flex; align-items: flex-end; gap: 4%; height: 8rem; padding: 0 2%; border-bottom: 1px solid var(--hairline, rgba(0, 0, 0, .06)); }
+.skel-nerve .skel-bars .skel-block { flex: 1; height: 78%; border-radius: 4px 4px 0 0; }
+.skel-nerve .skel-bars .skel-block:nth-child(3n + 2) { height: 70%; }
+.skel-nerve .skel-bars .skel-block:nth-child(4n) { height: 60%; }
+.skel-nerve .skel-player { display: flex; gap: 1rem; align-items: center; }
+.skel-nerve .skel-player .skel-block:first-child { width: 9rem; height: 2.75rem; border-radius: 999px; }
+.skel-nerve .skel-player .skel-block:last-child { flex: 1; height: .5rem; }
+
+/* Map and chart: a plot rectangle with two axis lines. */
+.skel-plot { position: relative; aspect-ratio: 16 / 10; max-height: 26rem; margin-left: 2.5rem; margin-bottom: 1.5rem; }
+.skel-plot .skel-block { position: absolute; inset: 0; border-radius: 4px; }
+.skel-plot::before, .skel-plot::after { content: ""; position: absolute; background: var(--muted, #52525B); opacity: .35; }
+.skel-plot::before { left: -.5rem; top: 0; bottom: -.5rem; width: 1px; }
+.skel-plot::after { left: -.5rem; right: 0; bottom: -.5rem; height: 1px; }
+.skel-chart .skel-plot { aspect-ratio: 16 / 8; }
+
+/* Controls: label + slider rows. */
+.skel-controls .skel-row { display: grid; gap: .5rem; padding: .5rem 0; }
+.skel-controls .skel-row .skel-block:first-child { width: 45%; height: .9rem; }
+.skel-controls .skel-row .skel-block:last-child { width: 100%; height: .5rem; border-radius: 999px; }
+
+.skel-line { height: .9rem; }
+.skel-line.is-short { width: 55%; }

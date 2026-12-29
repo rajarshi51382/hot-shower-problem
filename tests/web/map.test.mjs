@@ -57,7 +57,7 @@ test('an "ok" row with no failure temperature gives no result, not "fails at 0.0
   const m = { meta: { t_min_c: 33, t_max_c: 45 }, loss_pct: [12], k_block_pct: [0], mechanisms: ['all'],
     curves: [{ mechanism: 'all', k_block_pct: 0, failure_temp_c: [null], status: ['ok'] }] };
   assert.equal(outcome(m, findCurve(m, 'all', 0), 12, 37), null);
-  assert.equal(describe(null, 37, m), 'No result for this setting.');
+  assert.equal(describe(null, 37, m), 'The map has no result for this exact setting.');
 });
 
 test('failure temperatures and margins are shown to 0.1 °C; comparisons keep full precision', () => {

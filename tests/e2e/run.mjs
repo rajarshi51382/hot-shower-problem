@@ -251,7 +251,7 @@ for (const vp of VIEWPORTS) {
     for(let y=0;y<=h;y+=Math.max(200,innerHeight/2)){
       scrollTo({top:y,behavior:'instant'});await new Promise(r=>setTimeout(r,120));
       for(const e of texts)judge(e)}
-    for(const e of later){if(measured.has(e))continue;e.scrollIntoView({block:'center',behavior:'instant'});await new Promise(r=>setTimeout(r,900));judge(e)}
+    for(const e of later){if(measured.has(e))continue;e.scrollIntoView({block:'center',behavior:'instant'});for(let t=0;t<900&&(t<60||moving(e));t+=60)await new Promise(r=>setTimeout(r,60));judge(e)}
     scrollTo({top:0,behavior:'instant'});
     const ghosts=texts.filter(e=>!seen.has(e)&&e.getClientRects().length&&!(e.getBoundingClientRect().width<=1&&e.getBoundingClientRect().height<=1)).map(label);
     return {ghosts:ghosts.slice(0,8),ghostCount:ghosts.length,bad:[...bad].map(([k,v])=>k+' '+v).slice(0,8),badCount:bad.size,unknown:unknown.size}})()`);

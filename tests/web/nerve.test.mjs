@@ -33,8 +33,8 @@ const CHROME = [
 const skip = CHROME ? false : 'Chrome or Edge not found (set CHROME=/path/to/chrome)';
 
 const SLOW_MS = 1500;
-const LOADING = 'Loading…';
-const ERROR_TEXT = 'This result could not be loaded.';
+const LOADING = 'Getting the nerve’s results ready…';
+const ERROR_TEXT = 'We couldn’t load this result. Check your connection and try again.';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -356,10 +356,10 @@ test('a heat effect with no computed results says so, with no retry button', { s
   await open('plain');
   await until(settled, 'first result');
   await ev('store.set({ mechanism: "not_computed" })');
-  await until(`document.querySelector('.nv-outcome')?.textContent === 'No results were computed for this heat effect.'`, 'the message');
+  await until(`document.querySelector('.nv-outcome')?.textContent === 'There are no computed results for this heat effect. Pick another one under “Which heat effect?” below.'`, 'the message');
   assert.equal(await ev('document.querySelector(".nv-retry").hidden'), true, 'no retry');
   assert.equal(await ev('document.querySelector(".nv-body").hidden'), true, 'no stale drawing');
-  assert.match(await ev('document.querySelector(".nv-live").textContent'), /No results/);
+  assert.match(await ev('document.querySelector(".nv-live").textContent'), /no computed results/);
   await ev(`store.set({ mechanism: ${JSON.stringify(MECH)} })`);
   await until(settled, 'recovery');
   assert.equal(await outcome(), expectedText(runAt(traceAt(START), START_TEMP)));

@@ -11,7 +11,7 @@
 /* On wide screens, room for the longest step keeps the buttons steadier. Phones have no space to spare. */
 @media (min-width: 40rem) { .primer-text { min-height: 9rem; } }
 
-.primer-figure { margin: 0.75rem 0; padding: 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.primer-figure { margin: 0.75rem 0; padding: 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
 .primer-svg { display: block; width: 100%; height: auto; }
 .primer-key, .primer-note { margin: 0.25rem 0 0; font-size: 0.875rem; }
 .primer-note { font-style: italic; }
@@ -38,16 +38,16 @@
   padding: 0.5rem 1rem;
   border: 1px solid var(--slate);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface);
   color: var(--slate);
   font: inherit;
   cursor: pointer;
 }
 .primer-button-main, .primer-button[aria-pressed="true"] { background: var(--slate); color: #fff; }
 .primer-button[aria-pressed="true"] { text-decoration: underline; }
-.primer-button[aria-disabled="true"] { background: #fff; border-color: var(--line); color: var(--muted); cursor: default; }
+.primer-button[aria-disabled="true"] { background: var(--surface); border-color: var(--line); color: var(--muted); cursor: default; }
 
-.primer-wrap { max-width: 44rem; margin: 0 auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.primer-wrap { max-width: 44rem; margin: 0 auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .primer-summary {
   display: block; position: relative; min-height: 44px; box-sizing: border-box; padding: 0.6rem 1rem 0.6rem 2.25rem;
   color: var(--slate); font-weight: 600; cursor: pointer; list-style: none;

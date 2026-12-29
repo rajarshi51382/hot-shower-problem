@@ -4,6 +4,7 @@
 // No live region: the nerve already announces each result. The status line uses the failure map's rule.
 import { findCurve, outcome, snap } from './map.js';
 import { getJSON } from './data.js';
+import { icon, iconHTML } from './icons.js';
 
 const RANGE = ['map', 'mechanism']; // first and last section of the stretch where the dock may show
 
@@ -23,7 +24,7 @@ export function statusText(map, state) {
   const o = outcome(map, findCurve(map, state.mechanism, state.kBlockPct), loss, state.tempC);
   const arrives = o ? o.arrives : null;
   const temp = `${(Math.round(state.tempC * 10 + 1e-9) / 10).toFixed(1)}\u00a0°C`;
-  const words = arrives === null ? 'No result' : arrives ? 'Signal arrives' : 'Signal fails';
+  const words = arrives === null ? 'No result on the map' : arrives ? 'Signal arrives' : 'Signal fails';
   return { text: `${temp} · ${Number(state.lossPct.toFixed(2))}% stripped · ${words}`, arrives };
 }
 
@@ -40,7 +41,7 @@ export async function mount(parent, store) {
   dock.innerHTML = `
     <div class="dock-inner">
       <p class="dock-status"></p>
-      <a class="dock-link" href="#controls">Controls<span aria-hidden="true">&nbsp;↑</span></a>
+      <a class="dock-link" href="#controls">Back to controls${iconHTML('arrow-up', { className: 'icon-trail' })}</a>
       <div class="dock-btns"></div>
     </div>`;
   const status = dock.querySelector('.dock-status');
@@ -69,7 +70,8 @@ export async function mount(parent, store) {
 
   function render(state) {
     const s = statusText(map, state);
-    status.textContent = s.text;
+    status.replaceChildren(...(s.arrives === null ? [] : [Object.assign(document.createElement('span'), { className: 'result-icon' })]), s.text);
+    status.querySelector('.result-icon')?.append(icon(s.arrives ? 'check' : 'x'));
     status.classList.toggle('is-failing', s.arrives === false);
     status.classList.toggle('is-arriving', s.arrives === true);
     buttons.forEach((f) => f());

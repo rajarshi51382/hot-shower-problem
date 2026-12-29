@@ -1,6 +1,12 @@
 // The nerve drawing. Every moving bar is a stored voltage from data/traces/*.json, interpolated only
 // between neighbouring time samples. The outcome is read from `arrives` and `last_node`, never guessed.
 import { textFor } from './mechanism.js'; // same heat-effect names as the switch
+import { icon } from './icons.js';
+import { skeletonHTML } from './motion.js';
+
+export const LOADING_TEXT = 'Getting the nerve\u2019s results ready…';
+export const ERROR_TEXT = 'We couldn\u2019t load this result. Check your connection and try again.';
+export const NO_RESULTS_TEXT = 'There are no computed results for this heat effect. Pick another one under \u201cWhich heat effect?\u201d below.';
 
 const SCALE_MV = [-100, 60]; // one fixed scale for every setting, so a weak response looks weak
 const TICKS_MV = [40, 0, -40, -80];
@@ -16,14 +22,15 @@ export async function mount(element, store) {
   element.innerHTML = `
     <div class="nv">
       <h2>The nerve</h2>
-      <div class="nv-result" tabindex="-1"><p class="nv-outcome">Loading…</p><p class="nv-change"></p></div>
+      <div class="nv-result" tabindex="-1"><p class="nv-outcome">${LOADING_TEXT}</p><p class="nv-change"></p></div>
       <p class="nv-live" aria-live="polite"></p>
       <button type="button" class="nv-btn nv-retry" hidden>Try again</button>
+      <div class="nv-skel">${skeletonHTML('nerve', LOADING_TEXT)}</div>
       <div class="nv-body" hidden>
         <p class="nv-settings"></p>
         <p class="nv-key"><span class="nv-key-item"><span class="nv-swatch nv-swatch-now" aria-hidden="true"></span>dark: now</span>
           <span class="nv-key-item"><span class="nv-swatch nv-swatch-peak" aria-hidden="true"></span>pale: highest so far</span>
-          <span class="nv-key-item nv-key-prev" hidden><span class="nv-swatch-prev" aria-hidden="true">▬</span> <span class="nv-key-prev-text"></span></span></p>
+          <span class="nv-key-item nv-key-prev" hidden><span class="nv-swatch-prev" aria-hidden="true"><svg viewBox="0 0 16 8" width="1.1em" height=".55em" focusable="false"><line x1="1" y1="4" x2="15" y2="4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></span> <span class="nv-key-prev-text"></span></span></p>
         <div class="nv-figure"><svg aria-hidden="true" focusable="false"></svg></div>
         <div class="nv-player">
           <button type="button" class="nv-btn nv-play">Send signal again</button>
@@ -42,9 +49,9 @@ export async function mount(element, store) {
   const $ = (s) => element.querySelector(s);
   const ui = {
     root: $('.nv'), result: $('.nv-result'), outcome: $('.nv-outcome'), change: $('.nv-change'), live: $('.nv-live'),
-    retry: $('.nv-retry'), body: $('.nv-body'), settings: $('.nv-settings'), figure: $('.nv-figure'), svg: $('svg'),
+    retry: $('.nv-retry'), body: $('.nv-body'), settings: $('.nv-settings'), figure: $('.nv-figure'), svg: $('.nv-figure > svg'),
     play: $('.nv-play'), time: $('#nv-time'), clock: $('output'), caption: $('.nv-caption'), rows: $('tbody'),
-    bar: $('.nv-bar'), keyPrev: $('.nv-key-prev'), keyPrevText: $('.nv-key-prev-text'),
+    bar: $('.nv-bar'), skel: $('.nv-skel'), keyPrev: $('.nv-key-prev'), keyPrevText: $('.nv-key-prev-text'),
   };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const cache = new Map();    // path -> trace file, least recently used first
@@ -66,7 +73,11 @@ export async function mount(element, store) {
 
   // arrives: true / false once the result is shown, null while loading or travelling (no spoiler).
   function setOutcome(outcome, change = '', arrives = null) {
-    ui.outcome.textContent = ui.bar.textContent = outcome;
+    // The check or cross repeats the words beside it, so it is hidden from screen readers.
+    const mark = () => (arrives === null ? [] : [Object.assign(document.createElement('span'),
+      { className: 'result-icon' })]).map((s) => (s.append(icon(arrives ? 'check' : 'x')), s));
+    ui.outcome.replaceChildren(...mark(), outcome);
+    ui.bar.replaceChildren(...mark(), outcome);
     ui.change.textContent = change;
     ui.result.classList.toggle('is-failing', arrives === false);
     ui.result.classList.toggle('is-arriving', arrives === true);
@@ -139,7 +150,8 @@ export async function mount(element, store) {
     revealed = false;
     ui.root.classList.add('is-loading');
     ui.root.setAttribute('aria-busy', 'true');
-    setOutcome('Loading…');
+    setOutcome(LOADING_TEXT);
+    ui.skel.hidden = !ui.body.hidden; // geometry stand-in only until the first drawing exists
     ui.play.disabled = ui.time.disabled = true;
   }
 
@@ -147,9 +159,9 @@ export async function mount(element, store) {
     doneLoading();
     view = previous = null;
     ui.body.hidden = true;
-    setOutcome('This result could not be loaded.');
+    setOutcome(ERROR_TEXT);
     ui.retry.hidden = false;
-    if (touched) ui.live.textContent = 'This result could not be loaded.';
+    if (touched) ui.live.textContent = ERROR_TEXT;
   }
 
   // No computed results for this heat effect: say so, without a retry button.
@@ -157,13 +169,14 @@ export async function mount(element, store) {
     doneLoading();
     view = previous = null;
     ui.body.hidden = true;
-    setOutcome('No results were computed for this heat effect.');
-    if (touched) ui.live.textContent = 'No results were computed for this heat effect.';
+    setOutcome(NO_RESULTS_TEXT);
+    if (touched) ui.live.textContent = NO_RESULTS_TEXT;
   }
 
   function doneLoading() {
     ui.root.classList.remove('is-loading');
     ui.root.removeAttribute('aria-busy');
+    ui.skel.hidden = true;
     ui.play.disabled = ui.time.disabled = false;
   }
 
