@@ -1,0 +1,78 @@
+// Contract change (rajarshi51382, 13:12): failure_map.json may carry temps_c and
+// curve.arrives[loss index][temperature index]; outcomes come from it when present.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const WEB = new URL('../../web/', import.meta.url);
+const M = await import(new URL('js/map.js', WEB).href);
+const C = await import(new URL('js/challenges.js', WEB).href);
+const rj = async f => JSON.parse(await readFile(new URL(`data/${f}`, WEB), 'utf8'));
+const index = await rj('traces/index.json');
+
+// A small map with a fail-recover-fail band at 20% loss: fails at 36, arrives at 36.5, fails again.
+const temps = [35, 35.5, 36, 36.5, 37, 37.5];
+const grid = {
+  meta: { t_min_c: 35, t_max_c: 37.5 }, loss_pct: [0, 20], temps_c: temps, k_block_pct: [0],
+  curves: [{
+    mechanism: 'all', k_block_pct: 0, failure_temp_c: [null, 36], status: ['conducts_to_max', 'ok'],
+    arrives: [temps.map(() => true), [true, true, false, true, false, false]],
+  }],
+};
+const c = grid.curves[0];
+
+test('the arrives grid decides, including the band where the signal gets through again', () => {
+  assert.equal(M.outcome(grid, c, 20, 35.5).arrives, true);
+  assert.equal(M.outcome(grid, c, 20, 36).arrives, false);
+  const back = M.outcome(grid, c, 20, 36.5);
+  assert.equal(back.arrives, true);
+  assert.equal(back.returnsAbove, true);
+  assert.equal(M.outcome(grid, c, 20, 37).arrives, false);
+});
+
+test('the band is described honestly, in words', () => {
+  const o = M.outcome(grid, c, 20, 36.5);
+  const text = M.describe(o, 36.5, grid);
+  assert.match(text, /arrives here, but only just: this nerve first fails at 36\.0 °C/);
+  assert.match(text, /through again before it fails for good/);
+});
+
+test('without the grid the threshold rule is the fallback', () => {
+  const old = structuredClone(grid);
+  delete old.temps_c; delete old.curves[0].arrives;
+  assert.equal(M.outcome(old, old.curves[0], 20, 36.5).arrives, false);
+  assert.equal(M.outcome(old, old.curves[0], 20, 35.5).arrives, true);
+  assert.equal(M.gridArrives(old, old.curves[0], 20, 36), undefined);
+});
+
+test('a temperature missing from the grid falls back too', () => {
+  assert.equal(M.gridArrives(grid, c, 20, 36.25), undefined);
+  assert.equal(M.outcome(grid, c, 20, 36.25).arrives, false);
+});
+
+test('challenges read the grid and download no traces when it is present', async () => {
+  const map = C.withTraces(grid);
+  assert.equal(C.hasGrid(map), true);
+  assert.equal(C.arrivesAt(map, 'all', 0, 20, 36.5), true);
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; throw new Error('should not fetch'); };
+  try { await C.ensureTraces(map, ['all_k0_l20']); } finally { globalThis.fetch = realFetch; }
+  assert.equal(calls, 0);
+});
+
+test('rescue start skips a temperature where the grid says the signal gets through', () => {
+  const idx = { loss_pct: [0, 20], temps_c: temps, k_block_pct: [0], mechanisms: ['all'] };
+  const map = C.withTraces(grid);
+  const s = C.rescueStart(map, idx);
+  assert.deepEqual([s.lossPct, s.tempC], [20, 36]);
+  const blocked = structuredClone(grid);
+  blocked.curves[0].arrives[1][2] = true; // now 36 arrives too: the first real failure is 37
+  assert.equal(C.rescueStart(C.withTraces(blocked), idx).tempC, 37);
+});
+
+test('repo sample data without a grid uses the fallback', async () => {
+  const map = C.withTraces(await rj('failure_map.json'));
+  assert.equal(C.hasGrid(map) , Array.isArray(map.temps_c) && map.curves.every(c => Array.isArray(c.arrives)));
+  assert.equal(C.hasGrid(C.withTraces({ ...grid, curves: [] })), false);
+});
