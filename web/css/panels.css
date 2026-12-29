@@ -49,16 +49,25 @@
 /* sensitivity table */
 .sens-table { width: 100%; border-collapse: collapse; margin-top: .6rem; font-size: .9rem; }
 .sens-table caption { text-align: left; font-size: .85rem; opacity: .8; padding-bottom: .3rem; }
-.sens-table th, .sens-table td { hyphens: auto; -webkit-hyphens: auto; text-align: left; padding: .4rem .35rem; border-bottom: 1px solid #e1e4e7; vertical-align: top; }
+.sens-table th, .sens-table td { hyphens: manual; -webkit-hyphens: manual; text-align: left; padding: .4rem .35rem; border-bottom: 1px solid #e1e4e7; vertical-align: top; }
 .sens-table thead th { font-size: .8rem; }
 .sens-table tbody th { font-weight: 600; }
 .sens-table tr.is-baseline th { color: var(--p-red); }
 .sens-table tbody tr { cursor: default; }
 .sens-table tbody tr.is-highlight { background: #eef0f2; }
 .sens-table tbody tr:focus-visible { outline: 3px solid var(--p-slate); outline-offset: -3px; }
+/* Numbers: keep each value on one line and line the digits up. */
+.sens-table td:nth-child(3), .sens-table td:nth-child(4) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sens-pattern { margin: .4rem 0 .6rem; font-weight: 600; }
+.sens-all { margin-top: .8rem; }
+.sens-all > summary { cursor: pointer; font-weight: 600; padding: .35rem 0; }
+.sens-all > summary:focus-visible { outline: 3px solid var(--p-slate); outline-offset: 2px; }
 @media (max-width: 420px) {
   .sens-table { font-size: .82rem; }
   .sens-table td:nth-child(2) { font-size: .78rem; }
+  .sens-table th, .sens-table td { hyphens: auto; -webkit-hyphens: auto; }
+  /* Narrow screens: the numbers may wrap so the table never scrolls sideways. */
+  .sens-table td:nth-child(3), .sens-table td:nth-child(4) { white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sens-case polyline { transition: none; }

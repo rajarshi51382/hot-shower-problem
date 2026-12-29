@@ -32,17 +32,17 @@ export const STEPS = [
   },
   {
     title: "Myelin speeds it up",
-    body: "Myelin is a fatty wrapping around the fiber. It cuts down leaks, so the push carries much farther. The signal is renewed only at the small gaps in the wrapping, called nodes, so it moves much faster.",
+    body: "Myelin is a fatty wrapping around the fiber. It cuts down leaks, so the push carries much farther. The signal is renewed only at the small gaps in the wrapping, called nodes, so it moves much faster. The wrapped stretches between nodes are called internodes.",
     scene: "wrapped",
   },
   {
     title: "Losing myelin uses up the spare push",
-    body: "In multiple sclerosis, the immune system damages myelin. Charge is lost through the bare stretches, and the bare membrane also takes more charge to fill, so less push reaches the next gap. The signal can still arrive, but with little to spare.",
+    body: "In multiple sclerosis, the immune system damages myelin. Charge is lost through the bare stretches, and the bare membrane also takes more charge to fill, so less push reaches the next gap. The signal can still arrive, but with little to spare. Scientists call this spare push the safety factor.",
     scene: "damaged",
   },
   {
     title: "Warmth can tip the balance",
-    body: "Warmth makes channels work faster, so each pulse is shorter and gives less push. A healthy fiber has plenty to spare. A damaged one may not, and the signal can stop. Cool the fiber and the signal may get through again: a stopped signal does not have to mean new injury.",
+    body: "Warmth makes channels work faster, so each pulse is shorter and gives less push. A healthy fiber has plenty to spare. A damaged one may not, and the signal can stop. Cool the fiber and the signal may get through again: a stopped signal (called conduction block) does not have to mean new injury. Blocking some potassium channels makes each pulse last a little longer, which gives back some push; researchers have tested this idea in lab experiments.",
     scene: "damagedWarm",
     temperature: true,
   },

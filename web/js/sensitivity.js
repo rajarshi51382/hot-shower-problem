@@ -1,6 +1,7 @@
 // T9 — Sensitivity panel: how much does the answer depend on uncertain parameters?
 // Site contract: export mount(element, store). Reads web/data/sensitivity.json:
-// { meta, cases:[{id,label,change,loss_pct:[...],failure_temp_c:[...],loss_at_37_5c}] }
+// { meta, cases:[{id,label,change,loss_pct:[...],failure_temp_c:[...],status:[...],loss_at_37_5c}] }
+// Shows the chart, the main case plus the 5 cases that move the result most, and all cases behind a <details>.
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SENS_URL = new URL('../data/sensitivity.json', import.meta.url);
@@ -60,15 +61,70 @@ export function estimateAtLoss(c, lossPct) {
 // One decimal at most, no trailing ".0": whole percents hid real spreads (13.2 and 14.4 read "13% to 14%").
 const pct = (x) => String(Math.round(x * 10) / 10);
 
-export function summary(cases) {
+/** Why a case has no loss_at_37_5c: 'above' (never falls to 37.5 °C on the tested range), 'below' (already under it), or null. */
+export function outOfRange(c, meta) {
+  if (c.loss_at_37_5c != null) return null;
+  const why = meta?.summary?.loss_at_37_5c_null?.[c.id];
+  if (why === 'never_falls_to_37_5c') return 'above';
+  if (why === 'already_below_37_5c') return 'below';
+  if (why) return null;
+  // No reason given: infer it from the curve when every tested value sits on one side of 37.5 °C.
+  const ts = (c.failure_temp_c || []).filter(t => t != null && Number.isFinite(t));
+  if (!ts.length) return null;
+  if (ts.every(t => t > 37.5)) return 'above';
+  if (ts.every(t => t < 37.5)) return 'below';
+  return null;
+}
+
+/** Tested loss range across all cases, or null when the cases carry no loss grid. */
+function lossRange(cases) {
+  const v = cases.flatMap(c => c.loss_pct || []).filter(x => x != null && Number.isFinite(x));
+  return v.length ? { min: Math.min(...v), max: Math.max(...v) } : null;
+}
+
+export function summary(cases, meta) {
   const base = baselineOf(cases);
   const sp = spread(cases);
   if (!sp || base?.loss_at_37_5c == null) return 'Not enough results to compare these cases yet.';
   const ref = base.id === 'baseline'
     ? (/^main settings$/i.test(base.label || '') ? 'With our main settings' : `With our main settings ("${base.label}")`)
     : `No case is marked as the main one, so we compare against the first case, "${base.label}". With it`;
-  return `${ref}, a nerve fails at 37.5 °C once about ${pct(base.loss_at_37_5c)}% of the myelin is stripped from each damaged segment. ` +
-    `Across the uncertain settings below, that number ranges from ${pct(sp.min)}% to ${pct(sp.max)}%.`;
+  const head = `${ref}, a nerve fails at 37.5 °C once about ${pct(base.loss_at_37_5c)}% of the myelin is stripped from each damaged segment. `;
+  const sides = cases.map(c => outOfRange(c, meta));
+  const below = sides.filter(x => x === 'below').length, above = sides.filter(x => x === 'above').length;
+  const range = lossRange(cases);
+  if (!(below + above) || !range) return head + `Across the uncertain settings below, that number ranges from ${pct(sp.min)}% to ${pct(sp.max)}%.`;
+  const lo = below ? `below ${pct(range.min)}%` : `${pct(sp.min)}%`;
+  const hi = above ? `above ${pct(range.max)}%` : `${pct(sp.max)}%`;
+  const edge = below && above ? 'the edges of what we tested' : 'the edge of what we tested';
+  const n = below + above;
+  return head + `Across the uncertain settings below, it ranges from ${lo} to ${hi}, ${edge} ` +
+    `(${n} of ${cases.length} setting${cases.length === 1 ? '' : 's'} fall${n === 1 ? 's' : ''} outside that range).`;
+}
+
+export const PATTERN_SENTENCE = 'The exact number moves with settings we are unsure of, but the pattern holds in every case: ' +
+  'more damage means less warming is needed to stop the signal.';
+
+/**
+ * The cases worth showing by default: the reference case plus the n whose loss_at_37_5c is farthest from it.
+ * Cases outside the tested range count as farthest (the ones past the far edge first); cases with no value come last.
+ */
+export function topMovers(cases, meta, n = 5) {
+  const base = baselineOf(cases);
+  if (!base) return [];
+  const b = base.loss_at_37_5c, range = lossRange(cases);
+  const dist = (c) => {
+    if (c.loss_at_37_5c != null && b != null) return Math.abs(c.loss_at_37_5c - b);
+    const side = outOfRange(c, meta);
+    if (!side) return -1;
+    const edgeGap = range && b != null ? Math.abs((side === 'above' ? range.max : range.min) - b) : 0;
+    return 1e6 + edgeGap;
+  };
+  const others = cases.filter(c => c !== base).map((c, i) => ({ c, d: dist(c), i }))
+    .filter(x => x.d >= 0)
+    .sort((x, y) => y.d - x.d || x.i - y.i)
+    .slice(0, n).map(x => x.c);
+  return [base, ...others];
 }
 
 function el(name, attrs = {}, parent) {
@@ -153,25 +209,40 @@ export async function mount(element, store) {
   const cases = data.cases || [];
   const base = baselineOf(cases);
 
+  const head = '<thead><tr><th scope="col">Case</th><th scope="col">What changed</th><th scope="col">Myelin stripped per damaged segment that fails at 37.5 °C</th><th scope="col" class="sens-live-head">Fails at, for your nerve</th></tr></thead>';
   element.innerHTML = `
     <h2 class="panel-title">How sure are we?</h2>
     <p class="panel-sample" hidden>Sample data: these numbers are made up for testing, not model results.</p>
     <p class="panel-intro"></p>
+    <p class="sens-pattern" hidden></p>
     <div class="sens-plot"></div>
-    <table class="sens-table">
-      <caption>Each row changes one uncertain setting. Select a row to highlight its line.</caption>
-      <thead><tr><th scope="col">Case</th><th scope="col">What changed</th><th scope="col">Myelin stripped per damaged segment that fails at 37.5 °C</th><th scope="col" class="sens-live-head">Fails at, for your nerve</th></tr></thead>
+    <table class="sens-table sens-table-top">
+      <caption>The settings that move the result most. Use the arrow keys or hover to highlight a row's line.</caption>
+      ${head}
       <tbody></tbody>
-    </table>`;
+    </table>
+    <details class="sens-all">
+      <summary>Show all ${cases.length} settings we tested</summary>
+      <table class="sens-table sens-table-all">
+        <caption>Each row changes one uncertain setting. Use the arrow keys or hover to highlight a row's line.</caption>
+        ${head}
+        <tbody></tbody>
+      </table>
+    </details>`;
   if (data.meta?.fixture) element.querySelector('.panel-sample').hidden = false;
-  element.querySelector('.panel-intro').textContent = summary(cases);
-  if (!cases.length) return () => {};
+  element.querySelector('.panel-intro').textContent = summary(cases, data.meta);
+  if (data.meta?.summary?.more_damage_always_lowers_failure_temp_on_grid === true) {
+    const p = element.querySelector('.sens-pattern');
+    p.textContent = PATTERN_SENTENCE;
+    p.hidden = false;
+  }
+  if (!cases.length) { element.querySelector('.sens-table-top').hidden = true; element.querySelector('.sens-all').hidden = true; return () => {}; }
 
   const plot = element.querySelector('.sens-plot');
   fitTo(plot.clientWidth);
   const svg = el('svg', {
     viewBox: `0 0 ${W} ${H}`, class: 'sens-svg', role: 'img',
-    'aria-label': 'Failure temperature against myelin stripped from each damaged segment, for each uncertain setting. The table below gives the same results.',
+    'aria-label': 'Failure temperature against myelin stripped from each damaged segment, for each uncertain setting. The tables below give the same results.',
   });
   plot.appendChild(svg);
   let chart, marker;
@@ -183,35 +254,52 @@ export async function mount(element, store) {
   };
   build();
 
-  const tbody = element.querySelector('tbody');
+  const tbodies = [...element.querySelectorAll('.sens-table tbody')];
   const liveCells = [];
+  let current = null;
   const highlight = id => {
+    current = id;
     for (const [cid, g] of chart.lines) g.classList.toggle('is-highlight', cid === id);
-    for (const tr of tbody.rows) tr.classList.toggle('is-highlight', tr.dataset.id === id);
+    for (const tb of tbodies) for (const tr of tb.rows) tr.classList.toggle('is-highlight', tr.dataset.id === id);
     svg.classList.toggle('has-highlight', id != null);
   };
-  for (const c of cases) {
-    const tr = tbody.insertRow();
-    tr.dataset.id = c.id;
-    tr.tabIndex = 0;
-    if (c === base) tr.classList.add('is-baseline');
-    const th = document.createElement('th');
-    th.scope = 'row';
-    th.textContent = c === base ? `${c.label} (main)` : c.label;
-    tr.appendChild(th);
-    tr.insertCell().textContent = c.change || '';
-    const why = data.meta?.summary?.loss_at_37_5c_null?.[c.id];
-    tr.insertCell().textContent = c.loss_at_37_5c != null ? `${fmt(c.loss_at_37_5c, 1)}%`
-      : why === 'never_falls_to_37_5c' ? `More than ${Math.max(...c.loss_pct)}%`
-      : why === 'already_below_37_5c' ? `Less than ${Math.min(...c.loss_pct)}%` : 'Unavailable';
-    const live = tr.insertCell();
-    live.className = 'sens-live';
-    liveCells.push([c, live]);
-    tr.addEventListener('mouseenter', () => highlight(c.id));
-    tr.addEventListener('focus', () => highlight(c.id));
-    tr.addEventListener('mouseleave', () => highlight(null));
-    tr.addEventListener('blur', () => highlight(null));
-  }
+  const fillTable = (tbody, rows) => {
+    rows.forEach((c, i) => {
+      const tr = tbody.insertRow();
+      tr.dataset.id = c.id;
+      tr.tabIndex = i === 0 ? 0 : -1; // roving tabindex: one Tab stop per table, arrow keys move within it
+      if (c === base) tr.classList.add('is-baseline');
+      const th = document.createElement('th');
+      th.scope = 'row';
+      th.textContent = c === base && !/\bmain\b/i.test(c.label || '') ? `${c.label} (main)` : c.label;
+      tr.appendChild(th);
+      tr.insertCell().textContent = c.change || '';
+      const why = data.meta?.summary?.loss_at_37_5c_null?.[c.id];
+      tr.insertCell().textContent = c.loss_at_37_5c != null ? `${fmt(c.loss_at_37_5c, 1)}%`
+        : why === 'never_falls_to_37_5c' ? `More than ${Math.max(...c.loss_pct)}%`
+        : why === 'already_below_37_5c' ? `Less than ${Math.min(...c.loss_pct)}%` : 'Unavailable';
+      const live = tr.insertCell();
+      live.className = 'sens-live';
+      liveCells.push([c, live]);
+      tr.addEventListener('mouseenter', () => highlight(c.id));
+      tr.addEventListener('focus', () => highlight(c.id));
+      tr.addEventListener('mouseleave', () => highlight(null));
+      tr.addEventListener('blur', () => highlight(null));
+    });
+    tbody.addEventListener('keydown', (e) => {
+      const list = [...tbody.rows], at = list.indexOf(e.target);
+      if (at < 0) return;
+      const to = e.key === 'ArrowDown' ? Math.min(list.length - 1, at + 1) : e.key === 'ArrowUp' ? Math.max(0, at - 1)
+        : e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : null;
+      if (to == null) return;
+      e.preventDefault();
+      list[at].tabIndex = -1;
+      list[to].tabIndex = 0;
+      list[to].focus();
+    });
+  };
+  fillTable(tbodies[0], topMovers(cases, data.meta, 5));
+  fillTable(tbodies[1], cases);
 
   // Mark the user's current myelin loss so the panel stays tied to the main map.
   const render = () => {
@@ -219,7 +307,7 @@ export async function mount(element, store) {
     const inRange = lossPct >= chart.x0 && lossPct <= chart.x1;
     marker.style.display = inRange ? '' : 'none';
     if (inRange) { marker.setAttribute('x1', chart.px(lossPct)); marker.setAttribute('x2', chart.px(lossPct)); }
-    element.querySelector('.sens-live-head').textContent = `Fails at, with ${fmt(lossPct, 0)}% stripped`;
+    for (const td of element.querySelectorAll('.sens-live-head')) td.textContent = `Fails at, with ${fmt(lossPct, 0)}% stripped`;
     for (const [c, td] of liveCells) {
       const v = estimateAtLoss(c, lossPct);
       td.textContent = !v ? 'Not tested here'
@@ -230,7 +318,7 @@ export async function mount(element, store) {
   const resize = new ResizeObserver(() => {
     const before = W;
     fitTo(plot.clientWidth);
-    if (W !== before) { build(); highlight(tbody.querySelector('tr.is-highlight')?.dataset.id ?? null); render(); }
+    if (W !== before) { build(); highlight(current); render(); }
   });
   resize.observe(plot);
   const unsubscribe = store.subscribe(render);

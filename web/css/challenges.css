@@ -32,3 +32,7 @@
 @media (max-width: 400px) {
   .ch-card { padding: .7rem; }
 }
+
+.ch-progress { font-weight: 600; margin: .25rem 0 1rem; }
+.ch-progress.is-complete { padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 500; }
+.ch-try:focus { outline: 3px solid var(--slate); outline-offset: 2px; }
