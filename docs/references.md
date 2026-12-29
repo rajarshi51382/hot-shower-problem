@@ -1,6 +1,6 @@
 # References and audit
 
-Checked on 29 December 2026. Numbers 1 to 18 match the proposal's reference list. Numbers 19 to 26 were added during the audit.
+Checked on 29 December 2026. Numbers 1 to 18 match the proposal's reference list. Numbers 19 to 28 were added during the audit.
 
 **What "checked" means here.** We compared each citation with its Crossref, PubMed or Europe PMC record and read the abstract where one exists. **This audit did not read any paper in full.** The claims below go no further than the abstract or web page we read, unless the table says otherwise.
 
@@ -43,6 +43,8 @@ Checked on 29 December 2026. Numbers 1 to 18 match the proposal's reference list
 24. Hales JP, Lin CS, Bostock H. Variations in excitability of single human motor axons, related to stochastic properties of nodal sodium channels. *J Physiol.* 2004;559(3):953-964. [doi:10.1113/jphysiol.2004.068726](https://doi.org/10.1113/jphysiol.2004.068726)
 25. Tarnaud T, Joseph W, Martens L, Tanghe E. Dependence of excitability indices on membrane channel dynamics, myelin impedance, electrode location and stimulus waveforms in myelinated and unmyelinated fibre models. *Med Biol Eng Comput.* 2018;56(9):1595-1613. [doi:10.1007/s11517-018-1799-y](https://doi.org/10.1007/s11517-018-1799-y)
 26. Madzak R. Mathematical models for action potential propagation in unmyelinated nerve fibres of warm blooded animals. Diploma thesis, TU Wien; 2010. [Repository record](https://repositum.tuwien.at/handle/20.500.12708/10286)
+27. McIntyre CC, Richardson AG, Grill WM. Modeling the excitability of mammalian nerve fibers: influence of afterpotentials on the recovery cycle. *J Neurophysiol.* 2002;87(2):995-1006. [doi:10.1152/jn.00353.2001](https://doi.org/10.1152/jn.00353.2001). Model code: ModelDB 3810.
+28. Frijns JHM. Doctoral thesis; 1995. Cited as listed in `hotshower/model/NOTES.md`. We have not checked its title or record.
 
 ## What each source supports
 
@@ -74,6 +76,8 @@ Checked on 29 December 2026. Numbers 1 to 18 match the proposal's reference list
 | 24 | Record here; rate table read in T3 | Rate constants for human nodes. See `docs/coefficients.md`. | Used for parameters only |
 | 25 | Record here; appendix A.4 and part of A.5 read in T3 | A secondary copy of the rate equations in reference 17. | Not the original paper |
 | 26 | Record here; sections 7.3 to 7.5 read in part in T3 | A second copy of the same equations. | Not the original; may share a source with 25 |
+| 27 | Record here; model code read in T3 | Node conductances, node length, axial resistivity and myelin layers used in our model. | The original model pairs these values with different channel rates |
+| 28 | Not read here; Table II read by rajarshi51382 | Fiber, axon and segment dimensions used in our model. | Record not checked |
 
 **The heat mechanism is contested.** References 5 and 9 point to potassium channels, while references 6 and 10 point to sodium inactivation. This is why the site has a "Which heat effect?" switch.
 
