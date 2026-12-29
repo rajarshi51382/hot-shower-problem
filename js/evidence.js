@@ -1,0 +1,233 @@
+// Evidence panel: what the model gets right, and what it does not.
+// Every model result shown here comes from web/data/checks.json.
+// Published findings and their numbers come from docs/references.md.
+
+const CHECKS_URL = new URL("../data/checks.json", import.meta.url);
+
+const GROUPS = [
+  {
+    status: "pass",
+    title: "What the model gets right",
+    label: "Pass",
+    empty: "No check passed.",
+  },
+  {
+    status: "fail",
+    title: "What the model does not get right",
+    label: "Fail",
+    empty: "No check failed. That does not prove the model is correct.",
+  },
+  {
+    status: "reported",
+    title: "Reported, with no pass mark",
+    label: "Reported",
+    empty: "No results in this group.",
+  },
+];
+
+// Plain explanations, with no numbers, for a check that ended with this status.
+// If the status changes, the explanation disappears instead of becoming wrong.
+const MEANING = {
+  speed: { fail: "Healthy signals travel more slowly here than in the published measurements, so do not rely on this model for timing." },
+  rescue_by_cooling: { pass: "Every damaged nerve we tested that failed when hot worked again when cool. With one uncertain setting changed, the most damaged nerves stayed blocked." },
+  kblock: { pass: "Blocking potassium channels let the damaged nerve get hotter before it failed. The size of the gain depends on uncertain settings." },
+  even: { reported: "Where the myelin is lost matters. The same loss spread evenly did not stop the signal in the range of the map. With very severe loss along the whole fiber, warming mostly helped signals through. With only three segments damaged, it hurt." },
+  thin: { fail: "The pattern held for most fiber sizes but not the thinnest one. Thinner fibers also failed at much higher temperatures, so our main result applies to a thick fiber." },
+  converge: { pass: "Calculating in finer steps barely changed the answer." },
+};
+
+const LIMITS = [
+  "It models one nerve fiber, not a whole nerve, an eye or a person.",
+  "It cannot tell anyone their safe temperature. Symptoms can worsen quickly and severely with warming. A person may need support to prevent drowning in a hot bath, and one fatal scalding in a hot bath has been reported [6].",
+  "Its potassium-channel setting is a share of channels blocked, not a drug dose.",
+  "It does not include inflammation or repeated signals.",
+];
+
+const PUBLISHED = [
+  {
+    title: "Published work behind the main idea",
+    findings: [
+      {
+        text: "In rats, warming by 0.5 °C reversibly blocked signals at some segments of damaged nerve fibers.",
+        limit: "This was an animal experiment. Less damaged segments sped up instead.",
+        ref: 4,
+        source: "Rasminsky 1973",
+        url: "https://doi.org/10.1001/archneur.1973.00490230023001",
+      },
+      {
+        text: "In an earlier computer model, the temperature that blocked signals depended steeply on how much myelin was lost.",
+        limit: "This was a simulation, not a measurement.",
+        ref: 8,
+        source: "Schauf and Davis 1974",
+        url: "https://doi.org/10.1136/jnnp.37.2.152",
+      },
+      {
+        text: "In rat fibers, potassium-channel blockers raised the temperature at which most damaged fibers failed.",
+        limit: "Most fibers, not all. The experiment used laboratory concentrations.",
+        ref: 12,
+        source: "Bostock and colleagues 1981",
+        url: "https://doi.org/10.1113/jphysiol.1981.sp013666",
+      },
+    ],
+  },
+  {
+    title: "Published work that limits our story",
+    findings: [
+      {
+        text: "At clinical doses, the potassium-channel blocker 4-AP did not consistently restore signals in damaged rat fibers.",
+        limit: "Our potassium slider does not explain how the drug helps people.",
+        ref: 13,
+        source: "Smith and colleagues 2000",
+        url: "https://doi.org/10.1093/brain/123.1.171",
+      },
+      {
+        text: "In another computer model, with myelin spread evenly, warming helped signals get through when myelin loss was more severe.",
+        limit: "That is the opposite of what we set out to show for local damage.",
+        ref: 11,
+        source: "Zlochiver 2010",
+        url: "https://doi.org/10.1007/s00422-009-0361-2",
+      },
+      {
+        text: "Researchers disagree about which heat effect matters most. This review points mainly to sodium channels shutting off faster.",
+        limit: "Other studies point to potassium channels [5, 9]. Our model cannot settle this.",
+        ref: 6,
+        source: "Smith 1994",
+        url: "https://doi.org/10.1038/eye.1994.51",
+      },
+    ],
+  },
+];
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+// Returns the checks, or throws if the file does not follow the data contract.
+// An unknown status must not vanish from the page, so it is an error.
+export function readChecks(data) {
+  if (!data || !Array.isArray(data.checks)) {
+    throw new Error("checks.json has no list of checks");
+  }
+  const known = GROUPS.map((group) => group.status);
+  for (const check of data.checks) {
+    if (!check || !known.includes(check.status)) {
+      throw new Error(`checks.json has an unknown status: ${check && check.status}`);
+    }
+  }
+  return data.checks;
+}
+
+export function summarize(checks) {
+  if (checks.length === 0) return "No checks have been run yet.";
+  const count = (status) => checks.filter((check) => check.status === status).length;
+  const noun = checks.length === 1 ? "check" : "checks";
+  return (
+    `${checks.length} ${noun}: ${count("pass")} passed, ` +
+    `${count("fail")} failed, ${count("reported")} reported with no pass mark.`
+  );
+}
+
+function renderCheck(check, group) {
+  const item = el("li", `evidence-check evidence-check--${group.status}`);
+  const heading = el("h4", "evidence-check__title", check.title);
+  item.append(el("p", "evidence-check__status", group.label), heading);
+
+  const meaning = MEANING[check.id]?.[check.status];
+  if (meaning) item.append(el("p", "evidence-check__finding", meaning));
+
+  const facts = el("dl", "evidence-check__facts");
+  const rows = [
+    ["Expected", check.expectation],
+    ["Model result", check.result],
+    ["Evidence", check.evidence],
+  ];
+  for (const [term, value] of rows) {
+    const missing = value === undefined || value === null || value === "";
+    facts.append(el("dt", "", term), el("dd", "", missing ? "Not given" : String(value)));
+  }
+  if (meaning) {
+    const details = el("details", "evidence-check__details");
+    details.append(el("summary", "", "Technical details"), facts);
+    item.append(details);
+  } else {
+    item.append(facts);
+  }
+  return item;
+}
+
+function renderGroup(group, checks) {
+  const section = el("section", "evidence-group");
+  section.append(el("h3", "evidence-group__title", group.title));
+  const matching = checks.filter((check) => check.status === group.status);
+  if (matching.length === 0) {
+    section.append(el("p", "evidence-group__empty", group.empty));
+    return section;
+  }
+  const list = el("ul", "evidence-list");
+  list.append(...matching.map((check) => renderCheck(check, group)));
+  section.append(list);
+  return section;
+}
+
+function renderPublished({ title, findings }) {
+  const section = el("section", "evidence-group");
+  section.append(el("h3", "evidence-group__title", title));
+  const list = el("ul", "evidence-list");
+  for (const finding of findings) {
+    const item = el("li", "evidence-check evidence-check--published");
+    const link = el("a", "", `${finding.source} [${finding.ref}]`);
+    link.href = finding.url;
+    const source = el("p", "evidence-check__source", "Source: ");
+    source.append(link);
+    item.append(el("p", "evidence-check__finding", finding.text), el("p", "", finding.limit), source);
+    list.append(item);
+  }
+  section.append(list);
+  return section;
+}
+
+function renderLimits() {
+  const section = el("section", "evidence-group");
+  section.append(el("h3", "evidence-group__title", "What the model cannot tell you"));
+  const list = el("ul", "evidence-limits");
+  list.append(...LIMITS.map((text) => el("li", "", text)));
+  section.append(list);
+  return section;
+}
+
+// The checks are fixed results, so this panel does not depend on the sliders
+// and leaves the store alone.
+export async function mount(element, _store) {
+  const body = el("div", "evidence__body");
+  const status = el("p", "evidence__summary", "Loading results…");
+  status.setAttribute("role", "status");
+  body.append(status);
+  element.classList.add("evidence");
+  element.replaceChildren(
+    el("h2", "evidence__title", "What the model gets right, and what it does not"),
+    body,
+  );
+
+  try {
+    const response = await fetch(CHECKS_URL);
+    if (!response.ok) throw new Error(`checks.json returned ${response.status}`);
+    const data = await response.json();
+    const checks = readChecks(data);
+    const groups = checks.length ? GROUPS.map((group) => renderGroup(group, checks)) : [];
+
+    status.textContent = summarize(checks);
+    if (data.meta && data.meta.fixture) {
+      body.prepend(
+        el("p", "sample-label", "Sample data. These numbers are made up for testing and are not results."),
+      );
+    }
+    body.append(...groups);
+  } catch (error) {
+    console.error("Evidence panel:", error);
+    status.textContent = "The results could not be loaded. Refresh the page to try again.";
+  }
+  body.append(...PUBLISHED.map(renderPublished), renderLimits());
+}
