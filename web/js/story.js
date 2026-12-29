@@ -19,7 +19,7 @@ export const STEPS = [
   },
   {
     title: 'The warm water runs',
-    body: 'The shower slowly warms Maya up, and her nerves warm too. Her signal still gets through, but this nerve has less than one degree to spare.',
+    body: 'The shower slowly warms Maya up, and her nerves warm too. Her signal still gets through, but this nerve has one degree or less to spare.',
     tempC: COOL_C, water: true,
   },
   {
@@ -76,6 +76,7 @@ function picture({ water, arrives }) {
 export async function mount(element, store) {
   const heading = el('h2', { class: 'story-heading' }, 'Step into the shower');
   const safety = el('p', { class: 'story-safety' }, SAFETY);
+  const cleanup = () => element.replaceChildren();
   element.replaceChildren(el('div', { class: 'story' }, heading, el('p', {}, 'Loading the story…')));
 
   let map;
@@ -86,7 +87,7 @@ export async function mount(element, store) {
   } catch (err) {
     console.error('story:', err);
     element.replaceChildren(el('div', { class: 'story' }, heading, el('p', {}, 'The story could not be loaded.'), safety));
-    return;
+    return cleanup;
   }
 
   const sample = map.meta?.fixture
@@ -96,7 +97,7 @@ export async function mount(element, store) {
     element.replaceChildren(el('div', { class: 'story' }, heading, ...sample,
       el('p', { class: 'story-none' }, `This story needs a nerve whose signal arrives at ${COOL_C} °C and fails at ${WARM_C} °C. None of the myelin-loss values we tested does this, so there is no story to show. You can still explore the results below.`),
       safety));
-    return;
+    return cleanup;
   }
 
   let step = 0;
@@ -139,13 +140,12 @@ export async function mount(element, store) {
   next.addEventListener('click', () => go(step + 1));
   explore.addEventListener('click', () => {
     store.set({ ...SETTING, lossPct: loss, tempC: COOL_C });
-    done.textContent = `The nerve below is now Maya's, at ${COOL_C} °C. Warm it by one degree and see what happens.`;
+    done.textContent = `The nerve below is now Maya's, at ${COOL_C} °C, with heat acting on everything and no potassium channels blocked. Warm it by one degree and see what happens.`;
   });
 
   // Fill the live region before it joins the page, so loading it announces nothing.
   render();
-  const root = el('div', { class: 'story' }, heading, ...sample, scene, text,
-    el('div', { class: 'story-row' }, back, next, explore), done, about, safety);
-  element.replaceChildren(root);
-  return () => root.remove();
+  element.replaceChildren(el('div', { class: 'story' }, heading, ...sample, scene, text,
+    el('div', { class: 'story-row' }, back, next, explore), done, about, safety));
+  return cleanup;
 }
