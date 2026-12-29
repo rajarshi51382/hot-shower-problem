@@ -3,7 +3,7 @@
 // web/data/failure_map.json and web/data/traces/index.json, never hard-coded,
 // so the challenges still work when the real model gives different numbers.
 
-import { findCurve, outcome, snap } from './map.js';
+import { findCurve, outcome, snap, gridArrives } from './map.js';
 import { textFor } from './mechanism.js';
 
 // Switch labels come from mechanism.js so the instructions always match the buttons.
@@ -29,8 +29,12 @@ export function addTrace(map, key, trace) {
   map.traces.set(key, trace ? new Map(trace.runs.map(r => [tempKey(r.temp_c), r.arrives])) : null);
 }
 
-/** Fetch any of these traces that are not cached yet. A missing file falls back to the map. */
+/** True when failure_map.json carries the simulated arrives grid (no trace downloads needed). */
+export const hasGrid = map => Array.isArray(map.temps_c) && map.curves?.length > 0 && map.curves.every(c => Array.isArray(c.arrives));
+
+/** Fetch any of these traces that are not cached yet, unless the map has the arrives grid. */
 export async function ensureTraces(map, keys) {
+  if (hasGrid(map)) return;
   await Promise.all(keys.filter(k => !map.traces.has(k)).map(async k => {
     try {
       const r = await fetch(TRACE_URL(k));
@@ -40,11 +44,13 @@ export async function ensureTraces(map, keys) {
 }
 
 /**
- * Does the signal arrive for this setting? Uses the precomputed trace when it is cached,
- * because real results can fail, briefly recover and fail again above the failure
- * temperature; otherwise falls back to the failure map. null if there is no result.
+ * Does the signal arrive for this setting? Real results can fail, briefly recover and fail
+ * again above the failure temperature, so the simulated result decides: first the arrives
+ * grid in failure_map.json, then a cached trace, then the threshold rule. null if no result.
  */
 export function arrivesAt(map, mechanism, kBlockPct, lossPct, tempC) {
+  const sim = gridArrives(map, findCurve(map, mechanism, kBlockPct), lossPct, tempC);
+  if (sim !== undefined) return sim;
   const tr = map.traces?.get(traceKey(mechanism, kBlockPct, lossPct));
   if (tr && tr.has(tempKey(tempC))) return tr.get(tempKey(tempC));
   const o = outcome(map, findCurve(map, mechanism, kBlockPct), lossPct, tempC);

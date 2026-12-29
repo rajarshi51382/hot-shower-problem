@@ -44,19 +44,42 @@ export function findCurve(map, mechanism, kBlockPct) {
  * marginC > 0 means degrees of warming left before failure;
  * marginC <= 0 means degrees of cooling needed to restore the signal.
  */
+/**
+ * Simulated result from the arrives grid, if the data has one:
+ * map.temps_c plus curve.arrives[loss index][temperature index]. Otherwise undefined.
+ */
+export function gridArrives(map, curve, lossPct, tempC) {
+  if (!curve?.arrives || !Array.isArray(map.temps_c)) return undefined;
+  const li = map.loss_pct.indexOf(lossPct);
+  const ti = map.temps_c.findIndex(t => Math.abs(t - tempC) < 1e-6);
+  const v = li < 0 || ti < 0 ? undefined : curve.arrives[li]?.[ti];
+  return typeof v === 'boolean' ? v : undefined;
+}
+
+/**
+ * Outcome for one nerve. The simulated arrives grid decides when present, because the
+ * signal can fail, briefly get through again, and fail again above failure_temp_c (the
+ * lowest failing temperature). Without the grid, the Q11 threshold rule is the fallback:
+ * arrives only if tempC < failure_temp_c, equal fails; conducts_to_max always arrives;
+ * fails_at_min always fails.
+ * Returns { arrives, status, failureTempC, marginC, marginIsLowerBound, returnsAbove }.
+ * returnsAbove: the signal arrives here although it already failed at a cooler temperature.
+ */
 export function outcome(map, curve, lossPct, tempC) {
   const i = map.loss_pct.indexOf(lossPct);
   if (!curve || i < 0) return null;
   const status = curve.status[i];
   const ft = curve.failure_temp_c[i];
   const { t_min_c: tMin, t_max_c: tMax } = map.meta;
+  const sim = gridArrives(map, curve, lossPct, tempC);
   if (status === 'conducts_to_max') {
-    return { arrives: true, status, failureTempC: null, marginC: tMax - tempC, marginIsLowerBound: true };
+    return { arrives: sim ?? true, status, failureTempC: null, marginC: tMax - tempC, marginIsLowerBound: true, returnsAbove: false };
   }
   if (status === 'fails_at_min') {
-    return { arrives: false, status, failureTempC: null, marginC: tMin - tempC, marginIsLowerBound: true };
+    return { arrives: sim ?? false, status, failureTempC: null, marginC: tMin - tempC, marginIsLowerBound: true, returnsAbove: !!sim };
   }
-  return { arrives: tempC < ft, status, failureTempC: ft, marginC: ft - tempC, marginIsLowerBound: false };
+  const arrives = sim ?? tempC < ft;
+  return { arrives, status, failureTempC: ft, marginC: ft - tempC, marginIsLowerBound: false, returnsAbove: arrives && tempC >= ft };
 }
 
 const fmt = x => (Math.round(x * 10) / 10).toFixed(1);
@@ -85,6 +108,11 @@ export function describe(o, tempC, map) {
     return `The signal fails. It fails even at ${fmt(tMin)} °C, the coolest temperature tested, ` +
       (tempC <= tMin ? 'so we cannot say how much cooling would bring it back.'
         : `so it would need more than ${fmtGap(-o.marginC)} of cooling.`);
+  }
+  if (o.returnsAbove) {
+    const first = o.failureTempC != null ? `${fmt(o.failureTempC)} °C` : `${fmt(tMin)} °C, the coolest temperature tested`;
+    return `The signal arrives here, but only just: this nerve first fails at ${first}. ` +
+      'In a narrow band above that, the model lets the signal through again before it fails for good.';
   }
   if (o.arrives) {
     return `The signal arrives. This nerve fails at ${fmtFail(o.failureTempC, o.marginC)} °C, ` +
@@ -229,6 +257,17 @@ function drawDynamic(layer, map, curve, state, o) {
       el('path', { class: 'map-edge map-edge-down', d: `M${x - 4} ${y - 6}L${x} ${y}L${x + 4} ${y - 6}` }, layer);
     }
   });
+  // cells where the simulated signal gets through again above the failure line
+  if (curve.arrives && Array.isArray(map.temps_c)) {
+    map.loss_pct.forEach((v, li) => {
+      map.temps_c.forEach((t, ti) => {
+        const ft = curve.status[li] === 'fails_at_min' ? map.meta.t_min_c : curve.failure_temp_c[li];
+        if (ft != null && t >= ft && curve.arrives[li]?.[ti] === true) {
+          el('circle', { class: 'map-return', cx: s.px(v), cy: s.py(t), r: 2.5 }, layer);
+        }
+      });
+    });
+  }
   // you-are-here point (clamped into the plot, though snapped values are always in range)
   const t = Math.min(s.t1, Math.max(s.t0, state.tempC));
   const cx = s.px(state.lossPct), cy = s.py(t);
@@ -254,7 +293,8 @@ export async function mount(element, store) {
     <p class="map-sample" hidden>Sample data: these numbers are made up for testing, not model results.</p>
     <p class="map-hint">Myelin is stripped from three neighboring segments of the nerve; the number is the share stripped from each of them. Click or tap the map to move your nerve (drag sideways to change the damage). With the map focused, arrow keys change damage (left, right) and temperature (up, down). The gray band marks one degree of warming, from 37 to 38 °C. The bold line is your potassium-block setting; thin dashed lines show the others.</p>
     <div class="map-plot"></div>
-    <p class="map-status"></p>`;
+    <p class="map-status"></p>
+    <p class="map-return-note" hidden>Small rings above the line mark settings where the model lets the signal through again, in a narrow band, before it fails for good.</p>`;
   const plot = element.querySelector('.map-plot');
   const statusEl = element.querySelector('.map-status');
 
@@ -336,6 +376,7 @@ export async function mount(element, store) {
     const curve = findCurve(map, state.mechanism, state.kBlockPct);
     const o = outcome(map, curve, state.lossPct, state.tempC);
     drawDynamic(layer, map, curve, state, o);
+    element.querySelector('.map-return-note').hidden = !layer.querySelector('.map-return');
     statusEl.textContent = `${state.lossPct}% of the myelin stripped from each damaged segment, at ${fmt(state.tempC)} °C. ` + describe(o, state.tempC, map);
     statusEl.classList.toggle('is-failing', !!o && !o.arrives);
   };
