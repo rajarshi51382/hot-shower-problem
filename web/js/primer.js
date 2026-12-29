@@ -151,7 +151,7 @@ export function mount(element, _store) {
   const body = el("p", { class: "primer-body" });
   const text = el("div", { class: "primer-text", "aria-live": "polite", "aria-atomic": "true" }, count, title, body);
 
-  const picture = svg("svg", { class: "primer-svg", viewBox: `0 0 ${W} 142`, role: "img" });
+  const picture = svg("svg", { class: "primer-svg", role: "img" });
   const key = el("p", { class: "primer-key" },
     "Bars show the push reaching each point. The dashed line is the push needed to keep going.");
   const note = el("p", { class: "primer-note" },
@@ -172,11 +172,12 @@ export function mount(element, _store) {
 
   const root = el("div", { class: "primer" },
     heading, text, el("div", { class: "primer-figure" }, picture, key, note), status, temps, safety, nav);
-  element.replaceChildren(root);
 
   function draw(sceneName, reached, done) {
     picture.replaceChildren(drawFiber(sceneName, reached));
     const { push } = SCENES[sceneName];
+    // With no bars to show, crop the empty space above the fiber.
+    picture.setAttribute("viewBox", push ? `0 0 ${W} 142` : `0 ${FIBER - 24} ${W} 44`);
     const words = done ? outcomeText(sceneName) : "The signal is travelling.";
     picture.setAttribute("aria-label", `Drawing of a nerve fiber. ${words}`);
     // Announce the outcome only, so a screen reader is not interrupted mid-animation.
@@ -193,12 +194,15 @@ export function mount(element, _store) {
     if (!push || reduced?.matches) return draw(sceneName, end, true);
     let i = 0;
     (function tick() {
+      if (reduced?.matches) i = end; // the preference can change while a signal is moving
       draw(sceneName, i, i >= end);
       if (i++ < end) timer = setTimeout(tick, stepMs);
     })();
   }
 
-  function render() {
+  // Only called when the step changes: the text is a live region, so rewriting it on
+  // Cooler/Warmer would make screen readers read the whole step again.
+  function renderStep() {
     const s = STEPS[step];
     count.textContent = `Step ${step + 1} of ${STEPS.length}`;
     title.textContent = s.title;
@@ -206,27 +210,33 @@ export function mount(element, _store) {
     key.hidden = replay.hidden = !SCENES[s.scene].push;
     temps.hidden = safety.hidden = !s.temperature;
     local.hidden = SCENES[s.scene].myelin !== "stripped";
-    cooler.setAttribute("aria-pressed", String(!warm));
-    warmer.setAttribute("aria-pressed", String(warm));
     // aria-disabled keeps keyboard focus on the button at either end.
     back.setAttribute("aria-disabled", String(step === 0));
     next.setAttribute("aria-disabled", String(step === STEPS.length - 1));
+    setWarm(true);
+  }
+
+  function setWarm(value) {
+    warm = value;
+    cooler.setAttribute("aria-pressed", String(!warm));
+    warmer.setAttribute("aria-pressed", String(warm));
     play();
   }
 
   function go(to) {
     if (to < 0 || to >= STEPS.length) return;
     step = to;
-    warm = true;
-    render();
+    renderStep();
   }
 
   back.addEventListener("click", () => go(step - 1));
   next.addEventListener("click", () => go(step + 1));
   replay.addEventListener("click", play);
-  cooler.addEventListener("click", () => { warm = false; render(); });
-  warmer.addEventListener("click", () => { warm = true; render(); });
+  cooler.addEventListener("click", () => setWarm(false));
+  warmer.addEventListener("click", () => setWarm(true));
 
-  render();
+  // Fill the live regions before they join the page, so loading it announces nothing.
+  renderStep();
+  element.replaceChildren(root);
   return () => { clearTimeout(timer); root.remove(); };
 }
