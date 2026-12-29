@@ -62,7 +62,7 @@ For T7, T8, T9 and T12. Reference numbers match `docs/references.md`.
 - `conducts_to_max`: The signal arrives at every temperature tested, up to {t_max_c} °C.
 - `fails_at_min`: The signal fails at every temperature tested, down to {t_min_c} °C.
 
-**Use the trace for the result.** Take "arrives" or "fails" from the trace's `arrives` value, not from which side of the line the point is on. The final data may include a narrow band where the signal returns.
+**Use the simulated result.** Take "arrives" or "fails" from the curve's `arrives` grid in `failure_map.json`, not from which side of the line the point is on. `failure_temp_c` is the lowest temperature at which the signal fails; above it there may be a narrow band where the signal returns.
 
 **Note under the map:** These temperatures belong to one simulated fiber. They are not thresholds for a person.
 
