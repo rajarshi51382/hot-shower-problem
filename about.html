@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About, safety and references · The Hot Shower Problem</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/base.css">
+<style>
+  /* Page-local styles; shared layout lives in css/layout.css (T12/T19). */
+  .about { max-width: 46rem; margin: 0 auto; }
+  .about h2 { margin-top: 2rem; }
+  .about .sample-label { display: block; margin: .5rem 0 1rem; font-size: .9rem; }
+  .about .placeholder { background: var(--red-tint); color: var(--red); padding: 0 .25rem; border-radius: 3px; font-weight: 600; }
+  .about .warning { border-left: 4px solid var(--red); padding: .25rem 0 .25rem .9rem; }
+  .about ol.limits > li, .about ol.refs > li { margin-bottom: .6rem; }
+  .about ol.refs { font-size: .92rem; padding-left: 2.2rem; }
+  .about a { color: var(--slate); }
+  .about .back { display: inline-block; margin: .5rem 0 0; min-height: 44px; line-height: 44px; }
+  .about .refs a { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<div class="about">
+<header>
+  <a class="back" href="index.html">← Back to the simulation</a>
+  <h1>About this model</h1>
+  <p>The Hot Shower Problem is an educational simulation of one simplified nerve fiber. It shows how losing myelin can leave a nerve so close to failing that a little warmth stops its signal.</p>
+</header>
+
+<main>
+  <section id="safety" aria-labelledby="safety-title">
+    <h2 id="safety-title">Safety</h2>
+    <p class="sample-label">Draft wording, awaiting Raj's confirmation.</p>
+    <p>This is a teaching model, not medical advice. It cannot tell you what temperature is safe for you or how you would respond to a treatment. Heat-related worsening is not usually due to new MS damage, and it should settle within a few hours of cooling down <a href="#ref-23">[23]</a>. If symptoms last longer, are new, or come with signs of infection, contact your care team.</p>
+    <p class="warning"><strong>Heat can still be dangerous.</strong> Sudden weakness or blurred vision in hot water can cause falls, burns or drowning <a href="#ref-6">[6]</a>. Do not use heat to test your symptoms.</p>
+  </section>
+
+  <section id="limits" aria-labelledby="limits-title">
+    <h2 id="limits-title">Limits</h2>
+    <ol class="limits">
+      <li>This is one simulated fiber. A real nerve contains many, with different sizes and damage.</li>
+      <li>The model leaves out inflammation and repeated signals.</li>
+      <li>Some inputs come from animal experiments, and some are uncertain.</li>
+      <li>The potassium-channel slider does not represent a dose of 4-AP (fampridine) or any other drug. Blocking these channels at laboratory concentrations raised the failure temperature of most damaged fibers in rat experiments <a href="#ref-12">[12]</a>, but clinical doses did not consistently restore their signals <a href="#ref-13">[13]</a>.</li>
+      <li>The damage here is local. When damage is spread evenly, another model found that warming can help signals get through <a href="#ref-11">[11]</a>. Our own result for that case: <span class="placeholder">[result pending: to be filled from the final data]</span></li>
+      <li>Failure temperatures are model results, not measurements from people.</li>
+    </ol>
+  </section>
+
+  <section id="ai" aria-labelledby="ai-title">
+    <h2 id="ai-title">Use of AI</h2>
+    <p class="sample-label">Draft wording, not yet approved. Raj must confirm it.</p>
+    <p>We used AI tools, including Claude (Anthropic), <span class="placeholder">[other AI tools to be confirmed]</span>, for the literature search, simulation code, website, figures, reference checks and drafting. The team is responsible for the final work. For the reference check, AI tools compared citations with Crossref, PubMed and Europe PMC records and mostly read abstracts. They read parts of some papers, but none in full.</p>
+  </section>
+
+  <section id="references" aria-labelledby="refs-title">
+    <h2 id="refs-title">References</h2>
+    <p>References 1 to 18 are the list in the project proposal; 19 to 26 were added while checking the model.</p>
+    <ol class="refs">
+      <li id="ref-1">Davis, Jay, Wilson (2018). <i>Handbook of Clinical Neurology</i> 157:701. <a href="https://doi.org/10.1016/B978-0-444-64074-1.00042-2">doi:10.1016/B978-0-444-64074-1.00042-2</a></li>
+      <li id="ref-2">Christogianni (2018). <i>Temperature</i> 5:208. <a href="https://doi.org/10.1080/23328940.2018.1475831">doi:10.1080/23328940.2018.1475831</a></li>
+      <li id="ref-3">Davis (2008). <i>Neurology</i> 70:1098. <a href="https://doi.org/10.1212/01.wnl.0000291009.69226.4d">doi:10.1212/01.wnl.0000291009.69226.4d</a></li>
+      <li id="ref-4">Rasminsky (1973). <i>Archives of Neurology</i> 28:287. <a href="https://doi.org/10.1001/archneur.1973.00490230023001">doi:10.1001/archneur.1973.00490230023001</a></li>
+      <li id="ref-5">Howells (2013). <i>Journal of Physiology</i> 591:3063. <a href="https://doi.org/10.1113/jphysiol.2012.249060">doi:10.1113/jphysiol.2012.249060</a></li>
+      <li id="ref-6">Smith (1994). <i>Eye</i> 8:224. <a href="https://doi.org/10.1038/eye.1994.51">doi:10.1038/eye.1994.51</a></li>
+      <li id="ref-7">Koles, Rasminsky (1972). <i>Journal of Physiology</i> 227:351. <a href="https://doi.org/10.1113/jphysiol.1972.sp010036">doi:10.1113/jphysiol.1972.sp010036</a></li>
+      <li id="ref-8">Schauf, Davis (1974). <i>Journal of Neurology, Neurosurgery and Psychiatry</i> 37:152. <a href="https://doi.org/10.1136/jnnp.37.2.152">doi:10.1136/jnnp.37.2.152</a></li>
+      <li id="ref-9">Ganguly (2019). <i>Journal of Neural Engineering</i> 16:036020. <a href="https://doi.org/10.1088/1741-2552/ab131b">doi:10.1088/1741-2552/ab131b</a></li>
+      <li id="ref-10">Yu (2012). <i>BMC Neuroscience</i> 13(Suppl 1):P5. <a href="https://doi.org/10.1186/1471-2202-13-S1-P5">doi:10.1186/1471-2202-13-S1-P5</a></li>
+      <li id="ref-11">Zlochiver (2010). <i>Biological Cybernetics</i> 102:181. <a href="https://doi.org/10.1007/s00422-009-0361-2">doi:10.1007/s00422-009-0361-2</a></li>
+      <li id="ref-12">Bostock, Sears, Sherratt (1981). <i>Journal of Physiology</i> 313:301. <a href="https://doi.org/10.1113/jphysiol.1981.sp013666">doi:10.1113/jphysiol.1981.sp013666</a></li>
+      <li id="ref-13">Smith, Felts, John (2000). <i>Brain</i> 123:171. <a href="https://doi.org/10.1093/brain/123.1.171">doi:10.1093/brain/123.1.171</a></li>
+      <li id="ref-14">Goodman (2009). <i>The Lancet</i> 373:732. <a href="https://doi.org/10.1016/S0140-6736(09)60442-6">doi:10.1016/S0140-6736(09)60442-6</a></li>
+      <li id="ref-15">Stuart (2008). <i>Brains, Minds &amp; Media</i> 3:bmm1401.</li>
+      <li id="ref-16">Hodgkin, Huxley (1952). <i>Journal of Physiology</i> 117:500. <a href="https://doi.org/10.1113/jphysiol.1952.sp004764">doi:10.1113/jphysiol.1952.sp004764</a></li>
+      <li id="ref-17">Schwarz, Eikhof (1987). <i>Pflügers Archiv</i> 409:569. <a href="https://doi.org/10.1007/BF00584655">doi:10.1007/BF00584655</a></li>
+      <li id="ref-18">Woo, Miller, Abbas (2010). <i>JARO</i> 11:283. <a href="https://doi.org/10.1007/s10162-009-0199-2">doi:10.1007/s10162-009-0199-2</a></li>
+      <li id="ref-19">Sherratt, Bostock, Sears (1980). <i>Nature</i> 283:570–572. <a href="https://doi.org/10.1038/283570a0">doi:10.1038/283570a0</a></li>
+      <li id="ref-20">Frankenhaeuser, Moore (1963). <i>Journal of Physiology</i> 169:431–437. <a href="https://doi.org/10.1113/jphysiol.1963.sp007269">doi:10.1113/jphysiol.1963.sp007269</a></li>
+      <li id="ref-21">Hennings, Arendt-Nielsen, Andersen (2005). <i>Theoretical Biology and Medical Modelling</i> 2:16. <a href="https://doi.org/10.1186/1742-4682-2-16">doi:10.1186/1742-4682-2-16</a></li>
+      <li id="ref-22">Frohman TC, et al. (2013). <i>Nature Reviews Neurology</i> 9:535–540. <a href="https://doi.org/10.1038/nrneurol.2013.98">doi:10.1038/nrneurol.2013.98</a></li>
+      <li id="ref-23">MS Trust. Heat sensitivity and MS (Uhthoff's phenomenon). Web page, accessed 29 December 2026. <a href="https://mstrust.org.uk/node/870">mstrust.org.uk/node/870</a></li>
+      <li id="ref-24">Hales, Lin, Bostock (2004). <i>Journal of Physiology</i> 559:953–964. <a href="https://doi.org/10.1113/jphysiol.2004.068726">doi:10.1113/jphysiol.2004.068726</a></li>
+      <li id="ref-25">Tarnaud, et al. (2018). <i>Medical &amp; Biological Engineering &amp; Computing</i> 56:1595–1613. <a href="https://doi.org/10.1007/s11517-018-1799-y">doi:10.1007/s11517-018-1799-y</a></li>
+      <li id="ref-26">Madzak (2010). Diploma thesis, TU Wien. <a href="https://repositum.tuwien.at/handle/20.500.12708/10286">repositum.tuwien.at/handle/20.500.12708/10286</a></li>
+    </ol>
+  </section>
+</main>
+
+<footer>
+  <p><a href="index.html">Back to the simulation</a></p>
+</footer>
+</div>
+</body>
+</html>
