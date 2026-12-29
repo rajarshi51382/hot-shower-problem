@@ -146,7 +146,7 @@ async function open(mode, { loss = START, temp = START_TEMP, reduced = true } = 
 }
 // Same rounding as nerve.js, which shows grid values such as 37.300000000000061 as 37.3.
 const tidy = (x) => Number(x.toFixed(2));
-const degrees = (t) => `${Number.isInteger(tidy(t)) ? tidy(t).toFixed(1) : tidy(t)} °C`;
+const degrees = (t) => `${Number.isInteger(tidy(t)) ? tidy(t).toFixed(1) : tidy(t)}\u00a0°C`;
 const settingText = (loss, temp) => `nerve at ${degrees(temp)}, ${loss === 0 ? 'no myelin stripped' : `${tidy(loss)}% of myelin`}`;
 const showing = (loss, temp) => `(document.querySelector('.nv-settings')?.textContent || '').includes(${JSON.stringify(settingText(loss, temp))})`;
 
@@ -364,4 +364,63 @@ test('a heat effect with no computed results says so, with no retry button', { s
   await until(settled, 'recovery');
   assert.equal(await outcome(), expectedText(runAt(traceAt(START), START_TEMP)));
   assert.deepEqual(exceptions, []);
+});
+
+// ---------- round 2: failed state, before and after, announcements, drawing in proportion ----------
+test('the result box is marked failing or arriving, never while loading', { skip: skip || ((!FAILING || !ARRIVING) && 'need both outcomes') }, async () => {
+  for (const { loss, temp, run } of [FAILING, ARRIVING]) {
+    await open('plain', { loss, temp });
+    await until(`${showing(loss, temp)} && ${settled}`, 'result');
+    const cls = await ev('document.querySelector(".nv-result").className');
+    assert.equal(cls.includes('is-failing'), !run.arrives, cls);
+    assert.equal(cls.includes('is-arriving'), run.arrives, cls);
+  }
+});
+
+test('after a temperature change, ticks show the last run\'s peaks and the key names its temperature', { skip }, async () => {
+  const t = tempsOf(START);
+  const [a, b] = [t[Math.floor(t.length / 2)], t[Math.floor(t.length / 2) + 1]];
+  await open('plain', { temp: a });
+  await until(settled, 'first result');
+  assert.equal(await ev('document.querySelectorAll(".nv-prev").length'), 0, 'no ticks on the first result');
+  assert.equal(await ev('document.querySelector(".nv-key-prev").hidden'), true);
+  await sleep(700); // the first result is settled as "before"
+  await ev(`store.set({ tempC: ${b} })`);
+  await until(`${showing(START, b)} && ${settled}`, 'second result');
+  const nodes = traceAt(START).nodes.length;
+  assert.equal(await ev('document.querySelectorAll(".nv-prev").length'), nodes);
+  assert.equal(await ev('document.querySelector(".nv-key-prev").hidden'), false);
+  assert.equal(await ev('document.querySelector(".nv-key-prev-text").textContent'), `peak at ${degrees(a)}`);
+  assert.doesNotMatch(await ev('document.querySelector(".nv-caption").textContent'), /dark is now/);
+  // A loss change is not a before/after pair.
+  await sleep(700);
+  await ev(`store.set({ lossPct: ${FAST} })`);
+  await until(`${showing(FAST, b)} && ${settled}`, 'third result');
+  assert.equal(await ev('document.querySelectorAll(".nv-prev").length'), 0);
+});
+
+test('announcements name the loss when it changed, and stay quiet while challenges speak', { skip }, async () => {
+  await open('plain');
+  await until(settled, 'first result');
+  await ev(`store.set({ lossPct: ${FAST} })`);
+  await until(`document.querySelector('.nv-live').textContent.startsWith('Nerve, ${FAST}% stripped, at ${degrees(START_TEMP)}:')`, 'loss announcement');
+  const t = tempsOf(FAST).find((x) => Math.abs(x - START_TEMP) > 1e-9);
+  await ev(`store.set({ tempC: ${t} })`);
+  await until(`document.querySelector('.nv-live').textContent.startsWith('Nerve at ${degrees(t)}:')`, 'temperature announcement');
+  await ev(`document.querySelector('.nv-live').textContent = ''; document.body.dataset.chSpeaking = '1'; store.set({ tempC: ${START_TEMP} })`);
+  await until(`${showing(FAST, START_TEMP)} && ${settled}`, 'quiet result');
+  await sleep(800);
+  assert.equal(await ev('document.querySelector(".nv-live").textContent'), '');
+  await ev('delete document.body.dataset.chSpeaking');
+});
+
+test('bare axon is drawn in proportion to the share stripped', { skip }, async () => {
+  await open('plain', { loss: START });
+  await until(settled, 'result');
+  const r = await ev(`(() => { const bare = [...document.querySelectorAll('.nv-bare')].reduce((s, l) => s + (+l.getAttribute('x2') - +l.getAttribute('x1')), 0);
+    const hurt = document.querySelectorAll('.nv-sleeve.is-hurt');
+    const sleeve = [...hurt].reduce((s, r) => s + +r.getAttribute('width'), 0);
+    return { bare, sleeve }; })()`);
+  const share = r.bare / (r.bare + r.sleeve);
+  assert.ok(Math.abs(share - START / 100) < 0.03, `bare share ${share.toFixed(3)} for ${START}%`);
 });

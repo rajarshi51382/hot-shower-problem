@@ -56,3 +56,35 @@ test('wording: a made-up person, no myelin number in the text, safety line prese
   for (const s of STEPS) assert.doesNotMatch(s.title + s.body, /\d/);
   assert.match(SAFETY, /Do not use heat to test your symptoms/);
 });
+
+test('hero sentence comes from the outcome and uses a non-breaking space before °C', async () => {
+  const { heroSentence } = await import('../../web/js/story.js');
+  assert.equal(heroSentence(38, false), 'Model nerve at 38\u00a0°C: the signal stops in the damaged stretch.');
+  assert.match(heroSentence(37, true), /arrives/);
+});
+
+test('in the current data, the hero buttons show arrive at 37 and stop at 38', () => {
+  const loss = pickLoss(real);
+  if (loss === null) return;
+  assert.deepEqual([COOL_C, WARM_C].map((t) => resultAt(real, loss, t)), [true, false]);
+});
+
+test('fiber strip: damaged sleeves are shortened at both ends, with bare axon at each end', async () => {
+  const { geometry, endX, HURT, END_X, COUNT } = await import('../../web/js/fiberstrip.js');
+  const g = geometry();
+  assert.equal(g.length, COUNT);
+  const healthy = g.find((s) => !s.hurt);
+  for (const i of HURT) {
+    const s = g[i];
+    assert.ok(s.hurt && s.width < healthy.width);
+    assert.equal(s.bare.length, 2);
+    const [[a1, a2], [b1, b2]] = s.bare;
+    assert.equal(a2, s.x); // bare stretch meets the sleeve at its left end
+    assert.equal(b1, s.x + s.width); // and at its right end
+    assert.ok(a1 < a2 && b1 < b2);
+  }
+  assert.equal(endX(true), END_X);
+  const stop = endX(false);
+  const first = g[Math.min(...HURT)];
+  assert.ok(stop > first.x && stop < first.x + first.width, 'stops inside the first damaged segment');
+});

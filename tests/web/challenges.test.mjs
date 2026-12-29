@@ -106,3 +106,64 @@ test('the heat-effect verdict never ranks the two effects without "in this versi
   const verdict = src.slice(src.indexOf('const verdict'), src.indexOf('solved(c', src.indexOf('const verdict')));
   assert.equal((verdict.match(/in this version of the model/g) || []).length, 2, verdict);
 });
+
+test('the healthy-nerve guess is answered from the data, not the story', () => {
+  const map = C.withTraces(baseMap);
+  const h = C.healthyHot(map, index);
+  assert.equal(h.hotC, Math.max(...index.temps_c));
+  assert.equal(h.lossPct, Math.min(...index.loss_pct));
+  const warm = index.temps_c.filter((t) => t >= 37);
+  const all = warm.every((t) => C.arrivesAt(map, 'all', k0, h.lossPct, t) === true);
+  assert.equal(h.answer, all ? 'yes' : 'no');
+  // and a made-up failing row flips the answer
+  const m = structuredClone(baseMap);
+  const curve = m.curves.find((c) => c.mechanism === 'all' && c.k_block_pct === k0);
+  const li = m.loss_pct.indexOf(h.lossPct);
+  if (curve.arrives) curve.arrives[li] = m.temps_c.map((t) => t < 40);
+  curve.status[li] = 'ok'; curve.failure_temp_c[li] = 40;
+  const h2 = C.healthyHot(C.withTraces(m), index);
+  assert.equal(h2.answer, 'no');
+  assert.equal(h2.failC, 40);
+});
+
+test('say() debounces, writes only the last message, dedupes, and flags speaking', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const prevDoc = globalThis.document;
+  globalThis.document = { body: { dataset: {} } };
+  try {
+    const ds = globalThis.document.body.dataset;
+    const c = { status: { textContent: '' } };
+    C.say(c, 'one'); C.say(c, 'two'); C.say(c, 'three');
+    assert.equal(c.status.textContent, '');
+    assert.equal(ds.chSpeaking, '1');
+    t.mock.timers.tick(C.SAY_MS - 1);
+    assert.equal(c.status.textContent, '');
+    t.mock.timers.tick(1);
+    assert.equal(c.status.textContent, 'three');
+    assert.equal(ds.chSpeaking, '1', 'flag held after writing');
+    t.mock.timers.tick(C.HOLD_MS);
+    assert.equal(ds.chSpeaking, undefined);
+    // same text again: nothing pending, no flag
+    C.say(c, 'three');
+    assert.equal(ds.chSpeaking, undefined);
+    // a change that returns to the current text cancels the pending write
+    C.say(c, 'four'); C.say(c, 'three');
+    t.mock.timers.tick(C.SAY_MS * 2);
+    assert.equal(c.status.textContent, 'three');
+    // cleanup clears pending writes and the flag
+    C.say(c, 'five');
+    C.stopSpeaking();
+    assert.equal(ds.chSpeaking, undefined);
+    t.mock.timers.tick(C.SAY_MS * 2);
+    assert.equal(c.status.textContent, 'three');
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
+test('new and edited strings use non-breaking spaces before °C, and the guess does not quote the story', async () => {
+  const src = await readFile(new URL('js/challenges.js', WEB), 'utf8');
+  assert.ok(!/[\w}] °C/.test(src.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')), 'plain space before °C');
+  assert.ok(!src.includes("Maya's nerve was one example"));
+  assert.ok(src.includes('Bring a failing signal back'));
+});

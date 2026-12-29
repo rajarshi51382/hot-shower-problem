@@ -2,6 +2,8 @@
 // The example nerve and every "arrives" / "fails" come from data/failure_map.json, through the
 // same rules the failure map uses. The picture is only an illustration.
 import { findCurve, outcome } from './map.js';
+import { createFiberStrip } from './fiberstrip.js';
+import { getJSON } from './data.js';
 
 export const COOL_C = 37;
 export const WARM_C = 38;
@@ -62,6 +64,38 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+const NB = '\u00a0';
+
+/** What the hero's live region says for one temperature. */
+export function heroSentence(tempC, arrives) {
+  return `Model nerve at ${tempC}${NB}°C: ${arrives ? 'the signal arrives at the end.' : 'the signal stops in the damaged stretch.'}`;
+}
+
+// The hero demo: two temperature buttons and the fiber strip, for the story's nerve.
+// Builds into the page's .hero-fiber (outside this section); returns its cleanup.
+function mountHero(map, loss) {
+  const host = document.querySelector('.hero-fiber .hero-demo');
+  if (!host) return () => {};
+  const caption = el('p', { class: 'hero-caption', id: 'hero-caption' }, `Model nerve, ${loss}% of myelin stripped:`);
+  const buttons = [COOL_C, WARM_C].map((t) => el('button', {
+    type: 'button', class: 'story-button hero-temp', 'aria-pressed': String(t === COOL_C), 'data-temp': String(t),
+  }, `${t}${NB}°C`));
+  const group = el('div', { class: 'hero-toggle', role: 'group', 'aria-labelledby': 'hero-caption' }, ...buttons);
+  const stripBox = el('div', { class: 'hero-strip-box' });
+  const live = el('p', { class: 'hero-live', 'aria-live': 'polite' });
+  host.replaceChildren(caption, group, stripBox, live);
+  const strip = createFiberStrip(stripBox);
+  const show = (t, speak) => {
+    const arrives = resultAt(map, loss, t);
+    for (const b of buttons) b.setAttribute('aria-pressed', String(Number(b.dataset.temp) === t));
+    strip.update({ arrives });
+    if (speak) live.textContent = heroSentence(t, arrives);
+  };
+  for (const b of buttons) b.addEventListener('click', () => show(Number(b.dataset.temp), true));
+  show(COOL_C, false);
+  return () => { strip.destroy(); host.replaceChildren(); };
+}
+
 function picture({ water, arrives }) {
   const drops = water
     ? [0, 1, 2].flatMap((r) => [0, 1, 2, 3].map((c) => `<path class="story-drop" d="M${38 + c * 14 - r * 3} ${46 + r * 24}l-3 12"/>`)).join('')
@@ -76,14 +110,14 @@ function picture({ water, arrives }) {
 export async function mount(element, store) {
   const heading = el('h2', { class: 'story-heading' }, 'Step into the shower');
   const safety = el('p', { class: 'story-safety' }, SAFETY);
-  const cleanup = () => element.replaceChildren();
+  let heroCleanup = () => {};
+  let stripCleanup = () => {};
+  const cleanup = () => { heroCleanup(); stripCleanup(); element.replaceChildren(); };
   element.replaceChildren(el('div', { class: 'story' }, heading, el('p', {}, 'Loading the story…')));
 
   let map;
   try {
-    const res = await fetch('data/failure_map.json');
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    map = await res.json();
+    map = await getJSON('data/failure_map.json');
   } catch (err) {
     console.error('story:', err);
     element.replaceChildren(el('div', { class: 'story' }, heading, el('p', {}, 'The story could not be loaded.'), safety));
@@ -95,21 +129,31 @@ export async function mount(element, store) {
   const loss = pickLoss(map);
   if (loss === null) {
     element.replaceChildren(el('div', { class: 'story' }, heading, ...sample,
-      el('p', { class: 'story-none' }, `This story needs a nerve whose signal arrives at ${COOL_C} °C and fails at ${WARM_C} °C. None of the myelin-loss values we tested does this, so there is no story to show. You can still explore the results below.`),
+      el('p', { class: 'story-none' }, `This story needs a nerve whose signal arrives at ${COOL_C}${NB}°C and fails at ${WARM_C}${NB}°C. None of the myelin-loss values we tested does this, so there is no story to show. You can still explore the results below.`),
       safety));
     return cleanup;
   }
 
+  heroCleanup = mountHero(map, loss);
   let step = 0;
   const count = el('p', { class: 'story-count' });
   const title = el('h3', { class: 'story-title' });
   const body = el('p', { class: 'story-body' });
   const result = el('p', { class: 'story-result' });
   const text = el('div', { 'aria-live': 'polite', 'aria-atomic': 'true' }, count, title, body, result);
-  const scene = el('div', { class: 'story-scene' });
-  const about = el('p', { class: 'story-about' },
-    `Maya's nerve: ${loss}% of the myelin is stripped from each of three neighboring segments. The temperatures are those of the nerve, not of the water. ` +
-    'This model uses one thick fiber. Many fibers in the optic nerve are far thinner, and when we made the model fiber much thinner, the same damage did not stop the signal at body temperature. So this shows how heat can stop a signal, not exactly what happens in the eye.');
+  const art = el('div', { class: 'story-art' });
+  const mini = el('div', { class: 'story-mini' });
+  const scene = el('div', { class: 'story-scene' }, art, mini);
+  // Decorative: the result line below says the same thing in words.
+  const strip = createFiberStrip(mini);
+  stripCleanup = strip.destroy;
+  const about = el('p', { class: 'story-about' }, 'Simplified: one thick fiber, not exactly the eye.');
+  const more = el('details', { class: 'story-more' },
+    el('summary', {}, 'Why not exactly the eye?'),
+    el('p', {},
+      `Maya's nerve: ${loss}${NB}% of the myelin is stripped from each of three neighboring segments. The temperatures are those of the nerve, not of the water. ` +
+      'This model uses one thick fiber. Many fibers in the optic nerve are far thinner, and when we made the model fiber much thinner, the same damage did not stop the signal at body temperature. So this shows how heat can stop a signal, not exactly what happens in the eye. ' +
+      'Thinning the myelin evenly instead hardly stops the signal in this model (see About).'));
   const back = el('button', { type: 'button', class: 'story-button' }, 'Back');
   const next = el('button', { type: 'button', class: 'story-button story-button-main' }, 'Next');
   const explore = el('button', { type: 'button', class: 'story-button story-button-main' }, "Try Maya's nerve");
@@ -121,9 +165,10 @@ export async function mount(element, store) {
     count.textContent = `Step ${step + 1} of ${STEPS.length}`;
     title.textContent = s.title;
     body.textContent = s.body;
-    result.textContent = `Nerve at ${s.tempC} °C: the signal ${arrives ? 'arrives' : 'fails'}.`;
+    result.textContent = `Nerve at ${s.tempC}${NB}°C: the signal ${arrives ? 'arrives' : 'fails'}.`;
     result.classList.toggle('is-fail', !arrives);
-    scene.innerHTML = picture({ water: s.water, arrives });
+    art.innerHTML = picture({ water: s.water, arrives });
+    strip.update({ arrives });
     // aria-disabled keeps keyboard focus on the button at either end.
     back.setAttribute('aria-disabled', String(step === 0));
     next.setAttribute('aria-disabled', String(step === STEPS.length - 1));
@@ -141,7 +186,7 @@ export async function mount(element, store) {
   next.addEventListener('click', () => go(step + 1));
   explore.addEventListener('click', () => {
     store.set({ ...SETTING, lossPct: loss, tempC: COOL_C });
-    done.textContent = `The nerve below is now Maya's, at ${COOL_C} °C, with heat acting on everything and no potassium channels blocked. Warm it by one degree and see what happens.`;
+    done.textContent = `The nerve below is now Maya's, at ${COOL_C}${NB}°C, with heat acting on everything and no potassium channels blocked. Warm it by one degree and see what happens.`;
     // Take the reader to the simulator and put them on the button that tells the story.
     const target = document.getElementById('controls');
     if (target) {
@@ -155,6 +200,6 @@ export async function mount(element, store) {
   // Fill the live region before it joins the page, so loading it announces nothing.
   render();
   element.replaceChildren(el('div', { class: 'story' }, heading, ...sample, scene, text,
-    el('div', { class: 'story-row' }, back, next, explore), done, about, safety));
+    el('div', { class: 'story-row' }, back, next, explore), done, about, more, safety));
   return cleanup;
 }

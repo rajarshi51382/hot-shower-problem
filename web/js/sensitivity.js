@@ -1,7 +1,8 @@
+import { getJSON } from './data.js';
 // T9 — Sensitivity panel: how much does the answer depend on uncertain parameters?
 // Site contract: export mount(element, store). Reads web/data/sensitivity.json:
 // { meta, cases:[{id,label,change,loss_pct:[...],failure_temp_c:[...],status:[...],loss_at_37_5c}] }
-// Shows the chart, the main case plus the 5 cases that move the result most, and all cases behind a <details>.
+// Shows the chart, the main case, the pinned n² case and the 5 cases that move the result most, and all cases behind a <details>.
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SENS_URL = new URL('../data/sensitivity.json', import.meta.url);
@@ -11,7 +12,7 @@ function fitTo(width) {
   W = Math.min(600, Math.max(300, Math.round(width) || 360));
   H = Math.round(Math.min(300, Math.max(200, W * 0.61)));
 }
-const PAD = { left: 44, right: 12, top: 12, bottom: 36 };
+const PAD = { left: 50, right: 12, top: 24, bottom: 36 };
 
 const fmt = (x, d = 1) => (x == null || Number.isNaN(x) ? '—' : (Math.round(x * 10 ** d) / 10 ** d).toFixed(d));
 
@@ -89,7 +90,7 @@ export function summary(cases, meta) {
   const ref = base.id === 'baseline'
     ? (/^main settings$/i.test(base.label || '') ? 'With our main settings' : `With our main settings ("${base.label}")`)
     : `No case is marked as the main one, so we compare against the first case, "${base.label}". With it`;
-  const head = `${ref}, a nerve fails at 37.5 °C once about ${pct(base.loss_at_37_5c)}% of the myelin is stripped from each damaged segment. `;
+  const head = `${ref}, a nerve fails at 37.5\u00a0°C once about ${pct(base.loss_at_37_5c)}% of the myelin is stripped from each damaged segment. `;
   const sides = cases.map(c => outOfRange(c, meta));
   const below = sides.filter(x => x === 'below').length, above = sides.filter(x => x === 'above').length;
   const range = lossRange(cases);
@@ -127,6 +128,65 @@ export function topMovers(cases, meta, n = 5) {
   return [base, ...others];
 }
 
+// Cases shown in the default table whatever their size, with a plain note after their data label.
+// NOTES.md: the n² case must be shown wherever sensitivity is shown.
+export const PINNED = { k_gate_power_2: 'the sources do not settle n² vs n⁴' };
+
+/** Label shown for a case: its data label, "(main)" for the reference case, or the pinned note. */
+export function caseLabel(c, base) {
+  const label = c.label || c.id;
+  if (c === base && !/\bmain\b/i.test(label)) return `${label} (main)`;
+  return PINNED[c.id] ? `${label} (${PINNED[c.id]})` : label;
+}
+
+/** Default table rows: the main case, then the pinned cases, then the top movers not already listed. */
+export function defaultRows(cases, meta, n = 5) {
+  const top = topMovers(cases, meta, n);
+  const base = top[0];
+  if (!base) return [];
+  const pinned = cases.filter(c => c !== base && PINNED[c.id]);
+  return [base, ...pinned, ...top.slice(1).filter(c => !pinned.includes(c))];
+}
+
+/**
+ * Where every case fails at lossPct, read only from tested values or a straight line between two tested neighbours.
+ * A case whose neighbours both sit past the same edge counts as 'below' or 'above'; any other gap counts as unknown.
+ */
+export function spreadAtLoss(cases, lossPct, band = [37, 38]) {
+  const values = [];
+  let below = 0, above = 0, unknown = 0, tested = 0;
+  for (const c of cases) {
+    const xs = c.loss_pct || [], ts = c.failure_temp_c || [], st = c.status || [];
+    if (!xs.length || lossPct < Math.min(...xs) - 1e-9 || lossPct > Math.max(...xs) + 1e-9) continue;
+    tested++;
+    const kind = (i) => (st[i] && st[i] !== 'ok') ? st[i] : (ts[i] != null && Number.isFinite(ts[i]) ? 'ok' : 'missing');
+    const exact = xs.findIndex(x => Math.abs(x - lossPct) < 1e-9);
+    const idx = exact >= 0 ? [exact] : [xs.findIndex(x => x > lossPct) - 1, xs.findIndex(x => x > lossPct)];
+    const kinds = idx.map(kind);
+    if (kinds.every(k => k === 'ok')) {
+      if (idx.length === 1) values.push(ts[idx[0]]);
+      else { const [a, b] = idx, f = (lossPct - xs[a]) / (xs[b] - xs[a]); values.push(ts[a] + f * (ts[b] - ts[a])); }
+    } else if (kinds.every(k => k === 'fails_at_min')) below++;
+    else if (kinds.every(k => k === 'conducts_to_max')) above++;
+    else unknown++;
+  }
+  if (!values.length) return null;
+  return { lossPct, tested, below, above, unknown, min: Math.min(...values), max: Math.max(...values),
+    inBand: values.filter(t => t >= band[0] && t <= band[1]).length, band };
+}
+
+/** One sentence for the bracket on "your nerve" line. tMin/tMax: the temperature range the model searched. */
+export function spreadSentence(sp, tMin, tMax) {
+  if (!sp) return '';
+  const n = sp.tested, nb = '\u00a0';
+  const lo = sp.below ? `below ${tMin}` : `${Math.round(sp.min)}`;
+  const hi = sp.above ? `above ${tMax}` : `${Math.round(sp.max)}`;
+  let s = `At ${fmt(sp.lossPct, 0)}%: fails anywhere from ${lo} to ${hi}${nb}°C across ${n} settings; ` +
+    `${sp.inBand} of ${n} fail between ${sp.band[0]} and ${sp.band[1]}${nb}°C.`;
+  if (sp.unknown) s += ` For ${sp.unknown} setting${sp.unknown === 1 ? '' : 's'}, we cannot read a value here between the tested points.`;
+  return s;
+}
+
 function el(name, attrs = {}, parent) {
   const n = document.createElementNS(SVG_NS, name);
   for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
@@ -149,6 +209,10 @@ function extent(cases, key) {
   return [Math.min(...v), Math.max(...v)];
 }
 
+// The same one-degree band the map shows, so the two charts read alike.
+const BAND = [37, 38];
+const TARGET = 37.5;
+
 function drawChart(svg, cases, base, tMin, tMax) {
   const [x0, x1] = extent(cases, 'loss_pct');
   let [y0, y1] = [tMin ?? extent(cases, 'failure_temp_c')[0], tMax ?? extent(cases, 'failure_temp_c')[1]];
@@ -156,20 +220,23 @@ function drawChart(svg, cases, base, tMin, tMax) {
   const px = v => PAD.left + (v - x0) / (x1 - x0 || 1) * (W - PAD.left - PAD.right);
   const py = t => H - PAD.bottom - (t - y0) / (y1 - y0 || 1) * (H - PAD.top - PAD.bottom);
 
+  const b0 = Math.max(y0, BAND[0]), b1 = Math.min(y1, BAND[1]);
+  if (b1 > b0) el('rect', { class: 'sens-band', x: PAD.left, y: py(b1), width: W - PAD.left - PAD.right, height: py(b0) - py(b1) }, svg);
   el('rect', { class: 'sens-frame', x: PAD.left, y: PAD.top, width: W - PAD.left - PAD.right, height: H - PAD.top - PAD.bottom }, svg);
   for (const t of niceTicks(y0, y1, 4)) {
     el('line', { class: 'sens-grid', x1: PAD.left, x2: W - PAD.right, y1: py(t), y2: py(t) }, svg);
-    const lab = el('text', { class: 'sens-tick', x: PAD.left - 5, y: py(t) + 3, 'text-anchor': 'end' }, svg);
+    const lab = el('text', { class: 'sens-tick', x: PAD.left - 5, y: py(t) + 4, 'text-anchor': 'end' }, svg);
     lab.textContent = `${t}`;
   }
   for (const v of niceTicks(x0, x1, 4)) {
-    const lab = el('text', { class: 'sens-tick', x: px(v), y: H - PAD.bottom + 13, 'text-anchor': 'middle' }, svg);
+    const lab = el('text', { class: 'sens-tick', x: px(v), y: H - PAD.bottom + 14, 'text-anchor': 'middle' }, svg);
     lab.textContent = `${v}%`;
   }
-  if (37.5 >= y0 && 37.5 <= y1) {
-    el('line', { class: 'sens-ref', x1: PAD.left, x2: W - PAD.right, y1: py(37.5), y2: py(37.5) }, svg);
-    const r = el('text', { class: 'sens-tick', x: W - PAD.right - 3, y: py(37.5) - 3, 'text-anchor': 'end' }, svg);
-    r.textContent = '37.5 °C';
+  if (TARGET >= y0 && TARGET <= y1) {
+    el('line', { class: 'sens-ref', x1: PAD.left, x2: W - PAD.right, y1: py(TARGET), y2: py(TARGET) }, svg);
+    // In the left gutter, so no case line crosses the label.
+    const r = el('text', { class: 'sens-tick sens-ref-label', x: PAD.left - 5, y: py(TARGET) + 4, 'text-anchor': 'end' }, svg);
+    r.textContent = `${TARGET}`;
   }
   const xl = el('text', { class: 'sens-axis', x: (PAD.left + W - PAD.right) / 2, y: H - 6, 'text-anchor': 'middle' }, svg);
   xl.textContent = 'Myelin stripped (% of each damaged segment)';
@@ -183,7 +250,8 @@ function drawChart(svg, cases, base, tMin, tMax) {
     const flush = () => { if (seg.length > 1) el('polyline', { points: seg.join(' ') }, g); seg = []; };
     c.loss_pct.forEach((v, i) => {
       const t = c.failure_temp_c[i];
-      if (t != null && Number.isFinite(t)) seg.push(`${px(v)},${py(Math.min(y1, Math.max(y0, t)))}`); else flush();
+      // Outside the plotted range the line stops: no fake reading on the edge.
+      if (t != null && Number.isFinite(t) && t >= y0 - 1e-9 && t <= y1 + 1e-9) seg.push(`${px(v)},${py(t)}`); else flush();
     });
     flush();
     lines.set(c.id, g);
@@ -191,16 +259,14 @@ function drawChart(svg, cases, base, tMin, tMax) {
   // keep the baseline on top
   const bg = lines.get(base.id);
   if (bg) svg.appendChild(bg);
-  return { lines, px, x0, x1 };
+  return { lines, px, py, x0, x1, y0, y1 };
 }
 
 export async function mount(element, store) {
   element.classList.add('panel', 'sensitivity-panel');
   let data;
   try {
-    const r = await fetch(SENS_URL);
-    if (!r.ok) throw new Error(r.status);
-    data = await r.json();
+    data = await getJSON(SENS_URL);
   } catch (err) {
     element.textContent = 'The sensitivity results could not be loaded.';
     console.error('sensitivity.js: data load failed', err);
@@ -208,23 +274,30 @@ export async function mount(element, store) {
   }
   const cases = data.cases || [];
   const base = baselineOf(cases);
+  const tMin = data.meta?.t_min_c, tMax = data.meta?.t_max_c;
+  const top = defaultRows(cases, data.meta, 5);
+  const pinnedShown = top.filter(c => PINNED[c.id]).length > 0;
 
-  const head = '<thead><tr><th scope="col">Case</th><th scope="col">What changed</th><th scope="col">Myelin stripped per damaged segment that fails at 37.5 °C</th><th scope="col" class="sens-live-head">Fails at, for your nerve</th></tr></thead>';
+  const head = '<thead><tr><th scope="col">Case</th><th scope="col">What changed</th>' +
+    '<th scope="col">Fails at 37.5\u00a0°C with this much myelin stripped per damaged segment</th>' +
+    '<th scope="col" class="sens-live-head">Fails at, for your nerve</th></tr></thead>';
+  const howTo = 'Press a case name, or hover a row, to highlight its line.';
   element.innerHTML = `
     <h2 class="panel-title">How sure are we?</h2>
     <p class="panel-sample" hidden>Sample data: these numbers are made up for testing, not model results.</p>
     <p class="panel-intro"></p>
     <p class="sens-pattern" hidden></p>
     <div class="sens-plot"></div>
+    <p class="sens-callout"></p>
     <table class="sens-table sens-table-top">
-      <caption>The settings that move the result most. Use the arrow keys or hover to highlight a row's line.</caption>
+      <caption>Our main settings, ${pinnedShown ? 'the potassium gate question, ' : ''}and the settings that move the result most. ${howTo}</caption>
       ${head}
       <tbody></tbody>
     </table>
     <details class="sens-all">
       <summary>Show all ${cases.length} settings we tested</summary>
       <table class="sens-table sens-table-all">
-        <caption>Each row changes one uncertain setting. Use the arrow keys or hover to highlight a row's line.</caption>
+        <caption>Each row changes one uncertain setting. ${howTo}</caption>
         ${head}
         <tbody></tbody>
       </table>
@@ -239,86 +312,125 @@ export async function mount(element, store) {
   if (!cases.length) { element.querySelector('.sens-table-top').hidden = true; element.querySelector('.sens-all').hidden = true; return () => {}; }
 
   const plot = element.querySelector('.sens-plot');
+  const callout = element.querySelector('.sens-callout');
   fitTo(plot.clientWidth);
   const svg = el('svg', {
     viewBox: `0 0 ${W} ${H}`, class: 'sens-svg', role: 'img',
-    'aria-label': 'Failure temperature against myelin stripped from each damaged segment, for each uncertain setting. The tables below give the same results.',
+    'aria-label': 'Failure temperature against myelin stripped from each damaged segment, for each uncertain setting. The text below the chart and the tables give the same results.',
   });
   plot.appendChild(svg);
-  let chart, marker;
+  let chart, you;
   const build = () => {
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.replaceChildren();
-    chart = drawChart(svg, cases, base, data.meta?.t_min_c, data.meta?.t_max_c);
-    marker = el('line', { class: 'sens-you', y1: PAD.top, y2: H - PAD.bottom }, svg);
+    chart = drawChart(svg, cases, base, tMin, tMax);
+    you = el('g', { class: 'sens-you-group' }, svg);
   };
   build();
 
+  // Card layout on phones turns table parts into blocks, which can drop table semantics in some browsers;
+  // explicit roles keep it a table for screen readers.
+  for (const t of element.querySelectorAll('.sens-table')) {
+    t.setAttribute('role', 'table');
+    for (const g of t.querySelectorAll('thead, tbody')) g.setAttribute('role', 'rowgroup');
+    for (const th of t.querySelectorAll('thead th')) th.setAttribute('role', 'columnheader');
+    for (const tr of t.querySelectorAll('thead tr')) tr.setAttribute('role', 'row');
+  }
+
   const tbodies = [...element.querySelectorAll('.sens-table tbody')];
   const liveCells = [];
-  let current = null;
-  const highlight = id => {
-    current = id;
+  const buttons = [];
+  let pressed = null, hovered = null;
+  const highlight = () => {
+    const id = hovered ?? pressed;
     for (const [cid, g] of chart.lines) g.classList.toggle('is-highlight', cid === id);
     for (const tb of tbodies) for (const tr of tb.rows) tr.classList.toggle('is-highlight', tr.dataset.id === id);
     svg.classList.toggle('has-highlight', id != null);
+    for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.id === pressed));
   };
+  const LOSS_LABEL = 'Fails at 37.5\u00a0°C with';
   const fillTable = (tbody, rows) => {
-    rows.forEach((c, i) => {
+    for (const c of rows) {
       const tr = tbody.insertRow();
+      tr.setAttribute('role', 'row');
       tr.dataset.id = c.id;
-      tr.tabIndex = i === 0 ? 0 : -1; // roving tabindex: one Tab stop per table, arrow keys move within it
       if (c === base) tr.classList.add('is-baseline');
+      if (PINNED[c.id]) tr.classList.add('is-pinned');
       const th = document.createElement('th');
       th.scope = 'row';
-      th.textContent = c === base && !/\bmain\b/i.test(c.label || '') ? `${c.label} (main)` : c.label;
+      th.setAttribute('role', 'rowheader');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sens-case-btn';
+      btn.dataset.id = c.id;
+      btn.setAttribute('aria-pressed', 'false');
+      btn.textContent = caseLabel(c, base);
+      btn.addEventListener('click', () => { pressed = pressed === c.id ? null : c.id; highlight(); });
+      buttons.push(btn);
+      th.appendChild(btn);
       tr.appendChild(th);
-      tr.insertCell().textContent = c.change || '';
+      const change = tr.insertCell();
+      change.className = 'sens-change';
+      change.textContent = c.change || '';
       const why = data.meta?.summary?.loss_at_37_5c_null?.[c.id];
-      tr.insertCell().textContent = c.loss_at_37_5c != null ? `${fmt(c.loss_at_37_5c, 1)}%`
+      const loss = tr.insertCell();
+      loss.className = 'sens-loss';
+      loss.dataset.label = LOSS_LABEL;
+      loss.textContent = c.loss_at_37_5c != null ? `${fmt(c.loss_at_37_5c, 1)}%`
         : why === 'never_falls_to_37_5c' ? `More than ${Math.max(...c.loss_pct)}%`
         : why === 'already_below_37_5c' ? `Less than ${Math.min(...c.loss_pct)}%` : 'Unavailable';
       const live = tr.insertCell();
       live.className = 'sens-live';
       liveCells.push([c, live]);
-      tr.addEventListener('mouseenter', () => highlight(c.id));
-      tr.addEventListener('focus', () => highlight(c.id));
-      tr.addEventListener('mouseleave', () => highlight(null));
-      tr.addEventListener('blur', () => highlight(null));
-    });
-    tbody.addEventListener('keydown', (e) => {
-      const list = [...tbody.rows], at = list.indexOf(e.target);
-      if (at < 0) return;
-      const to = e.key === 'ArrowDown' ? Math.min(list.length - 1, at + 1) : e.key === 'ArrowUp' ? Math.max(0, at - 1)
-        : e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : null;
-      if (to == null) return;
-      e.preventDefault();
-      list[at].tabIndex = -1;
-      list[to].tabIndex = 0;
-      list[to].focus();
-    });
+      for (const td of tr.cells) if (td.tagName === 'TD') td.setAttribute('role', 'cell');
+      tr.addEventListener('mouseenter', () => { hovered = c.id; highlight(); });
+      tr.addEventListener('mouseleave', () => { hovered = null; highlight(); });
+    }
   };
-  fillTable(tbodies[0], topMovers(cases, data.meta, 5));
+  fillTable(tbodies[0], top);
   fillTable(tbodies[1], cases);
 
-  // Mark the user's current myelin loss so the panel stays tied to the main map.
+  // Mark the user's current myelin loss so the panel stays tied to the main map,
+  // with a bracket showing how far apart the settings put the failure temperature there.
   const render = () => {
     const { lossPct } = store.get();
     const inRange = lossPct >= chart.x0 && lossPct <= chart.x1;
-    marker.style.display = inRange ? '' : 'none';
-    if (inRange) { marker.setAttribute('x1', chart.px(lossPct)); marker.setAttribute('x2', chart.px(lossPct)); }
+    you.replaceChildren();
+    const sp = inRange ? spreadAtLoss(cases, lossPct, BAND) : null;
+    if (inRange) {
+      const x = chart.px(lossPct);
+      el('line', { class: 'sens-you', x1: x, x2: x, y1: PAD.top, y2: H - PAD.bottom }, you);
+      const right = x < (PAD.left + W - PAD.right) / 2;
+      const lab = el('text', { class: 'sens-you-label', x: right ? x - 2 : x + 2, y: PAD.top - 6, 'text-anchor': right ? 'start' : 'end' }, you);
+      lab.textContent = `Your nerve, ${fmt(lossPct, 0)}%`;
+      if (sp) {
+        const yt = sp.above ? chart.py(chart.y1) : chart.py(Math.min(chart.y1, sp.max));
+        const yb = sp.below ? chart.py(chart.y0) : chart.py(Math.max(chart.y0, sp.min));
+        const bx = x + (right ? 5 : -5), cap = right ? -4 : 4;
+        el('path', { class: 'sens-bracket', d: `M${bx + cap} ${yt} H${bx} V${yb} H${bx + cap}` }, you);
+        const tx = bx + (right ? 3 : -3), anchor = right ? 'start' : 'end';
+        const hiT = el('text', { class: 'sens-bracket-label', x: tx, y: yt + 9, 'text-anchor': anchor }, you);
+        hiT.textContent = sp.above ? `>${tMax}` : `${Math.round(sp.max)}`;
+        const loT = el('text', { class: 'sens-bracket-label', x: tx, y: yb - 2, 'text-anchor': anchor }, you);
+        loT.textContent = sp.below ? `<${tMin}` : `${Math.round(sp.min)}`;
+      }
+    }
+    callout.textContent = sp ? spreadSentence(sp, tMin, tMax)
+      : `Your nerve (${fmt(lossPct, 0)}% stripped) is outside the ${fmt(chart.x0, 0)}% to ${fmt(chart.x1, 0)}% range these settings were tested on.`;
+    const label = `With ${fmt(lossPct, 0)}% stripped`;
     for (const td of element.querySelectorAll('.sens-live-head')) td.textContent = `Fails at, with ${fmt(lossPct, 0)}% stripped`;
     for (const [c, td] of liveCells) {
       const v = estimateAtLoss(c, lossPct);
+      td.dataset.label = label;
       td.textContent = !v ? 'Not tested here'
-        : v.estimated ? `about ${fmt(v.tempC)} °C` : v.lossPct === lossPct ? `${fmt(v.tempC)} °C` : `${fmt(v.tempC)} °C (at ${fmt(v.lossPct, 0)}%)`;
+        : v.estimated ? `about ${fmt(v.tempC)}\u00a0°C` : v.lossPct === lossPct ? `${fmt(v.tempC)}\u00a0°C` : `${fmt(v.tempC)}\u00a0°C (at ${fmt(v.lossPct, 0)}%)`;
     }
   };
   render();
   const resize = new ResizeObserver(() => {
     const before = W;
     fitTo(plot.clientWidth);
-    if (W !== before) { build(); highlight(current); render(); }
+    if (W !== before) { build(); highlight(); render(); }
   });
   resize.observe(plot);
   const unsubscribe = store.subscribe(render);

@@ -51,3 +51,11 @@ test("the warmth step hedges recovery and the safety line warns about hot water"
   assert.match(SAFETY, /dangerous/);
   assert.match(SAFETY, /Do not use heat to test your symptoms/);
 });
+
+test("primer science wording (round 2)", () => {
+  assert.match(STEPS[1].body, /Each sodium gate then shuts itself off for a moment\./);
+  assert.match(STEPS[1].body, /help reset the nerve after each signal/);
+  assert.match(STEPS[3].body, /node edges \(paranodes\) uncovers bare membrane/);
+  assert.match(STEPS[4].body, /sodium gates shut off sooner and potassium gates open sooner/);
+  assert.doesNotMatch(STEPS[4].body, /channels work faster/);
+});

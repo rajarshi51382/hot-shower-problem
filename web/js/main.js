@@ -1,4 +1,5 @@
 import { createStore } from './store.js';
+import { getJSON } from './data.js';
 
 const COMPONENTS = ['story', 'primer', 'controls', 'nerve', 'map', 'mechanism', 'sensitivity', 'challenges', 'evidence'];
 const DATA = ['traces/index.json', 'failure_map.json', 'sensitivity.json', 'checks.json'];
@@ -12,7 +13,7 @@ async function startingState() {
   try {
     const [{ pickLoss, COOL_C }, map] = await Promise.all([
       import('./story.js'),
-      fetch('data/failure_map.json').then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
+      getJSON('data/failure_map.json'),
     ]);
     const loss = pickLoss(map);
     return loss === null ? FALLBACK : { ...FALLBACK, lossPct: loss, tempC: COOL_C };
@@ -51,5 +52,8 @@ await Promise.all(COMPONENTS.map(async (name) => {
   }
 }));
 
-const metas = await Promise.all(DATA.map((f) => fetch(`data/${f}`).then((r) => r.json()).then((d) => d.meta).catch(() => null)));
+// The bottom bar is not tied to a section: it adds itself to the page, and a fault there only loses the bar.
+import('./dock.js').then((m) => m.mount(document.body, store)).catch((err) => console.error('dock did not load', err));
+
+const metas = await Promise.all(DATA.map((f) => getJSON(`data/${f}`).then((d) => d.meta).catch(() => null)));
 document.getElementById('sample-banner').hidden = !metas.some((m) => m?.fixture);

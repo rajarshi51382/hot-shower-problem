@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { snap, step, outcome, describe, findCurve, stackLabels } from '../../web/js/map.js';
+import { snap, step, outcome, describe, findCurve, stackLabels, crossLoss, bandRange, takeaway, gapLabel, fmt, segHitsBox, segBoxDist, cost } from '../../web/js/map.js';
+import { readFile } from 'node:fs/promises';
 const map = { meta:{t_min_c:35,t_max_c:41}, loss_pct:[0,10,20],
   curves:[{mechanism:'all',k_block_pct:0,failure_temp_c:[null,37.5,null],status:['conducts_to_max','ok','fails_at_min']}] };
 const c = findCurve(map,'all',0);
@@ -20,7 +21,7 @@ test('small margins never show 0.0 (review item 4)', () => {
   const m = { meta:{t_min_c:33,t_max_c:45}, loss_pct:[12], curves:[{mechanism:'all',k_block_pct:0,failure_temp_c:[37.04],status:['ok']}] };
   const cc = m.curves[0];
   const a = describe(outcome(m,cc,12,37),37,m);
-  assert.match(a, /arrives.*fails at 37\.0 °C, less than 0\.1 °C warmer/); assert.doesNotMatch(a, /0\.0 °C/);
+  assert.match(a, /arrives, but only just: it fails less than 0\.1\u00a0°C warmer/); assert.doesNotMatch(a, /0\.0 °C|37\.0/);
   const f = describe(outcome(m,cc,12,37.1),37.1,m);
   assert.match(f, /fails.*less than 0\.1 °C above/); assert.doesNotMatch(f, /exactly/);
   const m2 = structuredClone(m); m2.curves[0].failure_temp_c = [37];
@@ -78,4 +79,62 @@ test('curve labels are stacked at least 14 px apart and kept inside the plot', (
   const sorted = [...crowded].sort((a, b) => a - b);
   for (let i = 1; i < sorted.length; i++) assert.ok(sorted[i] - sorted[i - 1] >= 14);
   assert.ok(Math.max(...crowded) <= 220 && Math.min(...crowded) >= 20);
+});
+
+const real = async () => JSON.parse(await readFile(new URL('../../web/data/failure_map.json', import.meta.url), 'utf8'));
+
+test('no "arrives" sentence names a failure temperature equal (to 0.1 °C) to the current one', async () => {
+  const m = await real();
+  let n = 0;
+  for (const c of m.curves) for (const l of m.loss_pct) for (const t of m.temps_c) {
+    const o = outcome(m, c, l, t);
+    if (!o || !o.arrives) continue;
+    const msg = describe(o, t, m); n++;
+    const hit = msg.match(/fails at (\d+\.\d) °C/);
+    if (hit) assert.notEqual(hit[1], fmt(t), JSON.stringify({ c: [c.mechanism, c.k_block_pct], l, t, msg }));
+  }
+  assert.ok(n > 0);
+});
+
+test('37/38 °C crossing is interpolated from the curve and moves with the curve', async () => {
+  const m = await real();
+  const c = findCurve(m, 'all', 0);
+  const r = bandRange(m, c);
+  const i = m.loss_pct.findIndex((_, j) => c.status[j] === 'ok' && c.status[j + 1] === 'ok' && c.failure_temp_c[j] >= 38 && c.failure_temp_c[j + 1] < 38);
+  const [a, b] = [c.failure_temp_c[i], c.failure_temp_c[i + 1]];
+  assert.ok(Math.abs(r.lo - (m.loss_pct[i] + (a - 38) / (a - b))) < 1e-9);
+  assert.ok(r.lo < r.hi);
+  const r50 = bandRange(m, findCurve(m, 'all', 50));
+  if (r50) assert.notDeepEqual(r50, r);
+  // a curve that never crosses gives no bracket
+  const flat = { ...c, failure_temp_c: c.failure_temp_c.map(() => 40), status: c.status.map(() => 'ok') };
+  assert.equal(crossLoss(m, flat, 38), null);
+  assert.equal(bandRange(m, flat), null);
+  assert.equal(bandRange(m, null), null);
+});
+
+test('takeaway is computed from the default curve', async () => {
+  const m = await real();
+  const r = bandRange(m, findCurve(m, 'all', Math.min(...m.k_block_pct)));
+  assert.equal(takeaway(m), `Near ${Math.round((r.lo + r.hi) / 2)}% damage, one degree decides.`);
+  const none = { ...m, curves: [] };
+  assert.doesNotMatch(takeaway(none), /\d/);
+});
+
+test('gap label for the dashed line', () => {
+  assert.equal(gapLabel(0.587), '+0.6\u00a0°C');
+  assert.equal(gapLabel(-0.4), '\u22120.4\u00a0°C');
+  assert.equal(gapLabel(0.04), '+<0.1\u00a0°C');
+});
+
+test('label collision helpers', () => {
+  const box = { x0: 0, y0: 0, x1: 10, y1: 10 };
+  assert.equal(segHitsBox({ x0: -5, y0: 5, x1: 15, y1: 5 }, box), true);
+  assert.equal(segHitsBox({ x0: -5, y0: 20, x1: 15, y1: 20 }, box), false);
+  const obs = { boxes: [{ x0: 20, y0: 0, x1: 30, y1: 10, w: 10 }], segs: [{ x0: 0, y0: 15, x1: 10, y1: 15, w: 100 }] };
+  assert.equal(cost(box, obs, 0), 0);
+  assert.equal(cost(box, obs, 12), 100); // the bold curve within 12 px counts
+  assert.equal(cost(box, { boxes: [], segs: [{ x0: 20, y0: 20, x1: 30, y1: 30, w: 100 }] }, 12), 0); // 14 px away, diagonally
+  assert.ok(Math.abs(segBoxDist({ x0: 20, y0: 20, x1: 30, y1: 20 }, box) - Math.hypot(10, 10)) < 1e-9);
+  assert.equal(cost({ x0: 25, y0: 0, x1: 35, y1: 5 }, obs, 0), 10);
 });

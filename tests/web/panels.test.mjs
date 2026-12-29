@@ -88,10 +88,57 @@ test('real data: summary is honest about the 7 out-of-range settings and the pat
   assert.equal(data.meta.summary.more_damage_always_lowers_failure_temp_on_grid, true);
 });
 
-test('sensitivity panel: one Tab stop per table, full list collapsed by default', async () => {
+test('sensitivity panel: case-name buttons instead of focusable rows, full list collapsed by default', async () => {
   const src = await readFile(new URL('../../web/js/sensitivity.js', import.meta.url), 'utf8');
-  assert.match(src, /tr\.tabIndex = i === 0 \? 0 : -1/);
-  assert.doesNotMatch(src, /tr\.tabIndex = 0;/);
+  assert.doesNotMatch(src, /tabIndex/);
+  for (const k of ['ArrowUp', 'ArrowDown']) assert.ok(!src.includes(`'${k}'`), k);
+  assert.match(src, /btn\.type = 'button'/);
+  assert.match(src, /setAttribute\('aria-pressed', 'false'\)/);
+  assert.match(src, /Press a case name, or hover a row, to highlight its line\./);
+  assert.doesNotMatch(src, /Use the arrow keys/);
   assert.match(src, /<details class="sens-all">\s*<summary>Show all \$\{cases\.length\} settings we tested<\/summary>/);
-  for (const k of ['ArrowUp', 'ArrowDown', 'Home', 'End']) assert.ok(src.includes(`'${k}'`), k);
+  const css = await readFile(new URL('../../web/css/panels.css', import.meta.url), 'utf8');
+  assert.match(css, /@media \(max-width: 600px\)[\s\S]*td\[data-label\]::before/);
+  assert.doesNotMatch(css.slice(css.indexOf('/* sensitivity chart */')), /hyphens: auto/);
+});
+
+test('defaultRows pins the n² case as row 2 without duplicating it', async () => {
+  const { defaultRows, caseLabel } = await import('../../web/js/sensitivity.js');
+  const data = JSON.parse(await readFile(new URL('../../web/data/sensitivity.json', import.meta.url), 'utf8'));
+  const rows = defaultRows(data.cases, data.meta);
+  assert.equal(rows[0].id, 'baseline');
+  assert.equal(rows[1].id, 'k_gate_power_2');
+  assert.equal(rows.length, 7);
+  assert.equal(new Set(rows.map(c => c.id)).size, rows.length);
+  assert.match(caseLabel(rows[1], rows[0]), /^Potassium gate power 2 \(the sources do not settle n² vs n⁴\)$/);
+  // Already a top mover: listed once, still second.
+  const grid = [8, 10, 12, 14, 16, 18, 20];
+  const cs = [{ id: 'baseline', loss_pct: grid, loss_at_37_5c: 13 }, { id: 'x', loss_pct: grid, loss_at_37_5c: 12 },
+    { id: 'k_gate_power_2', loss_pct: grid, loss_at_37_5c: 8.66 }];
+  assert.deepEqual(defaultRows(cs, {}).map(c => c.id), ['baseline', 'k_gate_power_2', 'x']);
+});
+
+test('spreadAtLoss: real data at 13% matches the chart sentence', async () => {
+  const { spreadAtLoss, spreadSentence } = await import('../../web/js/sensitivity.js');
+  const data = JSON.parse(await readFile(new URL('../../web/data/sensitivity.json', import.meta.url), 'utf8'));
+  const sp = spreadAtLoss(data.cases, 13);
+  assert.equal(sp.tested, 50);
+  assert.equal(sp.below + sp.above + sp.unknown, 0);
+  assert.ok(Math.abs(sp.min - 30.99) < 0.01 && Math.abs(sp.max - 43.88) < 0.01);
+  assert.equal(sp.inBand, 30);
+  assert.equal(spreadSentence(sp, 28, 45), 'At 13%: fails anywhere from 31 to 44\u00a0°C across 50 settings; 30 of 50 fail between 37 and 38\u00a0°C.');
+});
+
+test('spreadAtLoss is honest about values past the tested edges', async () => {
+  const { spreadAtLoss, spreadSentence } = await import('../../web/js/sensitivity.js');
+  const cs = [
+    { loss_pct: [8, 10], failure_temp_c: [40, 38], status: ['ok', 'ok'] },
+    { loss_pct: [8, 10], failure_temp_c: [null, null], status: ['conducts_to_max', 'conducts_to_max'] },
+    { loss_pct: [8, 10], failure_temp_c: [null, null], status: ['fails_at_min', 'fails_at_min'] },
+    { loss_pct: [8, 10], failure_temp_c: [null, 42], status: ['conducts_to_max', 'ok'] },
+  ];
+  const sp = spreadAtLoss(cs, 9);
+  assert.deepEqual([sp.below, sp.above, sp.unknown, sp.tested, sp.min, sp.inBand], [1, 1, 1, 4, 39, 0]);
+  assert.match(spreadSentence(sp, 28, 45), /from below 28 to above 45\u00a0°C across 4 settings; 0 of 4 .* For 1 setting, we cannot read/);
+  assert.equal(spreadAtLoss(cs, 30), null);
 });
