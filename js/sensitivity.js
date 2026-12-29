@@ -39,6 +39,23 @@ export function valueAtLoss(c, lossPct) {
   return t == null || !Number.isFinite(t) ? null : { tempC: t, lossPct: xs[bi] };
 }
 
+/**
+ * Failure temperature at lossPct: the tested value when lossPct was tested, otherwise a straight line
+ * between the two tested neighbours (marked estimated), otherwise the nearest tested value.
+ */
+export function estimateAtLoss(c, lossPct) {
+  const xs = c.loss_pct || [], ts = c.failure_temp_c || [];
+  const ok = (i) => ts[i] != null && Number.isFinite(ts[i]) && (!c.status || c.status[i] === 'ok');
+  const exact = xs.findIndex((x) => Math.abs(x - lossPct) < 1e-9);
+  if (exact >= 0) return ok(exact) ? { tempC: ts[exact], lossPct, estimated: false } : null;
+  const hi = xs.findIndex((x) => x > lossPct), lo = hi - 1;
+  if (lo >= 0 && hi > 0 && ok(lo) && ok(hi)) {
+    const f = (lossPct - xs[lo]) / (xs[hi] - xs[lo]);
+    return { tempC: ts[lo] + f * (ts[hi] - ts[lo]), lossPct, estimated: true };
+  }
+  return valueAtLoss(c, lossPct);
+}
+
 /** Plain sentence summarising how sensitive the answer is; always names the reference case. */
 // One decimal at most, no trailing ".0": whole percents hid real spreads (13.2 and 14.4 read "13% to 14%").
 const pct = (x) => String(Math.round(x * 10) / 10);
@@ -48,7 +65,7 @@ export function summary(cases) {
   const sp = spread(cases);
   if (!sp || base?.loss_at_37_5c == null) return 'Not enough results to compare these cases yet.';
   const ref = base.id === 'baseline'
-    ? `With our main settings ("${base.label}")`
+    ? (/^main settings$/i.test(base.label || '') ? 'With our main settings' : `With our main settings ("${base.label}")`)
     : `No case is marked as the main one, so we compare against the first case, "${base.label}". With it`;
   return `${ref}, a nerve fails at 37.5 °C once about ${pct(base.loss_at_37_5c)}% of the myelin is stripped from each damaged segment. ` +
     `Across the uncertain settings below, that number ranges from ${pct(sp.min)}% to ${pct(sp.max)}%.`;
@@ -183,7 +200,10 @@ export async function mount(element, store) {
     th.textContent = c === base ? `${c.label} (main)` : c.label;
     tr.appendChild(th);
     tr.insertCell().textContent = c.change || '';
-    tr.insertCell().textContent = c.loss_at_37_5c == null ? 'Unavailable' : `${fmt(c.loss_at_37_5c, 1)}%`;
+    const why = data.meta?.summary?.loss_at_37_5c_null?.[c.id];
+    tr.insertCell().textContent = c.loss_at_37_5c != null ? `${fmt(c.loss_at_37_5c, 1)}%`
+      : why === 'never_falls_to_37_5c' ? `More than ${Math.max(...c.loss_pct)}%`
+      : why === 'already_below_37_5c' ? `Less than ${Math.min(...c.loss_pct)}%` : 'Unavailable';
     const live = tr.insertCell();
     live.className = 'sens-live';
     liveCells.push([c, live]);
@@ -201,9 +221,9 @@ export async function mount(element, store) {
     if (inRange) { marker.setAttribute('x1', chart.px(lossPct)); marker.setAttribute('x2', chart.px(lossPct)); }
     element.querySelector('.sens-live-head').textContent = `Fails at, with ${fmt(lossPct, 0)}% stripped`;
     for (const [c, td] of liveCells) {
-      const v = valueAtLoss(c, lossPct);
+      const v = estimateAtLoss(c, lossPct);
       td.textContent = !v ? 'Not tested here'
-        : v.lossPct === lossPct ? `${fmt(v.tempC)} °C` : `${fmt(v.tempC)} °C (at ${fmt(v.lossPct, 0)}%)`;
+        : v.estimated ? `about ${fmt(v.tempC)} °C` : v.lossPct === lossPct ? `${fmt(v.tempC)} °C` : `${fmt(v.tempC)} °C (at ${fmt(v.lossPct, 0)}%)`;
     }
   };
   render();
