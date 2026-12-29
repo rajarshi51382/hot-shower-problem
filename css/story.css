@@ -1,1 +1,33 @@
-/* story.css: owned by its task, see the board */
+/* Opening story (T16). Colors come from base.css. */
+.story { max-width: 44rem; margin: 0 auto; }
+.story-heading { margin: 0 0 0.75rem; font-size: 1.5rem; }
+.story-scene { margin: 0.75rem 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.story-svg { display: block; width: 100%; max-width: 30rem; height: auto; margin: 0 auto; }
+.story-pipe { fill: none; stroke: var(--slate); stroke-width: 5; }
+.story-head { fill: var(--slate); }
+.story-drop { stroke: var(--slate); stroke-width: 2.5; stroke-linecap: round; }
+.story-card { fill: var(--bg); stroke: var(--line); }
+.story-letters { fill: var(--ink); font-weight: 700; text-anchor: middle; }
+.story-letters.is-blurred { filter: blur(4px); }
+.story-count { margin: 0; font-size: 0.875rem; }
+.story-title { margin: 0.125rem 0 0.375rem; font-size: 1.125rem; }
+.story-body { margin: 0; }
+.story-result { margin: 0.5rem 0 0.75rem; color: var(--slate); font-weight: 700; }
+.story-result.is-fail { color: var(--red); }
+.story-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.story-button {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--slate);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--slate);
+  font: inherit;
+  cursor: pointer;
+}
+.story-button-main { background: var(--slate); color: #fff; }
+.story-button[aria-disabled="true"] { background: #fff; border-color: var(--line); color: var(--muted); cursor: default; }
+.story-done { margin: 0.5rem 0 0; font-weight: 700; }
+.story-done:empty { margin: 0; }
+.story-about { margin: 0.75rem 0; font-size: 0.875rem; }
+.story-safety { margin: 0 0 1rem; padding: 0.5rem 0.75rem; border-left: 4px solid var(--red); background: var(--red-tint); color: var(--ink); }
