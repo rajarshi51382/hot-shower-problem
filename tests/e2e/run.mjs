@@ -186,7 +186,7 @@ for (const vp of VIEWPORTS) {
     const keys=new Set();els.forEach((e,i)=>{const k=e.type==='radio'?'radio:'+e.name:'stop:'+i;e.dataset.e2eStop=k;keys.add(k)});
     return [...keys]})()`);
   const seen = new Map();
-  await ev('document.activeElement && document.activeElement.blur(); window.scrollTo(0,0)');
+  await ev('document.activeElement && document.activeElement.blur(); window.scrollTo({top:0,behavior:"instant"})');
   for (let i = 0; i < expected.length + 10; i++) {
     await key('Tab', 9);
     const info = await ev(`(()=>{const a=document.activeElement;if(!a||a===document.body)return null;
@@ -212,36 +212,56 @@ for (const vp of VIEWPORTS) {
   const cssRaster = await ev(`[...document.querySelectorAll('*')].flatMap(e=>{const b=getComputedStyle(e).backgroundImage;return [...b.matchAll(/url\\("?([^")]+)"?\\)/g)].map(m=>m[1])}).filter(u=>!/\\.svg(\\?|#|$)|^data:image\\/svg/.test(u))`);
   const rasters = [...new Set([...raster, ...cssRaster])];
   check(vp.name, 'no photos or generated images (SVG only)', rasters.length === 0, rasters.slice(0, 5).join(', '));
-  // 10-12 need every scroll-triggered effect to have run: scroll through the page first.
-  await ev(`(async()=>{const h=document.documentElement.scrollHeight;for(let y=0;y<=h;y+=Math.max(200,innerHeight/2)){scrollTo(0,y);await new Promise(r=>setTimeout(r,60))}scrollTo(0,0)})()`);
-  await sleep(1500);
-  // 10. nothing left invisible: text that a reader should see is not stuck at opacity 0 or hidden by a reveal effect
-  const ghosts = await ev(`(()=>{const out=[];for(const e of document.querySelectorAll('main *, header *, footer *')){
-    if(!e.childNodes.length||![...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()))continue;
-    if(e.closest('[hidden],[aria-hidden="true"],.visually-hidden,.sr-only,details:not([open])'))continue;
-    if(!e.getClientRects().length)continue;
-    let o=1,el=e;while(el&&el!==document.documentElement){const s=getComputedStyle(el);o*=parseFloat(s.opacity);if(s.visibility==='hidden'){o=0;break}el=el.parentElement}
-    if(o<0.2)out.push((e.closest('section[id]')?.id||'page')+':'+e.tagName+':'+e.textContent.trim().slice(0,30))}return out.slice(0,8)})()`);
-  check(vp.name, 'no text left invisible after scrolling', ghosts.length === 0, ghosts.join(', '));
-  // 11. text contrast meets WCAG AA (4.5:1, or 3:1 for large text) on a solid background.
-  // Text over a picture or gradient cannot be measured this way; it is listed, not failed.
-  const contrast = await ev(`(()=>{const parse=c=>{const m=c.match(/rgba?\\(([^)]+)\\)/);if(!m)return null;const p=m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number);return {r:p[0],g:p[1],b:p[2],a:p.length>3?p[3]:1}};
+  // 10 and 11 look at the page the way a reader scrolls it: at each scroll position, only text on screen
+  // is judged. Pinned scenes and scroll reveals (hidden until reached) are then treated fairly.
+  const pass = await ev(`(async()=>{
+    const parse=c=>{const m=c&&c.match(/rgba?\\(([^)]+)\\)/);if(!m)return null;const p=m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number);return {r:p[0],g:p[1],b:p[2],a:p.length>3?p[3]:1}};
     const lum=c=>{const f=v=>{v/=255;return v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4};return 0.2126*f(c.r)+0.7152*f(c.g)+0.0722*f(c.b)};
     const over=(t,b)=>({r:t.r*t.a+b.r*(1-t.a),g:t.g*t.a+b.g*(1-t.a),b:t.b*t.a+b.b*(1-t.a),a:1});
-    const bgOf=e=>{const layers=[];for(let el=e;el;el=el.parentElement){const s=getComputedStyle(el);if(s.backgroundImage!=='none')return null;const c=parse(s.backgroundColor);if(c&&c.a>0){layers.push(c);if(c.a>=1)break}}
-      let bg={r:255,g:255,b:255,a:1};for(const c of layers.reverse())bg=over(c,bg);return bg};
-    const bad=[],unknown=[];for(const e of document.querySelectorAll('body *')){
-      if(!e.getClientRects().length||![...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()))continue;
-      if(e.closest('[hidden],[aria-hidden="true"],svg'))continue;
-      const s=getComputedStyle(e);const bg=bgOf(e);const label=(e.closest('section[id]')?.id||'page')+':'+e.tagName+':'+e.textContent.trim().slice(0,25);
-      if(!bg){unknown.push(label);continue}
-      let fg=parse(s.color);let op=1;for(let el=e;el;el=el.parentElement)op*=parseFloat(getComputedStyle(el).opacity);if(op<0.2)continue;fg={...fg,a:fg.a*op};fg=over(fg,bg);
-      const L1=lum(fg),L2=lum(bg),ratio=(Math.max(L1,L2)+0.05)/(Math.min(L1,L2)+0.05);
-      const px=parseFloat(s.fontSize),large=px>=24||(px>=18.66&&parseInt(s.fontWeight)>=700);
-      if(ratio<(large?3:4.5))bad.push(label+' '+ratio.toFixed(2)+':1')}
-    return {bad:bad.slice(0,8),badCount:bad.length,unknown:unknown.length}})()`);
-  check(vp.name, 'text contrast meets WCAG AA', contrast.badCount === 0,
-    `${contrast.badCount ? contrast.bad.join(' | ') : 'all measured text passes'}${contrast.unknown ? `; ${contrast.unknown} over a picture or gradient, not measured` : ''}`);
+    const label=e=>(e.closest('section[id]')?.id||'page')+':'+e.tagName+':'+e.textContent.trim().slice(0,25);
+    const texts=[...document.querySelectorAll('body *')].filter(e=>[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())
+      &&!e.closest('[hidden],[aria-hidden="true"],svg,script,style,noscript,details:not([open])'));
+    const seen=new Set(),bad=new Map(),unknown=new Set(),measured=new Set();
+    const opac=e=>{let o=1;for(let el=e;el&&el!==document.documentElement;el=el.parentElement){const s=getComputedStyle(el);if(s.visibility==='hidden'||s.display==='none')return 0;o*=parseFloat(s.opacity)}return o};
+    const later=new Set();
+    const moving=e=>document.getAnimations().some(a=>a.playState==='running'&&a.effect?.target&&a.effect.target.contains?.(e));
+    const h=document.documentElement.scrollHeight;
+    const judge=(e)=>{const r=e.getBoundingClientRect();
+        if(r.width<=1&&r.height<=1)return; // visually-hidden screen-reader text
+        if(!r.width||r.bottom<=0||r.top>=innerHeight||r.right<=0||r.left>=innerWidth)return;
+        const o=opac(e);if(o<0.2)return;seen.add(e);
+        if(measured.has(e))return;
+        if(moving(e)){later.add(e);return} // mid-fade: judge it once it has settled
+        // What is under the middle of the text, from the text down: the first opaque colour is the background;
+        // a picture, canvas or video before that means the contrast cannot be measured from colours.
+        const cx=Math.min(innerWidth-1,Math.max(0,r.left+r.width/2)),cy=Math.min(innerHeight-1,Math.max(0,r.top+r.height/2));
+        const stack=document.elementsFromPoint(cx,cy);let i=stack.findIndex(x=>x===e||e.contains(x));if(i<0)i=stack.findIndex(x=>x.contains(e));if(i<0)return;
+        const layers=[];let unk=false;
+        for(const el of stack.slice(i)){if(/^(CANVAS|VIDEO|IMG|svg|IFRAME)$/.test(el.tagName)&&el!==e&&!el.contains(e)){unk=true;break}
+          const s=getComputedStyle(el);if(s.backgroundImage!=='none'){unk=true;break}
+          const c=parse(s.backgroundColor);if(c&&c.a>0){layers.push({...c,a:c.a*opac(el)});if(c.a>=1&&opac(el)>=1)break}}
+        measured.add(e);
+        if(unk){unknown.add(label(e));return}
+        let bg=parse(getComputedStyle(document.documentElement).backgroundColor);bg=bg&&bg.a>0?{...bg,a:1}:{r:255,g:255,b:255,a:1};
+        for(const c of layers.reverse())bg=over(c,bg);
+        const s=getComputedStyle(e);let fg=parse(s.color);fg=over({...fg,a:fg.a*o},bg);
+        const L1=lum(fg),L2=lum(bg),ratio=(Math.max(L1,L2)+0.05)/(Math.min(L1,L2)+0.05);
+        const px=parseFloat(s.fontSize),large=px>=24||(px>=18.66&&parseInt(s.fontWeight)>=700);
+        if(ratio<(large?3:4.5))bad.set(label(e),ratio.toFixed(2)+':1')};
+    for(let y=0;y<=h;y+=Math.max(200,innerHeight/2)){
+      scrollTo({top:y,behavior:'instant'});await new Promise(r=>setTimeout(r,120));
+      for(const e of texts)judge(e)}
+    for(const e of later){if(measured.has(e))continue;e.scrollIntoView({block:'center',behavior:'instant'});await new Promise(r=>setTimeout(r,900));judge(e)}
+    scrollTo({top:0,behavior:'instant'});
+    const ghosts=texts.filter(e=>!seen.has(e)&&e.getClientRects().length&&!(e.getBoundingClientRect().width<=1&&e.getBoundingClientRect().height<=1)).map(label);
+    return {ghosts:ghosts.slice(0,8),ghostCount:ghosts.length,bad:[...bad].map(([k,v])=>k+' '+v).slice(0,8),badCount:bad.size,unknown:unknown.size}})()`);
+  await sleep(500);
+  // 10. nothing left invisible: every piece of text is readable (opacity 0.2 or more, not hidden) at some scroll position
+  check(vp.name, 'no text left invisible after scrolling', pass.ghostCount === 0, pass.ghosts.join(', '));
+  // 11. text contrast meets WCAG AA (4.5:1, or 3:1 for large text) against what is actually behind it.
+  // Text over a picture, canvas or gradient cannot be measured from colours; it is counted, not failed.
+  check(vp.name, 'text contrast meets WCAG AA', pass.badCount === 0,
+    `${pass.badCount ? pass.bad.join(' | ') : 'all measured text passes'}${pass.unknown ? `; ${pass.unknown} over a picture, canvas or gradient, not measured` : ''}`);
   // 12. readable size: no visible text smaller than 12 px (chart labels included)
   const tiny = await ev(`[...document.querySelectorAll('body *')].filter(e=>e.getClientRects().length&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())&&!e.closest('[hidden],[aria-hidden="true"]')&&parseFloat(getComputedStyle(e).fontSize)*(e.closest('svg')?(e.closest('svg').getBoundingClientRect().width/(e.closest('svg').viewBox?.baseVal?.width||e.closest('svg').getBoundingClientRect().width)):1)<11.5)
     .map(e=>(e.closest('section[id]')?.id||'page')+':'+e.tagName+':'+e.textContent.trim().slice(0,20)).slice(0,8)`);
@@ -279,9 +299,15 @@ for (const vp of VIEWPORTS) {
   check(vp.name, 'reduced motion turns off transitions and animations', moving.length === 0, moving.join(', '));
   // ...and no scroll pinning or smooth scrolling: nothing tall stuck to the screen while the page scrolls.
   const pinned = await ev(`(async()=>{const out=new Set();const h=document.documentElement.scrollHeight;
-    for(let y=0;y<=h;y+=innerHeight){scrollTo(0,y);await new Promise(r=>setTimeout(r,80));
-      for(const e of document.querySelectorAll('body *')){const s=getComputedStyle(e);if((s.position==='fixed'||s.position==='sticky')&&e.getBoundingClientRect().height>innerHeight*0.4&&e.getBoundingClientRect().bottom>0&&e.getBoundingClientRect().top<innerHeight)out.add((e.closest('section[id]')?.id||'page')+':'+e.tagName+'.'+(e.className?.baseVal??e.className))}}
-    scrollTo(0,0);if(getComputedStyle(document.documentElement).scrollBehavior==='smooth')out.add('html: scroll-behavior smooth');return [...out].slice(0,6)})()`);
+    for(let y=0;y<=h;y+=innerHeight){scrollTo({top:y,behavior:'instant'});await new Promise(r=>setTimeout(r,80));
+      for(const e of document.querySelectorAll('body *')){const s=getComputedStyle(e);if((s.position==='fixed'||s.position==='sticky')&&e.textContent.trim()&&e.getBoundingClientRect().height>innerHeight*0.4&&e.getBoundingClientRect().bottom>0&&e.getBoundingClientRect().top<innerHeight)out.add((e.closest('section[id]')?.id||'page')+':'+e.tagName+'.'+(e.className?.baseVal??e.className))}}
+    scrollTo({top:0,behavior:'instant'});if(getComputedStyle(document.documentElement).scrollBehavior==='smooth')out.add('html: scroll-behavior smooth');return [...out].slice(0,6)})()`);
+  // Smooth scrolling done in script (e.g. Lenis) is invisible to CSS: wheel once and see if the page keeps gliding.
+  await ev('scrollTo({top:0,behavior:"instant"})'); await sleep(200);
+  await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: vp.width / 2, y: vp.height / 2, deltaX: 0, deltaY: 600 });
+  await sleep(150); const yA = await ev('scrollY'); await sleep(900); const yB = await ev('scrollY');
+  if (Math.abs(yB - yA) > 5) pinned.push(`page kept scrolling by itself after one wheel turn (${yA}px, then ${yB}px)`);
+  if (await ev("document.documentElement.classList.contains('lenis-smooth')")) pinned.push('html.lenis-smooth');
   check(vp.name, 'reduced motion: no scroll pinning or smooth scrolling', pinned.length === 0, pinned.join(', '));
 
 
