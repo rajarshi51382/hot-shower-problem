@@ -112,8 +112,8 @@ We did not discover this. We combined temperature, damage and channel block in o
 - Some inputs come from animal experiments, and some are uncertain.
 - The potassium-channel slider does not represent a dose of 4-AP (fampridine) or any other drug. Blocking these channels at laboratory concentrations raised the failure temperature of most damaged fibers in rat experiments [12], but clinical doses did not consistently restore their signals [13].
 - The damage here is local. When damage is spread evenly, another model found that warming can help signals get through [11]. Our own result for that case: {even_damage_result}
-- The exact failure temperature is uncertain. One choice about how potassium channels open moves it from {failure_temp_c} °C to {failure_temp_alt_gate_c} °C for the same nerve with {loss_pct}% myelin loss. Some other assumptions, such as how much charge bare membrane holds, move it further. In the versions we tested, more myelin loss still meant failure at a lower temperature. {confirm_against_final_sensitivity}
-- The benefit of blocking potassium channels is less certain. It shrinks or disappears under some assumptions about the nodes. {confirm_against_final_sensitivity}
+- The exact failure temperature is uncertain. One choice about how potassium channels open moves it from {failure_temp_c} °C to {failure_temp_alt_gate_c} °C for the same nerve with {loss_pct}% myelin loss. Some other assumptions, such as how much charge bare membrane holds, move it further. In the versions we tested, more myelin loss still meant failure at a lower temperature. Trust the pattern more than the number. {confirm_against_final_sensitivity}
+- The benefit of blocking potassium channels is less certain. It shrinks, and in some cases nearly disappears, under some assumptions about the nodes. {confirm_against_final_sensitivity}
 - Failure temperatures are model results, not measurements from people.
 
 ## AI disclosure
