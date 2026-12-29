@@ -106,14 +106,16 @@ We did not discover this. We combined temperature, damage and channel block in o
 
 ## Limits
 
+**Numbers below come from preview data, model version `model-11d197d4`.** Recheck them with `scripts/facts.mjs` if the final data has a different version.
+
 - This is one simulated fiber. A real nerve contains many, with different sizes and damage.
-- This is a thick fiber. Many fibers in the brain and optic nerve are far thinner. When we shrank the whole model to {thin_um} µm, the same percentages of myelin loss did not stop the signal at any body temperature. {confirm_against_final_checks} So the model shows that a little heat can stop a signal, not that this is exactly what happens in the optic nerve.
+- This is a thick fiber. Many fibers in the brain and optic nerve are far thinner. When we shrank the whole model to 2 µm, even 20% myelin loss did not stop the signal until 51.6 °C, far above body temperature. So the model shows that a little heat can stop a signal, not that this is exactly what happens in the optic nerve.
 - The model leaves out inflammation and repeated signals.
 - Some inputs come from animal experiments, and some are uncertain.
 - The potassium-channel slider does not represent a dose of 4-AP (fampridine) or any other drug. Blocking these channels at laboratory concentrations raised the failure temperature of most damaged fibers in rat experiments [12], but clinical doses did not consistently restore their signals [13].
-- The damage here is local. When damage is spread evenly, another model found that warming can help signals get through [11]. Our own result for that case: {even_damage_result}
-- The exact failure temperature is uncertain. One choice about how potassium channels open moves it from {failure_temp_c} °C to {failure_temp_alt_gate_c} °C for the same nerve with {loss_pct}% myelin loss. Some other assumptions, such as how much charge bare membrane holds, move it further. In the versions we tested, more myelin loss still meant failure at a lower temperature. Trust the pattern more than the number. {confirm_against_final_sensitivity}
-- The benefit of blocking potassium channels is less certain. It shrinks, and in some cases nearly disappears, under some assumptions about the nodes. {confirm_against_final_sensitivity}
+- The damage here is local. When damage is spread evenly, another model found that warming can help signals get through [11]. In our model it depends on how far the damage spreads. With even damage along the whole fiber, warming from 21 to 42 °C let signals through more severe myelin loss. With even damage in just three segments, warming made things slightly worse.
+- The exact failure temperature is uncertain. One choice about how potassium channels open moves it from 38.2 °C to 34.7 °C for the same nerve with 12% myelin loss. Some other assumptions, such as how much charge bare membrane holds, move it further. In the versions we tested, more myelin loss still meant failure at a lower temperature. Trust the pattern more than the number.
+- The benefit of blocking potassium channels is less certain. It shrinks, and in some cases nearly disappears, under some assumptions about the nodes.
 - Failure temperatures are model results, not measurements from people.
 
 ## AI disclosure
