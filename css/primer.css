@@ -46,4 +46,3 @@
 .primer-button-main, .primer-button[aria-pressed="true"] { background: var(--slate); color: #fff; }
 .primer-button[aria-pressed="true"] { text-decoration: underline; }
 .primer-button[aria-disabled="true"] { background: #fff; border-color: var(--line); color: var(--muted); cursor: default; }
-.primer-button:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }

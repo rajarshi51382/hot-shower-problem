@@ -29,7 +29,7 @@ export const STEPS = [
   },
   {
     title: 'She cools down',
-    body: 'Maya turns off the water and rests. Her nerve cools by one degree, and in this model the signal gets through again.',
+    body: 'Maya sits down, turns off the hot water and rests. Her nerve cools by one degree, and in this model the signal gets through again.',
     tempC: COOL_C, water: false,
   },
   {
@@ -108,7 +108,8 @@ export async function mount(element, store) {
   const text = el('div', { 'aria-live': 'polite', 'aria-atomic': 'true' }, count, title, body, result);
   const scene = el('div', { class: 'story-scene' });
   const about = el('p', { class: 'story-about' },
-    `Maya's nerve: ${loss}% of the myelin is stripped from each of three neighboring segments. The temperatures are those of the nerve, not of the water.`);
+    `Maya's nerve: ${loss}% of the myelin is stripped from each of three neighboring segments. The temperatures are those of the nerve, not of the water. ` +
+    'This model uses one thick fiber. Many fibers in the optic nerve are far thinner, and when we made the model fiber much thinner, the same damage did not stop the signal at body temperature. So this shows how heat can stop a signal, not exactly what happens in the eye.');
   const back = el('button', { type: 'button', class: 'story-button' }, 'Back');
   const next = el('button', { type: 'button', class: 'story-button story-button-main' }, 'Next');
   const explore = el('button', { type: 'button', class: 'story-button story-button-main' }, "Try Maya's nerve");
@@ -141,6 +142,14 @@ export async function mount(element, store) {
   explore.addEventListener('click', () => {
     store.set({ ...SETTING, lossPct: loss, tempC: COOL_C });
     done.textContent = `The nerve below is now Maya's, at ${COOL_C} °C, with heat acting on everything and no potassium channels blocked. Warm it by one degree and see what happens.`;
+    // Take the reader to the simulator and put them on the button that tells the story.
+    const target = document.getElementById('controls');
+    if (target) {
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      const warm = [...target.querySelectorAll('button')].find((b) => /warm/i.test(b.textContent));
+      (warm || target).focus({ preventScroll: true });
+    }
   });
 
   // Fill the live region before it joins the page, so loading it announces nothing.

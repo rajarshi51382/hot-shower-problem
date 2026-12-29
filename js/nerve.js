@@ -84,6 +84,14 @@ export async function mount(element, store) {
     return inflight.get(path);
   }
 
+  // Fetch the next and previous damage levels while the page is idle, so the next slider step is instant.
+  function prefetchNeighbours(mech, k, loss) {
+    const xs = [...index.loss_pct].sort((x, y) => x - y), i = xs.indexOf(loss);
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
+    idle(() => [xs[i - 1], xs[i + 1]].filter((l) => l != null)
+      .forEach((l) => getFile(`data/traces/${mech}_k${k}_l${l}.json`).catch(() => {})));
+  }
+
   async function refresh() {
     const mine = ++request;
     clearTimers();
@@ -110,6 +118,7 @@ export async function mount(element, store) {
       if (mine !== request) return;
       const temp = nearest(file.runs.map((r) => r.temp_c), state.tempC);
       show(file, file.runs.find((r) => r.temp_c === temp), { state, loss, k, temp });
+      prefetchNeighbours(state.mechanism, k, loss);
     } catch (err) {
       if (mine !== request) return;
       console.error('nerve:', err);

@@ -67,7 +67,7 @@ function build(grid, index, store) {
     slider({
       id: 'ctl-k', key: 'kBlockPct', stops: ascending(index.k_block_pct), label: 'Potassium channels blocked',
       show: (x) => (x === 0 ? 'None' : `${tidy(x)}%`), say: (x) => (x === 0 ? 'None' : `${tidy(x)} percent of channels`),
-      note: 'A share of channels, not a drug dose.',
+      note: 'Blocking some potassium channels makes each pulse last longer. A share of channels, not a drug dose.',
     }),
     slider({
       id: 'ctl-temp', key: 'tempC', stops: temps, label: 'Nerve temperature',
@@ -94,6 +94,22 @@ function build(grid, index, store) {
     return () => b.setAttribute('aria-disabled', String(target() < temps[0] - 1e-9 || target() > temps.at(-1) + 1e-9));
   });
   sliders.at(-1).root.append(steps);
+
+  // The outcome in words, right under the buttons, so the result is in view while they are used.
+  // Plain text, not a live region: the nerve below already announces each outcome.
+  const now = document.createElement('p');
+  now.className = 'ctl-now';
+  now.hidden = true;
+  sliders.at(-1).root.append(now);
+  let judge = null; // (state) => true | false | null, once the failure map has loaded
+  failureMapJudge().then((f) => { judge = f; if (judge) renderNow(store.get()); });
+  function renderNow(state) {
+    const arrives = judge ? judge(state) : null;
+    now.hidden = arrives === null;
+    if (arrives === null) return;
+    now.textContent = `Now ${degrees(state.tempC)}, ${tidy(state.lossPct)}% stripped: ${arrives ? 'the signal gets through.' : 'the signal fails.'}`;
+    now.classList.toggle('is-failing', !arrives);
+  }
 
   function slider({ id, key, stops, label, show, say, note, mark }) {
     const root = document.createElement('div');
@@ -151,9 +167,29 @@ function build(grid, index, store) {
     };
   }
 
-  const sync = (state) => { sliders.forEach((s) => s.sync(state)); buttons.forEach((f) => f()); };
+  const sync = (state) => { sliders.forEach((s) => s.sync(state)); buttons.forEach((f) => f()); renderNow(state); };
   store.subscribe(sync);
   sync(store.get());
+}
+
+// Same rule as the failure map (map.js): snap to the map's grid, then its outcome(). Returns null if
+// the map or its data cannot be loaded, so a fault there only hides the status line.
+async function failureMapJudge() {
+  try {
+    const [{ findCurve, outcome }, map] = await Promise.all([
+      import('./map.js'),
+      fetch('data/failure_map.json').then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
+    ]);
+    const losses = [...map.loss_pct].sort((a, b) => a - b);
+    return (state) => {
+      const loss = losses[nearest(losses, state.lossPct)];
+      const o = outcome(map, findCurve(map, state.mechanism, state.kBlockPct), loss, state.tempC);
+      return o ? o.arrives : null;
+    };
+  } catch (err) {
+    console.warn('controls: no outcome line', err);
+    return null;
+  }
 }
 
 function nearest(stops, v) {
