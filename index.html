@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Hot Shower Problem</title>
 <link rel="icon" href="data:,">
+<link rel="preload" href="data/failure_map.json" as="fetch" crossorigin>
+<link rel="preload" href="data/traces/index.json" as="fetch" crossorigin>
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/store.js">
+<link rel="modulepreload" href="js/data.js">
+<link rel="modulepreload" href="js/story.js">
+<link rel="modulepreload" href="js/map.js">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/nerve.css">
 <link rel="stylesheet" href="css/map.css">
@@ -19,30 +26,12 @@
 <body>
 <a class="skip-link" href="#controls">Skip to the simulator</a>
 <header class="hero">
-  <p class="hero-eyebrow">Interactive model · Multiple sclerosis · Uhthoff's phenomenon</p>
+  <p class="hero-eyebrow">Interactive model · Multiple sclerosis</p>
   <h1>The Hot Shower Problem</h1>
-  <p class="hero-sub">How one degree of warmth can silence a nerve damaged by multiple sclerosis</p>
   <p class="hero-hook">In this model, one degree warmer and a damaged nerve goes silent; one degree cooler and it speaks again.</p>
   <div class="hero-fiber">
-    <svg class="hero-strip" viewBox="0 0 310 28" width="310" height="28" aria-hidden="true" focusable="false">
-      <line class="hero-axon" x1="0" y1="14" x2="310" y2="14"/>
-      <rect class="hero-sleeve" x="6" y="6" width="30" height="16" rx="8"/>
-      <circle class="hero-node" cx="40" cy="14" r="2.5"/>
-      <rect class="hero-sleeve" x="44" y="6" width="30" height="16" rx="8"/>
-      <circle class="hero-node" cx="78" cy="14" r="2.5"/>
-      <rect class="hero-sleeve" x="82" y="6" width="30" height="16" rx="8"/>
-      <circle class="hero-node" cx="116" cy="14" r="2.5"/>
-      <rect class="hero-sleeve is-hurt" x="120" y="6" width="30" height="16" rx="8"/>
-      <circle class="hero-node" cx="154" cy="14" r="2.5"/>
-      <rect class="hero-sleeve is-hurt" x="158" y="6" width="30" height="16" rx="8"/>
-      <circle class="hero-node" cx="192" cy="14" r="2.5"/>
-      <rect class="hero-sleeve is-hurt" x="196" y="6" width="30" height="16" rx="8"/>
-      <circle class="hero-node" cx="230" cy="14" r="2.5"/>
-      <rect class="hero-sleeve" x="234" y="6" width="30" height="16" rx="8"/>
-      <circle class="hero-node" cx="268" cy="14" r="2.5"/>
-      <rect class="hero-sleeve" x="272" y="6" width="30" height="16" rx="8"/>
-    </svg>
-    <p class="hero-temps">37 °C: arrives · 38 °C: fails</p>
+    <div class="hero-demo"></div>
+    <a class="hero-cta" href="#story">Step into the shower ↓</a>
   </div>
 </header>
 <p id="sample-banner" class="sample-label" hidden>Sample data: these numbers are made up and are not model results.</p>

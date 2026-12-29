@@ -27,7 +27,7 @@ export const STEPS = [
   },
   {
     title: "A signal is a chain reaction",
-    body: "When sodium gates open, charge rushes in and makes a brief electrical pulse. That pulse pushes the next patch of fiber until its gates open too. Potassium gates then help each patch reset. In a fiber with no wrapping, the signal has to go patch by patch, which is slow.",
+    body: "When sodium gates open, charge rushes in and makes a brief electrical pulse. Each sodium gate then shuts itself off for a moment. That pulse pushes the next patch of fiber until its gates open too. Then potassium gates open: they help reset the nerve after each signal. In a fiber with no wrapping, the signal has to go patch by patch, which is slow.",
     scene: "bare",
   },
   {
@@ -37,12 +37,12 @@ export const STEPS = [
   },
   {
     title: "Losing myelin uses up the spare push",
-    body: "In multiple sclerosis, the immune system damages myelin. Charge is lost through the bare stretches, and the bare membrane also takes more charge to fill, so less push reaches the next gap. The signal can still arrive, but with little to spare. Scientists call this spare push the safety factor.",
+    body: "In multiple sclerosis, the immune system damages myelin. Damage that starts at the node edges (paranodes) uncovers bare membrane. Charge is lost through the bare stretches, and the bare membrane also takes more charge to fill, so less push reaches the next gap. The signal can still arrive, but with little to spare. Scientists call this spare push the safety factor.",
     scene: "damaged",
   },
   {
     title: "Warmth can tip the balance",
-    body: "Warmth makes channels work faster, so each pulse is shorter and gives less push. A healthy fiber has plenty to spare. A damaged one may not, and the signal can stop. Cool the fiber and the signal may get through again: a stopped signal (called conduction block) does not have to mean new injury. Blocking some potassium channels makes each pulse last a little longer, which gives back some push; researchers have tested this idea in lab experiments.",
+    body: "Warmth makes sodium gates shut off sooner and potassium gates open sooner, so each pulse is shorter and gives less push. A healthy fiber has plenty to spare. A damaged one may not, and the signal can stop. Cool the fiber and the signal may get through again: a stopped signal (called conduction block) does not have to mean new injury. Blocking some potassium channels makes each pulse last a little longer, which gives back some push; researchers have tested this idea in lab experiments.",
     scene: "damagedWarm",
     temperature: true,
   },
@@ -170,8 +170,13 @@ export function mount(element, _store) {
   const next = el("button", { type: "button", class: "primer-button primer-button-main" }, "Next");
   const nav = el("div", { class: "primer-row" }, back, replay, next);
 
-  const root = el("div", { class: "primer" },
+  const inner = el("div", { class: "primer" },
     heading, text, el("div", { class: "primer-figure" }, picture, key, note), status, temps, safety, nav);
+  // Kept out of the way of the demo: closed until the reader asks for it.
+  const root = el("details", { class: "primer-wrap" },
+    el("summary", { class: "primer-summary" }, `New to nerve signals? 60-second primer (${STEPS.length} steps)`), inner);
+  // Replay the signal when the primer is opened, so the reader sees it move.
+  root.addEventListener("toggle", () => { if (root.open) play(); else clearTimeout(timer); });
 
   function draw(sceneName, reached, done) {
     picture.replaceChildren(drawFiber(sceneName, reached));

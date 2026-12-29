@@ -5,6 +5,7 @@
 
 import { findCurve, outcome, snap, gridArrives } from './map.js';
 import { textFor } from './mechanism.js';
+import { getJSON } from './data.js';
 
 // Switch labels come from mechanism.js so the instructions always match the buttons.
 const ALL = textFor('all').label, NA = textFor('na_inactivation').label, K = textFor('k_channels').label;
@@ -183,11 +184,74 @@ function card(title, goal) {
 }
 
 let onSolved = () => {};
-/** Write a status line only when it changes, so screen readers hear each message once. */
-function say(c, text) { if (c.status.textContent !== text) c.status.textContent = text; }
-/** Show the next instruction and move focus to it, so keyboard users are not dropped on <body>. */
-function tryNext(c, text) {
-  const p = h('p', { class: 'ch-try', tabindex: '-1' }, text);
+
+// ---------- announcements ----------
+// Status lines are aria-live, and sliders fire one store update per step. say() waits until the
+// reader stops for SAY_MS and writes only the last message. While a message is pending, and for
+// HOLD_MS after it is written, body[data-ch-speaking] is set so the nerve view can skip its own
+// duplicate announcement.
+export const SAY_MS = 600, HOLD_MS = 1500;
+const pendingCards = new Set();
+let holdTimer = null;
+function syncFlag() {
+  const ds = globalThis.document?.body?.dataset;
+  if (!ds) return;
+  if (pendingCards.size || holdTimer) ds.chSpeaking = '1'; else delete ds.chSpeaking;
+}
+function hold() {
+  clearTimeout(holdTimer);
+  holdTimer = setTimeout(() => { holdTimer = null; syncFlag(); }, HOLD_MS);
+  syncFlag();
+}
+function cancelSay(c) {
+  clearTimeout(c.sayTimer);
+  c.sayTimer = null; c.pendingText = undefined;
+  pendingCards.delete(c);
+  syncFlag();
+}
+/** Write a status line after the reader pauses, and only when it changes, so it is heard once. */
+export function say(c, text) {
+  if (c.pendingText === text) return;
+  cancelSay(c);
+  if (c.status.textContent === text) return;
+  c.pendingText = text;
+  pendingCards.add(c);
+  syncFlag();
+  c.sayTimer = setTimeout(() => {
+    c.sayTimer = null; c.pendingText = undefined;
+    pendingCards.delete(c);
+    c.status.textContent = text;
+    hold();
+  }, SAY_MS);
+}
+/** Stop pending messages and clear the speaking flag (component cleanup). */
+export function stopSpeaking() {
+  for (const c of [...pendingCards]) cancelSay(c);
+  clearTimeout(holdTimer); holdTimer = null;
+  syncFlag();
+}
+
+/** A button that scrolls a control into view and focuses it. find() returns the element. */
+function goTo(text, find) {
+  return h('button', {
+    type: 'button', class: 'ch-goto',
+    onclick: () => {
+      const el = find();
+      if (!el) return;
+      const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+      el.focus({ preventScroll: true });
+    },
+  }, text);
+}
+const byId = id => () => document.getElementById(id);
+const mechRadio = () => document.querySelector('#mechanism input[type="radio"]:checked')
+  || document.querySelector('#mechanism input[type="radio"]');
+
+/** Show the next instruction (with optional go-to buttons) and move focus to it. */
+function tryNext(c, text, ...buttons) {
+  const p = h('div', { class: 'ch-try', tabindex: '-1' }, h('p', {}, text));
+  if (buttons.length) p.append(h('div', { class: 'ch-goto-row' }, ...buttons));
   c.body.append(p);
   p.focus({ preventScroll: false });
   return p;
@@ -195,24 +259,60 @@ function tryNext(c, text) {
 function solved(c, html) {
   if (!c.node.classList.contains('is-solved')) queueMicrotask(() => onSolved());
   c.node.classList.add('is-solved');
+  cancelSay(c);
+  hold();
   c.status.replaceChildren(h('strong', {}, 'Solved. '), html);
 }
 
 // ---------- challenges ----------
 
+/** Temperatures as data gives them: 45 stays "45", 37.5 stays "37.5". */
+const fmtT = x => String(Math.round(x * 10) / 10);
+
+/**
+ * Does an undamaged nerve (least loss, no block, every heat effect) get through when hot?
+ * Checks every tested temperature from 37 °C up to the hottest, so a fail-then-recover
+ * row is not reported as "yes".
+ */
+export function healthyHot(map, index) {
+  const k0 = Math.min(...index.k_block_pct), l0 = Math.min(...index.loss_pct);
+  const temps = [...index.temps_c].sort((x, y) => x - y);
+  const hot = temps[temps.length - 1];
+  const warm = temps.filter(t => t >= snap(37, temps));
+  const res = warm.map(t => [t, arrivesAt(map, 'all', k0, l0, t)]);
+  if (res.some(([, v]) => v == null)) return { hotC: hot, lossPct: l0, answer: null };
+  const firstFail = res.find(([, v]) => v === false);
+  return { hotC: hot, lossPct: l0, answer: firstFail ? 'no' : 'yes', failC: firstFail ? firstFail[0] : null };
+}
+
 function oneDegree(map, index, store) {
-  const c = card('One degree', 'Maya\'s nerve was one example. Start from an undamaged nerve and add damage until one degree of warming is enough to stop the signal.');
-  const bins = lossBins(index.loss_pct);
+  const c = card('One degree', 'Start from an undamaged nerve and add damage until one degree of warming is enough to stop the signal.');
+  const hh = healthyHot(map, index);
+  const hotText = `${fmtT(hh.hotC)}\u00a0°C${hh.hotC >= 42 ? ', hotter than any fever' : ''}`;
+  const choices = [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }, { id: 'just', label: 'Only just' }];
   let guess = null, done = false;
-  c.body.append(predictionStep('How much myelin do you think must be stripped from each damaged segment?', bins, async id => {
+  c.body.append(predictionStep(`A healthy nerve (${hh.lossPct}% stripped) is warmed to ${hotText}. Does its signal get through?`, choices, async id => {
     await ensureTraces(map, index.loss_pct.map(l => traceKey('all', Math.min(...index.k_block_pct), l)));
-    guess = bins.find(b => b.id === id);
+    guess = id;
     // Start from an undamaged nerve at 37 °C, so the answer has to be found, not handed over by the story.
     store.set({ lossPct: Math.min(...index.loss_pct), tempC: snap(37, index.temps_c), kBlockPct: Math.min(...index.k_block_pct), mechanism: 'all' });
     tryNext(c,
-      `The nerve is now undamaged, at 37 °C. Add damage with the "Myelin stripped" slider or the map until the signal still arrives at 37 °C but fails at 38 °C. Keep the heat effect on "${ALL}" and potassium block at "None".`);
+      `The nerve is now undamaged, at 37\u00a0°C. Add damage with the "Myelin stripped" slider or the map until the signal still arrives at 37\u00a0°C but fails at 38\u00a0°C. Keep the heat effect on "${ALL}" and potassium block at "None".`,
+      goTo('Go to the myelin slider', byId('ctl-loss')));
     check();
   }));
+  /** The reveal for the guess, computed from the same data. */
+  const reveal = () => {
+    const h0 = healthyHot(map, index);
+    if (!h0.answer) return '';
+    const right = guess === h0.answer;
+    if (h0.answer === 'yes') {
+      const lead = right ? 'Right' : guess === 'just' ? 'Close: it does get through' : 'Not quite';
+      return `You guessed "${choices.find(x => x.id === guess).label}". ${lead}: an undamaged nerve still conducts at ${fmtT(h0.hotC)}\u00a0°C, ` +
+        'the hottest we tested, and at every tested temperature from 37\u00a0°C up. Its safety margin is that big. ';
+    }
+    return `You guessed "${choices.find(x => x.id === guess).label}". In this data an undamaged nerve already fails at ${fmtT(h0.failC)}\u00a0°C, so the answer is no${right ? ', as you said' : ''}. `;
+  };
   const check = () => {
     if (!guess || done) return;
     const st = store.get();
@@ -220,7 +320,7 @@ function oneDegree(map, index, store) {
     const loss = snap(st.lossPct, index.loss_pct);
     const good = oneDegreeLosses(map, index, mech, k);
     if (!good.length) {
-      say(c, 'None of the myelin-loss values we tested arrives at 37 °C and fails at 38 °C. That is a result too: the switch from arriving to failing happens between the values we tested.');
+      say(c, 'None of the myelin-loss values we tested arrives at 37\u00a0°C and fails at 38\u00a0°C. That is a result too: the switch from arriving to failing happens between the values we tested.');
       done = true; return;
     }
     if (st.mechanism !== mech || st.kBlockPct !== k) {
@@ -229,23 +329,22 @@ function oneDegree(map, index, store) {
     }
     if (good.includes(loss)) {
       done = true;
-      const hit = guess.values.some(v => good.includes(v));
       solved(c, document.createTextNode(
-        `With ${loss}% of the myelin stripped from each damaged segment, the signal arrives at 37 °C and fails at 38 °C. ` +
-        `In this data that happens at ${good.join('%, ')}%. Your guess, "${guess.label}", was ${hit ? 'right' : 'not quite right'}. ` +
+        `With ${loss}% of the myelin stripped from each damaged segment, the signal arrives at 37\u00a0°C and fails at 38\u00a0°C. ` +
+        `In this data that happens at ${good.join('%, ')}%. ${reveal()}` +
         'Why: losing myelin uses up the nerve\'s safety margin, so in this model, one degree of warming can be enough to stop the signal.'));
       return;
     }
     const at37 = arrivesAt(map, mech, k, loss, snap(37, index.temps_c));
     say(c, at37
-      ? `At ${loss}% stripped the signal still arrives at 38 °C. Try more damage.`
-      : `At ${loss}% stripped the signal already fails at 37 °C. Try less damage.`);
+      ? `At ${loss}% stripped the signal still arrives at 38\u00a0°C. Try more damage.`
+      : `At ${loss}% stripped the signal already fails at 37\u00a0°C. Try less damage.`);
   };
   return { node: c.node, update: check };
 }
 
 function rescue(map, index, store) {
-  const c = card('Rescue a failing nerve', 'Find out what brings a failing signal back.');
+  const c = card('Bring a failing signal back', 'A damaged nerve has stopped carrying its signal in the warmth. Find out what lets it through again.');
   const choices = [
     { id: 'cooling', label: 'Cooling it down' },
     { id: 'block', label: 'Blocking some potassium channels' },
@@ -272,20 +371,22 @@ function rescue(map, index, store) {
     say(c, '');
     btn.remove();
     const step = predictionStep(
-      `A nerve with ${start.lossPct}% of the myelin stripped from each damaged segment fails at ${fmt(start.tempC)} °C. What will bring the signal back?`,
+      `A nerve with ${start.lossPct}% of the myelin stripped from each damaged segment fails at ${fmt(start.tempC)}\u00a0°C. What will bring the signal back?`,
       choices, id => {
         guess = id;
         store.set({ lossPct: start.lossPct, tempC: start.tempC, kBlockPct: start.kBlockPct, mechanism: start.mechanism });
         if (truth === 'neither') {
           done = true;
           solved(c, document.createTextNode(
-            `You guessed "${label(guess)}". In this data neither works: the signal still fails when cooled to ${fmt(Math.min(...index.temps_c))} °C, ` +
-            `and with every potassium block we tested at ${fmt(start.tempC)} °C. Some nerves are too damaged for either rescue in this model.`));
+            `You guessed "${label(guess)}". In this data neither works: the signal still fails when cooled to ${fmt(Math.min(...index.temps_c))}\u00a0°C, ` +
+            `and with every potassium block we tested at ${fmt(start.tempC)}\u00a0°C. Some nerves are too damaged for either rescue in this model.`));
           return;
         }
         tryNext(c, truth === 'both'
           ? 'We have set up that nerve for you in the simulator above. Now find both ways: lower the temperature, and separately keep the temperature and raise the potassium block.'
-          : 'We have set up that nerve for you in the simulator above. Now try lowering the temperature, and try keeping the temperature and raising the potassium block.');
+          : 'We have set up that nerve for you in the simulator above. Now try lowering the temperature, and try keeping the temperature and raising the potassium block.',
+          goTo('Go to the temperature slider', byId('ctl-temp')),
+          goTo('Go to the potassium slider', byId('ctl-k')));
         check();
       });
     c.body.append(step);
@@ -315,7 +416,7 @@ function rescue(map, index, store) {
         `Why: ${need.map(k => WHY[k]).join(' ')}`));
       return;
     }
-    const left = need.filter(k => !got[k]).map(k => (k === 'cooling' ? 'cooling (lower the temperature)' : `potassium block (keep at least ${fmt(start.tempC)} °C)`));
+    const left = need.filter(k => !got[k]).map(k => (k === 'cooling' ? 'cooling (lower the temperature)' : `potassium block (keep at least ${fmt(start.tempC)}\u00a0°C)`));
     say(c, `${ok ? 'The signal arrives.' : 'The signal fails.'} Still to find: ${left.join(' and ')}.`);
   };
   return { node: c.node, update: check };
@@ -330,15 +431,16 @@ function whichEffect(map, index, store) {
     return { node: c.node, update: () => {} };
   }
   const choices = [
-    { id: 'na_inactivation', label: 'Heat on sodium channels shutting off makes the nerve fail at a lower temperature' },
-    { id: 'k_channels', label: 'Heat on potassium channels makes it fail at a lower temperature' },
+    { id: 'na_inactivation', label: 'Sodium gates shutting off sooner' },
+    { id: 'k_channels', label: 'Potassium gates opening faster' },
     { id: 'same', label: 'About the same' },
   ];
   let guess = null, done = false;
   const seen = new Set();
-  c.body.append(predictionStep('For your current nerve, which single heat effect is worse?', choices, id => {
+  c.body.append(predictionStep('For your current nerve, which single heat effect makes it fail at a lower temperature?', choices, id => {
     guess = id;
-    tryNext(c, `Now try both "${NA}" and "${K}" on the switch, and watch where the map line moves.`);
+    tryNext(c, `Now try both "${NA}" and "${K}" on the switch, and watch where the map line moves.`,
+      goTo('Go to the switch', mechRadio));
     check();
   }));
   const check = () => {
@@ -353,13 +455,13 @@ function whichEffect(map, index, store) {
     const r = compareMechanisms(map, st.kBlockPct, loss);
     if (!r) { say(c, 'No result for this setting. Try another amount of damage.'); return; }
     done = true;
-    const desc = e => (e.bound === 'above' ? `still arrives at ${fmt(e.tempC)} °C, the hottest tested`
-      : e.bound === 'below' ? `already fails at ${fmt(e.tempC)} °C, the coolest tested` : `fails at ${fmt(e.tempC)} °C`);
+    const desc = e => (e.bound === 'above' ? `still arrives at ${fmt(e.tempC)}\u00a0°C, the hottest tested`
+      : e.bound === 'below' ? `already fails at ${fmt(e.tempC)}\u00a0°C, the coolest tested` : `fails at ${fmt(e.tempC)}\u00a0°C`);
     const verdict = r.winner === 'same' ? 'in this version of the model, the two are about the same'
       : `in this version of the model, heat on ${MECH_NAME[r.winner]} is worse`;
     solved(c, document.createTextNode(
       `At ${loss}% stripped, with heat on sodium channels shutting off the nerve ${desc(r.na)}; with heat on potassium channels it ${desc(r.k)}. So ${verdict}. ` +
-      `You guessed "${choices.find(x => x.id === guess).label.toLowerCase()}", which was ${guess === r.winner ? 'right' : 'not what this model shows'}. ` +
+      `You guessed "${choices.find(x => x.id === guess).label}", which was ${guess === r.winner ? 'right' : 'not what this model shows'}. ` +
       'This is not a settled fact: scientists still disagree, and other settings could give a different answer. Try other amounts of damage: the answer can change.'));
   };
   return { node: c.node, update: check };
@@ -372,8 +474,7 @@ export async function mount(element, store) {
   element.replaceChildren(h('h2', { class: 'ch-heading' }, 'Challenges: predict, then test'));
   let map, index;
   try {
-    [map, index] = await Promise.all([MAP_URL, INDEX_URL].map(u =>
-      fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })));
+    [map, index] = await Promise.all([MAP_URL, INDEX_URL].map(u => getJSON(u)));
   } catch (err) {
     element.append(h('p', {}, 'The challenges could not be loaded.'));
     console.error('challenges.js: data load failed', err);
@@ -397,5 +498,6 @@ export async function mount(element, store) {
     progress.classList.toggle('is-complete', n === total);
   };
   const update = () => items.forEach(it => it.update());
-  return store.subscribe(update);
+  const unsubscribe = store.subscribe(update);
+  return () => { unsubscribe?.(); stopSpeaking(); };
 }

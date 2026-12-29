@@ -39,39 +39,65 @@
 .sens-tick { fill: var(--p-slate); font-size: 12px; }
 .sens-axis { fill: var(--p-slate); font-size: 12px; font-weight: 600; }
 .sens-grid { stroke: #e6e8ea; stroke-width: 1; }
-.sens-ref { stroke: #9aa3ab; stroke-width: 1; stroke-dasharray: 4 3; }
+/* Same gray 37-38 °C band as the map, with 37.5 °C as a thin midline. */
+.sens-band { fill: var(--band, #e6e6e6); opacity: .8; }
+.sens-ref { stroke: #7d868f; stroke-width: .75; }
+.sens-ref-label { font-weight: 700; }
 .sens-you { stroke: var(--p-slate); stroke-width: 1; stroke-dasharray: 2 2; }
-.sens-case polyline { fill: none; stroke: #9aa3ab; stroke-width: 1.3; transition: opacity .15s; }
-.sens-case.is-baseline polyline { stroke: var(--p-red); stroke-width: 2.4; }
-.sens-svg.has-highlight .sens-case:not(.is-highlight):not(.is-baseline) polyline { opacity: .25; }
-.sens-case.is-highlight:not(.is-baseline) polyline { stroke: var(--p-slate); stroke-width: 2.2; }
+.sens-you-label { fill: var(--p-slate); font-size: 12px; font-weight: 600; }
+.sens-bracket { fill: none; stroke: var(--p-slate); stroke-width: 2; }
+.sens-bracket-label {
+  fill: var(--p-slate); font-size: 12px; font-weight: 700;
+  paint-order: stroke; stroke: var(--p-bg); stroke-width: 3px; stroke-linejoin: round;
+}
+.sens-case polyline { fill: none; stroke: #9aa3ab; stroke-width: 1.3; opacity: .35; transition: opacity .15s; }
+.sens-case.is-baseline polyline { stroke: var(--p-red); stroke-width: 2.4; opacity: 1; }
+.sens-svg.has-highlight .sens-case:not(.is-highlight):not(.is-baseline) polyline { opacity: .2; }
+.sens-case.is-highlight:not(.is-baseline) polyline { stroke: var(--p-slate); stroke-width: 2.2; opacity: 1; }
+.sens-callout { margin: .35rem 0 .2rem; font-size: var(--fs-m, .9375rem); line-height: 1.45; }
 
 /* sensitivity table */
-.sens-table { width: 100%; border-collapse: collapse; margin-top: .6rem; font-size: .9rem; }
-.sens-table caption { text-align: left; font-size: .85rem; opacity: .8; padding-bottom: .3rem; }
+.sens-table { width: 100%; border-collapse: collapse; margin-top: .6rem; font-size: var(--fs-m, .9375rem); }
+.sens-table caption { text-align: left; font-size: var(--fs-s, .8125rem); color: var(--muted, #5b6470); padding-bottom: .3rem; }
 .sens-table th, .sens-table td { hyphens: manual; -webkit-hyphens: manual; text-align: left; padding: .4rem .35rem; border-bottom: 1px solid #e1e4e7; vertical-align: top; }
-.sens-table thead th { font-size: .8rem; }
+.sens-table thead th { font-size: var(--fs-s, .8125rem); }
 .sens-table tbody th { font-weight: 600; }
-.sens-table tr.is-baseline th { color: var(--p-red); }
+.sens-case-btn {
+  display: inline; min-height: 24px; margin: 0; padding: 0; border: 0; background: none;
+  font: inherit; font-weight: 600; color: inherit; text-align: left; cursor: pointer;
+  text-decoration: underline dotted; text-underline-offset: 3px;
+}
+.sens-case-btn:hover { text-decoration-style: solid; }
+.sens-case-btn:focus-visible { outline: 3px solid var(--p-slate); outline-offset: 2px; border-radius: 2px; }
+.sens-case-btn[aria-pressed="true"] { text-decoration: underline solid 2px; }
+.sens-table tr.is-baseline .sens-case-btn { color: var(--p-red); }
 .sens-table tbody tr { cursor: default; }
 .sens-table tbody tr.is-highlight { background: #eef0f2; }
-.sens-table tbody tr:focus-visible { outline: 3px solid var(--p-slate); outline-offset: -3px; }
 /* Numbers: keep each value on one line and line the digits up. */
-.sens-table td:nth-child(3), .sens-table td:nth-child(4) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sens-table .sens-loss, .sens-table .sens-live { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sens-pattern { margin: .4rem 0 .6rem; font-weight: 600; }
 .sens-all { margin-top: .8rem; }
 .sens-all > summary { cursor: pointer; font-weight: 600; padding: .35rem 0; }
 .sens-all > summary:focus-visible { outline: 3px solid var(--p-slate); outline-offset: 2px; }
-@media (max-width: 420px) {
-  .sens-table { font-size: .82rem; }
-  .sens-table td:nth-child(2) { font-size: .78rem; }
-  .sens-table th, .sens-table td { hyphens: auto; -webkit-hyphens: auto; }
-  /* Narrow screens: the numbers may wrap so the table never scrolls sideways. */
-  .sens-table td:nth-child(3), .sens-table td:nth-child(4) { white-space: normal; }
+
+/* Phones: each row becomes a stacked card. The table stays a table for screen readers (roles are set in JS). */
+@media (max-width: 600px) {
+  .sens-table, .sens-table tbody, .sens-table tr, .sens-table th, .sens-table td { display: block; width: auto; }
+  .sens-table caption { display: block; }
+  .sens-table thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+  }
+  .sens-table tbody tr {
+    display: grid; grid-template-columns: minmax(0, 1fr); padding: .55rem .5rem; border-bottom: 1px solid #e1e4e7;
+  }
+  .sens-table th, .sens-table td { border: 0; padding: .1rem 0; overflow-wrap: break-word; hyphens: manual; -webkit-hyphens: manual; }
+  .sens-table tbody th { order: 1; font-size: var(--fs-m, .9375rem); }
+  .sens-table .sens-live { order: 2; }
+  .sens-table .sens-loss { order: 3; }
+  .sens-table .sens-change { order: 4; font-size: var(--fs-s, .8125rem); color: var(--muted, #5b6470); padding-top: .2rem; }
+  .sens-table .sens-loss, .sens-table .sens-live { white-space: normal; font-size: var(--fs-m, .9375rem); font-weight: 600; }
+  .sens-table td[data-label]::before { content: attr(data-label) ": "; content: attr(data-label) ": " / ""; font-weight: 400; color: var(--muted, #5b6470); }
 }
 @media (prefers-reduced-motion: reduce) {
   .sens-case polyline { transition: none; }
 }
-
-/* Narrower than 360 px, hyphenation alone is not enough: allow a break anywhere rather than scroll sideways. */
-@media (max-width: 359px) { .sens-table th, .sens-table td { overflow-wrap: anywhere; } }

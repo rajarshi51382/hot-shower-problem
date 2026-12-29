@@ -46,3 +46,14 @@
 .primer-button-main, .primer-button[aria-pressed="true"] { background: var(--slate); color: #fff; }
 .primer-button[aria-pressed="true"] { text-decoration: underline; }
 .primer-button[aria-disabled="true"] { background: #fff; border-color: var(--line); color: var(--muted); cursor: default; }
+
+.primer-wrap { max-width: 44rem; margin: 0 auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.primer-summary {
+  display: block; position: relative; min-height: 44px; box-sizing: border-box; padding: 0.6rem 1rem 0.6rem 2.25rem;
+  color: var(--slate); font-weight: 600; cursor: pointer; list-style: none;
+}
+.primer-summary::-webkit-details-marker { display: none; }
+.primer-summary::before { content: "▸"; position: absolute; left: 1rem; top: 0.6rem; }
+.primer-wrap[open] > .primer-summary::before { content: "▾"; }
+.primer-summary:focus-visible { outline: 3px solid var(--slate); outline-offset: 2px; border-radius: 8px; }
+.primer-wrap > .primer { padding: 0 1rem 1rem; }

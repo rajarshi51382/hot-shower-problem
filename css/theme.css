@@ -1,6 +1,9 @@
 /* theme.css (T19 polish): small, page-wide visual consistency. Loaded last, after layout.css.
    Only adjusts components' own styles; it adds no behaviour. */
 
+/* Text sizes: small (notes, keys), medium (status lines), large (lead text). --muted is AA on cream and white. */
+:root { --fs-s: .8125rem; --fs-m: .9375rem; --fs-l: 1.125rem; }
+
 /* One size for every section title (they ranged from 1rem to 1.5em). */
 main > section :is(.story-heading, .primer-heading, .ctl h2, .map-title, .panel-title, .ch-heading) {
   font-size: 1.375rem; line-height: 1.25; margin: 0 0 .5rem;
@@ -17,10 +20,15 @@ main > section:not([hidden]) ~ section:not(#nerve, #controls) { padding-top: 2re
 #story .story-scene { background: var(--bg); }
 
 /* The nerve: "The nerve" is a small label, and the outcome reads as a result, not a heading. */
-.nv h2 { margin: 1.25rem 0 .35rem; color: var(--muted); font-size: .8125rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-.nv-result { min-height: 0; padding: .6rem .9rem; border: 1px solid var(--line); border-left: 4px solid var(--slate); border-radius: 6px; background: #fff; }
+.nv h2 { margin: 1.25rem 0 .35rem; color: var(--muted); font-size: var(--fs-s); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.nv-result { min-height: 0; padding: .6rem .9rem; border: 0; border-left: 6px solid var(--slate); border-radius: 0 8px 8px 0; background: #eef1f4; }
+.nv-result.is-failing { border-left-color: var(--red); background: var(--red-tint); }
 .nv-outcome { font-size: 1.25rem; }
-@media (forced-colors: active) { .nv-result { border-left-color: CanvasText; } }
+.nv-result.is-failing .nv-outcome { color: var(--red); }
+/* Not colour alone: a cross or a tick before the words. Empty alternative text, so it is not read out. */
+.nv-result.is-failing .nv-outcome::before { content: "✕ "; content: "✕ " / ""; }
+.nv-result.is-arriving .nv-outcome::before { content: "✓ "; content: "✓ " / ""; }
+@media (forced-colors: active) { .nv-result { border: 1px solid CanvasText; border-left-width: 6px; } }
 
 /* ---------- Skip link: first Tab stop, shown only while focused ---------- */
 .skip-link:not(:focus) {
@@ -38,22 +46,22 @@ main > section:not([hidden]) ~ section:not(#nerve, #controls) { padding-top: 2re
 /* ---------- Hero ---------- */
 header.hero { padding-block: 2.5rem 1.5rem; }
 .hero-eyebrow {
-  margin: 0 0 .6rem; color: var(--muted); font-size: .8125rem; font-weight: 600;
+  margin: 0 0 .6rem; color: var(--muted); font-size: var(--fs-s); font-weight: 600;
   letter-spacing: .08em; text-transform: uppercase;
 }
 .hero h1 {
   margin: 0 0 .75rem; color: var(--ink); font-size: clamp(2.25rem, 6vw, 3.25rem);
   font-weight: 800; letter-spacing: -.02em; line-height: 1.05;
 }
-.hero-sub { margin: 0 0 .5rem; color: var(--ink); font-size: 1.125rem; }
-.hero-hook { margin: 0 0 1.25rem; color: var(--ink); font-size: 1.125rem; font-weight: 700; line-height: 1.45; }
+.hero-sub { margin: 0 0 .5rem; color: var(--ink); font-size: var(--fs-l); }
+.hero-hook { margin: 0 0 1.25rem; color: var(--ink); font-size: var(--fs-l); font-weight: 700; line-height: 1.45; }
 .hero-fiber { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 .hero-strip { display: block; max-width: 100%; height: auto; }
 .hero-axon { stroke: var(--slate); stroke-width: 2; }
 .hero-sleeve { fill: var(--slate); }
 .hero-sleeve.is-hurt { fill: #fff; stroke: var(--red); stroke-width: 2; stroke-dasharray: 4 2.5; }
 .hero-node { fill: var(--slate); }
-.hero-temps { margin: 0; color: var(--muted); font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hero-temps { margin: 0; color: var(--muted); font-size: var(--fs-s); font-weight: 600; font-variant-numeric: tabular-nums; }
 @media (forced-colors: active) {
   .hero-axon, .hero-sleeve.is-hurt { stroke: CanvasText; }
   .hero-sleeve, .hero-node { fill: CanvasText; }
@@ -91,26 +99,77 @@ main > #nerve {
   margin-top: 0; padding: .25rem 1.25rem 1.25rem; border-top: 1px dashed var(--line); border-radius: 0 0 12px 12px;
 }
 #controls .ctl h2 { margin-top: 1rem; }
-.ctl-now { margin: .6rem 0 0; color: var(--ink); font-size: .9375rem; font-weight: 600; }
+.ctl-now { margin: .6rem 0 0; color: var(--ink); font-size: var(--fs-m); font-weight: 600; }
 .ctl-now.is-failing { color: var(--red); }
 @media (max-width: 400px) {
   main > #controls, main > #nerve { padding-inline: .85rem; }
 }
-/* Wide screens: controls beside the result, so both are on screen together. */
+/* Wide screens: the controls beside the nerve and the map, so all three are on screen together.
+   The controls' card is sticky inside a column that runs the height of the nerve and the map. */
 @media (min-width: 1100px) {
-  main { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); column-gap: 0; }
-  main > section { grid-column: 1 / -1; width: 100%; margin-block: 0 2.5rem; }
+  main {
+    display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); column-gap: 1.5rem;
+    max-width: 64rem; margin-inline: auto; padding-inline: 1.5rem; box-sizing: content-box;
+  }
+  /* Reading sections keep a comfortable line length; the instrument (controls, nerve, map) uses the full width. */
+  main > section { grid-column: 1 / -1; width: 100%; max-width: 44rem; margin: 0 auto 2.5rem; }
   main > section:first-child { margin-top: 1rem; }
-  main > #controls, main > #nerve { max-width: none; }
+  header, #sample-banner, footer { max-width: 44rem; }
+  main > :is(#controls, #nerve, #map) { max-width: none; }
   main > #controls {
-    grid-column: 1; align-self: stretch; margin-bottom: 2.5rem; padding: .25rem 1.5rem 1.25rem;
-    border-bottom: 1px solid var(--line); border-right: 0; border-radius: 12px 0 0 12px;
+    grid-column: 1; grid-row: span 2; align-self: stretch; margin: 0 0 2.5rem; padding: 0;
+    background: none; border: 0; box-shadow: none;
+  }
+  #controls > .ctl {
+    position: sticky; top: 1rem; padding: .25rem 1.5rem 1.25rem;
+    background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 1px 3px rgba(31, 42, 54, .08);
   }
   main > #nerve {
-    grid-column: 2; margin-top: 0; padding: .25rem 1.5rem 1.25rem;
-    border-top: 1px solid var(--line); border-left: 1px dashed var(--line); border-radius: 0 12px 12px 0;
+    grid-column: 2; align-self: start; margin: 0 0 1.5rem; padding: .25rem 1.5rem 1.25rem;
+    border: 1px solid var(--line); border-radius: 12px;
   }
-  #controls > .ctl { position: sticky; top: 1rem; }
+  main > #map { grid-column: 2; margin: 0 0 2.5rem; padding-top: 0; border-top: 0; }
 }
 /* Nothing pinned to the screen for readers who ask for less motion. */
 @media (prefers-reduced-motion: reduce) { #controls > .ctl { position: static; } }
+
+/* ---------- Heat-effect switch (js/mechanism.js); panels.css is another component's file ---------- */
+.mech-detail { opacity: 1; color: var(--muted); }
+.mech-explain { margin: .6rem 0 0; color: var(--muted); font-size: var(--fs-s); line-height: 1.45; }
+#mechanism .panel-note { font-size: var(--fs-m); }
+#mechanism .mech-compare { margin-top: .5rem; color: var(--ink); font-weight: 600; }
+
+/* ---------- Quick controls bar (js/dock.js) ---------- */
+.dock {
+  position: fixed; inset: auto 0 0; z-index: 15; padding: .35rem .75rem;
+  background: #fff; border-top: 2px solid var(--slate); box-shadow: 0 -2px 6px rgba(31, 42, 54, .12);
+}
+.dock[hidden] { display: none; }
+.dock-inner {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "status link" "btns btns";
+  align-items: center; gap: .2rem .75rem; max-width: 64rem; margin-inline: auto;
+}
+.dock-status { grid-area: status; margin: 0; color: var(--ink); font-size: var(--fs-s); font-weight: 700; font-variant-numeric: tabular-nums; }
+.dock-status.is-failing { color: var(--red); }
+.dock-status.is-failing::before { content: "✕ "; content: "✕ " / ""; }
+.dock-status.is-arriving::before { content: "✓ "; content: "✓ " / ""; }
+.dock-link {
+  grid-area: link; display: inline-flex; align-items: center; min-height: 44px; padding: 0 .25rem;
+  color: var(--slate); font-size: var(--fs-s); font-weight: 600;
+}
+.dock-btns { grid-area: btns; display: flex; gap: .35rem; min-width: 0; }
+.dock-btn {
+  flex: 1 1 auto; min-height: 44px; min-width: 44px; padding: .25rem .35rem; border: 1.5px solid var(--slate); border-radius: 8px;
+  background: #fff; color: var(--slate); font: inherit; font-size: var(--fs-s); font-weight: 600; line-height: 1.15; cursor: pointer;
+}
+.dock-btn:hover { background: var(--band); }
+.dock-btn[aria-disabled="true"] { border-style: dashed; border-color: var(--line); color: var(--muted); cursor: not-allowed; }
+.dock-btn:focus-visible, .dock-link:focus-visible { outline: 3px solid var(--slate); outline-offset: 2px; }
+html:has(.dock:not([hidden])) { scroll-padding-bottom: 7rem; } /* focused controls stay clear of the bar */
+@media (min-width: 720px) {
+  .dock-inner { grid-template-columns: auto 1fr auto; grid-template-areas: "status btns link"; }
+  .dock-btns { justify-content: flex-end; }
+  .dock-btn { flex: 0 0 auto; }
+}
+@media print { .dock { display: none; } }
+@media (forced-colors: active) { .dock { border-top-color: CanvasText; } .dock-btn { border-color: ButtonText; } }

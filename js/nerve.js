@@ -21,6 +21,9 @@ export async function mount(element, store) {
       <button type="button" class="nv-btn nv-retry" hidden>Try again</button>
       <div class="nv-body" hidden>
         <p class="nv-settings"></p>
+        <p class="nv-key"><span class="nv-key-item"><span class="nv-swatch nv-swatch-now" aria-hidden="true"></span>dark: now</span>
+          <span class="nv-key-item"><span class="nv-swatch nv-swatch-peak" aria-hidden="true"></span>pale: highest so far</span>
+          <span class="nv-key-item nv-key-prev" hidden><span class="nv-swatch-prev" aria-hidden="true">▬</span> <span class="nv-key-prev-text"></span></span></p>
         <div class="nv-figure"><svg aria-hidden="true" focusable="false"></svg></div>
         <div class="nv-player">
           <button type="button" class="nv-btn nv-play">Send signal again</button>
@@ -41,7 +44,7 @@ export async function mount(element, store) {
     root: $('.nv'), result: $('.nv-result'), outcome: $('.nv-outcome'), change: $('.nv-change'), live: $('.nv-live'),
     retry: $('.nv-retry'), body: $('.nv-body'), settings: $('.nv-settings'), figure: $('.nv-figure'), svg: $('svg'),
     play: $('.nv-play'), time: $('#nv-time'), clock: $('output'), caption: $('.nv-caption'), rows: $('tbody'),
-    bar: $('.nv-bar'),
+    bar: $('.nv-bar'), keyPrev: $('.nv-key-prev'), keyPrevText: $('.nv-key-prev-text'),
   };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const cache = new Map();    // path -> trace file, least recently used first
@@ -61,9 +64,12 @@ export async function mount(element, store) {
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 
-  function setOutcome(outcome, change = '') {
+  // arrives: true / false once the result is shown, null while loading or travelling (no spoiler).
+  function setOutcome(outcome, change = '', arrives = null) {
     ui.outcome.textContent = ui.bar.textContent = outcome;
     ui.change.textContent = change;
+    ui.result.classList.toggle('is-failing', arrives === false);
+    ui.result.classList.toggle('is-arriving', arrives === true);
   }
 
   function getFile(path) {
@@ -85,7 +91,10 @@ export async function mount(element, store) {
   }
 
   // Fetch the next and previous damage levels while the page is idle, so the next slider step is instant.
+  // Not on a data-saving or very slow connection.
   function prefetchNeighbours(mech, k, loss) {
+    const net = navigator.connection;
+    if (net?.saveData || ['2g', 'slow-2g'].includes(net?.effectiveType)) return;
     const xs = [...index.loss_pct].sort((x, y) => x - y), i = xs.indexOf(loss);
     const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
     idle(() => [xs[i - 1], xs[i + 1]].filter((l) => l != null)
@@ -163,6 +172,11 @@ export async function mount(element, store) {
     ui.body.hidden = false;
     const times = file.time_ms;
     const starts = run.v_mv.map((row) => row[0]).sort((a, b) => a - b);
+    // Before and after: when only the temperature changed, keep the last run's peak at each node in view.
+    const b = previous;
+    const compare = b && b.at.loss === at.loss && b.at.k === at.k && b.at.state.mechanism === at.state.mechanism
+      && b.run.v_mv.length === run.v_mv.length && Math.abs(b.at.temp - at.temp) > 1e-9;
+    const lossChanged = !b || b.at.loss !== at.loss;
     view = {
       file, run, at, times,
       damaged: new Set(at.loss === 0 ? [] : file.damaged_nodes), // nothing stripped, nothing damaged
@@ -172,7 +186,10 @@ export async function mount(element, store) {
       peakSoFar: run.v_mv.map((row) => { let m = -Infinity; return row.map((v) => (m = Math.max(m, v))); }),
       outcome: outcomeText(run),
       change: changeText(previous, at, run),
+      before: compare ? { temp: b.at.temp, peaks: b.run.v_mv.map((row) => Math.max(...row)) } : null,
     };
+    ui.keyPrev.hidden = !compare;
+    ui.keyPrevText.textContent = compare ? `peak at ${degrees(b.at.temp)}` : '';
     const { state, loss, k, temp } = at;
     const shown = [
       `nerve at ${degrees(temp)}`,
@@ -185,15 +202,16 @@ export async function mount(element, store) {
     }
     const exact = loss === state.lossPct && k === state.kBlockPct && Math.abs(temp - state.tempC) < 1e-9;
     ui.settings.textContent = `${exact ? 'Shown' : 'Nearest computed result'}: ${shown.join(', ')}.`;
+    ui.settings.classList.toggle('is-exact', exact); // on a phone the exact line repeats the controls' status line
 
     const span = times.at(-1) - times[0];
     view.msPerSecond = Math.max(1000 / SLOWDOWN, span / MAX_PLAY_S);
     const slowed = Number((1000 / view.msPerSecond).toPrecision(2)).toLocaleString('en');
     const outside = run.v_mv.some((row) => row.some((v) => v < SCALE_MV[0] || v > SCALE_MV[1]));
     ui.caption.textContent = [
-      'Bars show the voltage at each node: dark is now, pale is the highest so far.',
+      'Bars show the voltage at each node.',
       reduced.matches ? '' : `Slowed about ${slowed} times.`,
-      'The fiber is not drawn to scale. Bare gaps are widened and not in proportion; use the percentage above.',
+      'The fiber is not drawn to scale and the nodes are widened, but the red bare axon is in proportion to the share stripped.',
       outside ? 'Some voltages go past the ends of the scale.' : '',
       file.meta?.fixture ? 'Sample data, not model results.' : 'Computed in advance for one simplified fiber.',
     ].filter(Boolean).join(' ');
@@ -224,7 +242,9 @@ export async function mount(element, store) {
     const mine = view;
     sayTimer = setTimeout(() => {
       previous = { at, run };
-      if (touched) ui.live.textContent = `Nerve at ${degrees(temp)}: ${mine.outcome} ${mine.change}`;
+      if (!touched || quiet()) return;
+      const where = lossChanged ? `Nerve, ${tidy(loss)}% stripped, at ${degrees(temp)}` : `Nerve at ${degrees(temp)}`;
+      ui.live.textContent = `${where}: ${mine.outcome} ${mine.change}`.trim();
     }, SAY_DELAY_MS);
   }
 
@@ -235,9 +255,14 @@ export async function mount(element, store) {
     reveal();
   }
 
+  // Someone else is speaking: the map announces its own point, and the challenges set data-ch-speaking.
+  function quiet() {
+    return !!document.activeElement?.closest?.('.map-svg') || document.body.dataset.chSpeaking === '1';
+  }
+
   function reveal() {
     revealed = true;
-    setOutcome(view.outcome, view.change);
+    setOutcome(view.outcome, view.change, view.run.arrives);
     ui.figure.classList.add('is-revealed');
   }
 
@@ -331,8 +356,13 @@ export async function mount(element, store) {
     for (let i = 0; i < nodes.length - 1; i++) {
       const isHurt = damaged.has(nodes[i]) && damaged.has(nodes[i + 1]);
       const full = pitch - 2 * nodeGap;
-      const strip = isHurt && at.loss > 0 ? Math.min(full * 0.45, 2 + full * at.loss / 200) : 0;
-      if (strip) parts.push(el('line', { class: 'nv-bare', x1: x(i), x2: x(i + 1), y1: fiberY, y2: fiberY }));
+      // Half the stripped share at each end, in proportion (at least 1 px so a small loss stays visible).
+      const strip = isHurt && at.loss > 0 ? Math.min(full * 0.45, Math.max(1, full * at.loss / 200)) : 0;
+      if (strip) {
+        const a = x(i) + nodeGap, z = x(i + 1) - nodeGap;
+        parts.push(el('line', { class: 'nv-bare', x1: a, x2: a + strip, y1: fiberY, y2: fiberY }));
+        parts.push(el('line', { class: 'nv-bare', x1: z - strip, x2: z, y1: fiberY, y2: fiberY }));
+      }
       parts.push(el('rect', {
         class: isHurt ? 'nv-sleeve is-hurt' : 'nv-sleeve',
         x: x(i) + nodeGap + strip, y: fiberY - 7, width: full - 2 * strip, height: 14, rx: Math.min(5, full / 4),
@@ -350,6 +380,12 @@ export async function mount(element, store) {
       if (!small || ends) parts.push(el('text', { x: x(i), y: fiberY + 26 * u, 'text-anchor': 'middle' }, n));
       return { peak, now };
     });
+    if (view.before) {
+      view.before.peaks.forEach((mv, i) => {
+        const y = view.y(Math.max(view.rest, mv));
+        parts.push(el('line', { class: 'nv-prev', x1: x(i) - barW / 2 - 2, x2: x(i) + barW / 2 + 2, y1: y, y2: y }));
+      });
+    }
     parts.push(el('text', { x: x(0), y: fiberY + 41 * u, 'text-anchor': 'middle' }, 'Start'));
     parts.push(el('text', { x: right + 12, y: fiberY + 41 * u, 'text-anchor': 'end' }, 'End'));
 
@@ -428,7 +464,7 @@ function changeText(before, at, run) {
   const a = before.at;
   if (a.loss !== at.loss || a.k !== at.k || a.state.mechanism !== at.state.mechanism) return '';
   const d = Number((at.temp - a.temp).toFixed(3));
-  const lead = `${Math.abs(d)} °C ${d > 0 ? 'warmer' : 'cooler'} than before, and the signal`;
+  const lead = `${Math.abs(d)}\u00a0°C ${d > 0 ? 'warmer' : 'cooler'} than before, and the signal`;
   return run.arrives ? `${lead} gets through. Heat injures nothing in this model.` : `${lead} no longer gets through.`;
 }
 
@@ -458,7 +494,7 @@ function tidy(x) {
 
 function degrees(temp) {
   const c = tidy(temp);
-  return `${Number.isInteger(c) ? c.toFixed(1) : c} °C`;
+  return `${Number.isInteger(c) ? c.toFixed(1) : c}\u00a0°C`;
 }
 
 function setBar(rect, from, to) {

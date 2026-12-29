@@ -1,3 +1,4 @@
+import { getJSON } from './data.js';
 // Sliders for myelin loss, temperature and potassium-channel block.
 // Every position comes from data/traces/index.json; nothing about the grid is assumed here.
 
@@ -23,9 +24,7 @@ export async function mount(element, store) {
     status.hidden = false;
     status.textContent = 'Loading the controls…';
     try {
-      const res = await fetch('data/traces/index.json', { cache: 'no-cache' });
-      if (!res.ok) throw new Error(`index.json: HTTP ${res.status}`);
-      const index = await res.json();
+      const index = await getJSON('data/traces/index.json');
       for (const key of ['loss_pct', 'temps_c', 'k_block_pct']) {
         if (!Array.isArray(index[key]) || !index[key].length) throw new Error(`index.json: no ${key}`);
       }
@@ -54,7 +53,7 @@ function build(grid, index, store) {
   const tidy = (x) => Number(x.toFixed(2));
   const places = (t) => (String(tidy(t)).split('.')[1] || '').length;
   const decimals = Math.max(1, ...temps.map(places));
-  const degrees = (t) => `${tidy(t).toFixed(Math.max(decimals, places(t)))} °C`;
+  const degrees = (t) => `${tidy(t).toFixed(Math.max(decimals, places(t)))}\u00a0°C`;
 
   grid.replaceChildren();
   // Temperature comes last so that on a phone it sits right above the outcome and the drawing.
@@ -62,17 +61,18 @@ function build(grid, index, store) {
     slider({
       id: 'ctl-loss', key: 'lossPct', stops: ascending(index.loss_pct), label: 'Myelin stripped',
       show: (x) => `${tidy(x)}%`, say: (x) => `${tidy(x)} percent of each damaged segment`,
-      note: 'Share of each damaged segment.',
+      note: 'Share of each damaged segment\'s length, peeled back from both ends next to the nodes, leaving bare axon.',
     }),
     slider({
       id: 'ctl-k', key: 'kBlockPct', stops: ascending(index.k_block_pct), label: 'Potassium channels blocked',
       show: (x) => (x === 0 ? 'None' : `${tidy(x)}%`), say: (x) => (x === 0 ? 'None' : `${tidy(x)} percent of channels`),
-      note: 'Blocking some potassium channels makes each pulse last longer. A share of channels, not a drug dose.',
+      note: 'Potassium channels help reset the nerve after each signal. Blocking some makes each pulse last longer. A share of channels, not a drug dose.',
     }),
     slider({
       id: 'ctl-temp', key: 'tempC', stops: temps, label: 'Nerve temperature',
       show: degrees, say: (t) => degrees(t).replace('°C', 'degrees Celsius'),
-      mark: { at: BODY_TEMP_C, text: `${BODY_TEMP_C} °C, typical body temperature` },
+      // On a phone the note is folded into the mark's label (extra), to save a line.
+      mark: { at: BODY_TEMP_C, text: `${BODY_TEMP_C}\u00a0°C body temperature`, extra: ' · nerve, not water' },
       note: 'Temperature of the nerve itself, not of the water.',
     }),
   ];
@@ -80,7 +80,7 @@ function build(grid, index, store) {
   // One-degree buttons. aria-disabled (not disabled) so keyboard focus is not lost at the range ends.
   const steps = document.createElement('div');
   steps.className = 'ctl-steps';
-  const buttons = [[-1, 'Cool 1 °C'], [1, 'Warm 1 °C']].map(([delta, text]) => {
+  const buttons = [[-1, 'Cool 1\u00a0°C'], [1, 'Warm 1\u00a0°C']].map(([delta, text]) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'nv-btn';
@@ -137,6 +137,13 @@ function build(grid, index, store) {
       m.style.setProperty('--thumb', `${THUMB_PX}px`);
       const t = document.createElement('span');
       t.textContent = mark.text;
+      if (mark.extra) {
+        const x = document.createElement('span');
+        x.className = 'ctl-mark-extra';
+        x.setAttribute('aria-hidden', 'true'); // the full note is still in the description
+        x.textContent = mark.extra;
+        t.append(x);
+      }
       m.append(t);
       root.append(m);
       described.push(m.id);
@@ -178,7 +185,7 @@ async function failureMapJudge() {
   try {
     const [{ findCurve, outcome }, map] = await Promise.all([
       import('./map.js'),
-      fetch('data/failure_map.json').then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
+      getJSON('data/failure_map.json'),
     ]);
     const losses = [...map.loss_pct].sort((a, b) => a - b);
     return (state) => {
