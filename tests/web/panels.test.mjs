@@ -18,3 +18,8 @@ test('valueAtLoss nearest, ties lower, nulls and range', () => {
 test('summary names a non-baseline reference case', () => {
   assert.match(summary([{id:'x',label:'Case X',loss_at_37_5c:10},{id:'y',label:'Y',loss_at_37_5c:12}]), /first case, "Case X"/);
 });
+import { readFile } from 'node:fs/promises';
+test('"Which heat effect?" is a heading inside the legend, so heading navigation finds it', async () => {
+  const src = await readFile(new URL('../../web/js/mechanism.js', import.meta.url), 'utf8');
+  assert.match(src, /<legend[^>]*>\s*<h2[^>]*>Which heat effect\?<\/h2>\s*<\/legend>/);
+});
