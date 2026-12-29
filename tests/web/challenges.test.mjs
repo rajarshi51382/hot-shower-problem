@@ -9,6 +9,16 @@ const rj = async f => JSON.parse(await readFile(new URL(`data/${f}`, WEB), 'utf8
 const baseMap = await rj('failure_map.json');
 const index = await rj('traces/index.json');
 const k0 = Math.min(...index.k_block_pct);
+// The tests below that inject trace files or edit thresholds exercise the fallback path (no arrives grid).
+// With a grid, the grid decides (tests/web/grid.test.mjs covers that), so they use a copy without one;
+// otherwise they would fail on valid final data that includes the grid.
+const noGrid = (m) => {
+  const c = structuredClone(m);
+  delete c.temps_c;
+  for (const curve of c.curves) delete curve.arrives;
+  return c;
+};
+const fallbackMap = noGrid(baseMap);
 
 test('one-degree losses come from the data and satisfy the rule', () => {
   const map = C.withTraces(baseMap);
@@ -19,8 +29,8 @@ test('one-degree losses come from the data and satisfy the rule', () => {
   }
 });
 
-test('trace results take priority over the threshold (fail, recover, fail again)', async () => {
-  const map = C.withTraces(baseMap);
+test('without a grid, trace results take priority over the threshold (fail, recover, fail again)', async () => {
+  const map = C.withTraces(fallbackMap);
   const loss = C.rescueCandidates(map, index)[0];
   const key = C.traceKey('all', k0, loss);
   const trace = await rj(`traces/${key}.json`);
@@ -53,8 +63,8 @@ test('rescue start fails, and options match the data', () => {
   assert.equal(o.cooling, index.temps_c.some(t => t < s.tempC && C.arrivesAt(map, s.mechanism, s.kBlockPct, s.lossPct, t)));
 });
 
-test('rescue options report one-way and no-way cases', () => {
-  const map = C.withTraces(baseMap);
+test('without a grid, rescue options report one-way and no-way cases', () => {
+  const map = C.withTraces(fallbackMap);
   const s = C.rescueStart(map, index);
   const fails = k => ({ runs: index.temps_c.map(t => ({ temp_c: t, arrives: false })) });
   // potassium block never helps: only cooling works
@@ -69,14 +79,24 @@ test('rescue options report one-way and no-way cases', () => {
 
 test('rescue start is null when nothing ever fails', () => {
   const m = structuredClone(baseMap);
-  for (const c of m.curves) { c.status = c.status.map(() => 'conducts_to_max'); c.failure_temp_c = c.failure_temp_c.map(() => null); }
+  for (const c of m.curves) {
+    c.status = c.status.map(() => 'conducts_to_max');
+    c.failure_temp_c = c.failure_temp_c.map(() => null);
+    if (c.arrives) c.arrives = c.arrives.map((row) => row.map(() => true)); // keep a grid, if any, consistent
+  }
   const map = C.withTraces(m);
   assert.equal(C.rescueStart(map, index), null);
   assert.deepEqual(C.oneDegreeLosses(map, index, 'all', k0), []);
 });
 
 test('mechanism comparison uses bounds and ties', () => {
-  const r = C.compareMechanisms(baseMap, 0, 12);
+  // Settings come from the data, so the final grid cannot break this for the wrong reason.
+  const damaged = index.loss_pct.filter((l) => l > 0);
+  const mid = damaged[damaged.length >> 1] ?? index.loss_pct[0];
+  const r = C.compareMechanisms(baseMap, k0, mid);
   assert.ok(['na_inactivation', 'k_channels', 'same'].includes(r.winner));
-  assert.equal(C.compareMechanisms(baseMap, 0, 0).winner, 'same'); // both conduct to max in sample data
+  // A loss where both single heat effects conduct to the top of the range must be a tie.
+  const status = (m, l) => baseMap.curves.find((c) => c.mechanism === m && c.k_block_pct === k0)?.status[baseMap.loss_pct.indexOf(l)];
+  const bothConduct = index.loss_pct.find((l) => status('na_inactivation', l) === 'conducts_to_max' && status('k_channels', l) === 'conducts_to_max');
+  if (bothConduct !== undefined) assert.equal(C.compareMechanisms(baseMap, k0, bothConduct).winner, 'same');
 });
