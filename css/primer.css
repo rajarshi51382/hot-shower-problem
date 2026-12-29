@@ -1,18 +1,9 @@
-/* Primer (T20). All rules are scoped under .primer so they cannot affect other components. */
+/* Primer (T20). Colors come from base.css. All rules are scoped under .primer so they cannot affect other components. */
 .primer {
-  --p-slate: #34495e;
-  --p-red: #b03a2e;
-  --p-bg: #fdfcfa;
-  --p-line: #c9cfd4;
-  box-sizing: border-box;
   max-width: 44rem;
   margin: 0 auto;
-  padding: 1rem;
-  background: var(--p-bg);
-  color: var(--p-slate);
   line-height: 1.5;
 }
-.primer [hidden] { display: none; }
 .primer-heading { margin: 0 0 0.75rem; font-size: 1.5rem; line-height: 1.2; }
 .primer-count { margin: 0; font-size: 0.875rem; }
 .primer-title { margin: 0.125rem 0 0.375rem; font-size: 1.125rem; }
@@ -21,37 +12,37 @@
 .primer-text { min-height: 13.5rem; }
 @media (min-width: 40rem) { .primer-text { min-height: 9rem; } }
 
-.primer-figure { margin: 0.75rem 0; padding: 0.5rem; border: 1px solid var(--p-line); border-radius: 6px; background: #fff; }
+.primer-figure { margin: 0.75rem 0; padding: 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
 .primer-svg { display: block; width: 100%; height: auto; }
 .primer-key, .primer-note { margin: 0.25rem 0 0; font-size: 0.875rem; }
 .primer-note { font-style: italic; }
 
-.primer-axon { fill: #dfe4e8; stroke: var(--p-slate); stroke-width: 1; }
-.primer-myelin { fill: var(--p-slate); }
-.primer-myelin-damaged { fill: #fff; stroke: var(--p-red); stroke-width: 1.5; stroke-dasharray: 3 2; }
-.primer-gap { fill: #fff; stroke: var(--p-slate); stroke-width: 1.5; }
-.primer-gap-lit { fill: var(--p-slate); }
+.primer-axon { fill: #dfe4e8; stroke: var(--slate); stroke-width: 1; }
+.primer-myelin { fill: var(--slate); }
+.primer-myelin-damaged { fill: #fff; stroke: var(--red); stroke-width: 1.5; stroke-dasharray: 3 2; }
+.primer-gap { fill: #fff; stroke: var(--slate); stroke-width: 1.5; }
+.primer-gap-lit { fill: var(--slate); }
 .primer-slot { fill: #f1f3f4; }
-.primer-bar { fill: var(--p-slate); }
-.primer-bar-short { fill: #fff; stroke: var(--p-red); stroke-width: 2; }
-.primer-needed { stroke: var(--p-red); stroke-width: 1.5; stroke-dasharray: 5 4; }
-.primer-mark { fill: var(--p-red); font-size: 12px; font-weight: 700; }
+.primer-bar { fill: var(--slate); }
+.primer-bar-short { fill: #fff; stroke: var(--red); stroke-width: 2; }
+.primer-needed { stroke: var(--red); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.primer-mark { fill: var(--red); font-size: 12px; font-weight: 700; }
 
 .primer-status { min-height: 1.5em; margin: 0 0 0.75rem; font-weight: 700; }
-.primer-status-fail { color: var(--p-red); }
+.primer-status-fail { color: var(--red); }
 
 .primer-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem; }
 .primer-button {
   min-height: 44px;
   padding: 0.5rem 1rem;
-  border: 1px solid var(--p-slate);
+  border: 1px solid var(--slate);
   border-radius: 6px;
   background: #fff;
-  color: var(--p-slate);
+  color: var(--slate);
   font: inherit;
   cursor: pointer;
 }
-.primer-button-main, .primer-button[aria-pressed="true"] { background: var(--p-slate); color: #fff; }
+.primer-button-main, .primer-button[aria-pressed="true"] { background: var(--slate); color: #fff; }
 .primer-button[aria-pressed="true"] { text-decoration: underline; }
-.primer-button[aria-disabled="true"] { background: #fff; border-color: var(--p-line); color: #66727d; cursor: default; }
-.primer-button:focus-visible { outline: 3px solid var(--p-red); outline-offset: 2px; }
+.primer-button[aria-disabled="true"] { background: #fff; border-color: var(--line); color: var(--muted); cursor: default; }
+.primer-button:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
