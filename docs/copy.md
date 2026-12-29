@@ -20,7 +20,7 @@ For T7, T8, T9 and T12. Reference numbers match `docs/references.md`.
 
 > **This is a teaching model, not medical advice.** It cannot tell you what temperature is safe for you or how you would respond to a treatment. Heat-related worsening is not usually due to new MS damage, and it should settle within a few hours of cooling down [23]. If symptoms last longer, are new, or come with signs of infection, contact your care team.
 >
-> **Heat can still be dangerous.** Sudden weakness or blurred vision in hot water can cause falls, burns or drowning [6]. Do not use heat to test your symptoms.
+> **Heat can still be dangerous.** Symptoms can worsen quickly in a hot bath. People have needed support to prevent drowning, and one fatal scalding has been reported [6]. Do not use heat to test your symptoms.
 
 ## Interactive nerve
 
