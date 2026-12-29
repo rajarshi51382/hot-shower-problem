@@ -1,0 +1,20 @@
+[project]
+name = "hotshower"
+version = "0.1.0"
+description = "Heat block in a demyelinated nerve fiber: model and precomputed site data"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "numba>=0.60"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-xdist>=3"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["hotshower*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
