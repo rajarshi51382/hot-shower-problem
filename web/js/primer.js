@@ -1,0 +1,226 @@
+// Primer (T20): how a nerve signal travels, and what myelin does.
+// Everything drawn here is a hand-made schematic, NOT model output. The bar heights in SCENES
+// are chosen to explain the idea; they are not measurements and must not be quoted as results.
+// The component is self-contained: it does not read or change the shared store.
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+export const STOPS = 7;
+export const DAMAGED = [2, 3, 4]; // gap indexes whose neighboring myelin is stripped
+export const NEEDED = 0.4; // push needed to set off the next stop (drawing units, 0 to 1)
+
+const full = Array(STOPS).fill(0.9);
+
+export const SCENES = {
+  rest: { myelin: "none", push: null, stepMs: 0 },
+  bare: { myelin: "none", push: full, stepMs: 420 },
+  wrapped: { myelin: "full", push: full, stepMs: 150 },
+  damaged: { myelin: "stripped", push: [0.9, 0.9, 0.7, 0.56, 0.5, 0.8, 0.9], stepMs: 210 },
+  damagedWarm: { myelin: "stripped", push: [0.8, 0.8, 0.55, 0.42, 0.28, 0, 0], stepMs: 210 },
+};
+
+export const STEPS = [
+  {
+    title: "A nerve fiber at rest",
+    body: "A nerve fiber is a long, thin cable. Its inside is slightly negative compared with the outside. Tiny gates in its wall, called channels, are mostly shut and waiting.",
+    scene: "rest",
+  },
+  {
+    title: "A signal is a chain reaction",
+    body: "When sodium gates open, charge rushes in and makes a brief electrical pulse. That pulse pushes the next patch of fiber until its gates open too. Potassium gates then help each patch reset. In a fiber with no wrapping, the signal has to go patch by patch, which is slow.",
+    scene: "bare",
+  },
+  {
+    title: "Myelin speeds it up",
+    body: "Myelin is a fatty wrapping around the fiber. It cuts down leaks, so the push carries much farther. The signal is renewed only at the small gaps between wrapped sections, so it moves much faster.",
+    scene: "wrapped",
+  },
+  {
+    title: "Losing myelin uses up the spare push",
+    body: "In multiple sclerosis, the immune system damages myelin. Charge leaks out through the bare stretches, so less push reaches the next gap. The signal can still arrive, but with little to spare.",
+    scene: "damaged",
+  },
+  {
+    title: "Warmth can tip the balance",
+    body: "Warm channels open and shut faster, so each pulse is shorter and gives less push. A healthy fiber has plenty to spare. A damaged one may not, and the signal can stop. Cool the fiber and the signal can get through again: a stopped signal does not have to mean new injury.",
+    scene: "damagedWarm",
+    temperature: true,
+  },
+];
+
+// Index of the last stop the signal sets off, or -1 if it never starts.
+export function lastStop(push) {
+  if (!push) return -1;
+  const failed = push.findIndex((p) => p < NEEDED);
+  return failed === -1 ? push.length - 1 : failed - 1;
+}
+
+export function arrives(push) {
+  return !!push && lastStop(push) === push.length - 1;
+}
+
+export function sceneFor(stepIndex, warm = true) {
+  const step = STEPS[stepIndex];
+  return step.temperature && !warm ? "damaged" : step.scene;
+}
+
+export function outcomeText(sceneName) {
+  const { push } = SCENES[sceneName];
+  if (!push) return "No signal yet: the fiber is waiting.";
+  if (arrives(push)) return "The signal arrives.";
+  return `The signal fails: too little push reaches gap ${lastStop(push) + 2} of ${STOPS}.`;
+}
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  node.append(...children);
+  return node;
+}
+
+function svg(tag, attrs = {}, text) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text) node.textContent = text;
+  return node;
+}
+
+const W = 360;
+const X0 = 24;
+const GAP = (W - 2 * X0) / (STOPS - 1);
+const BASE = 92; // bottom of the bars
+const BAR = 64; // height of a full bar
+const FIBER = 122;
+const x = (i) => X0 + i * GAP;
+
+function drawFiber(sceneName, reached) {
+  const { myelin, push } = SCENES[sceneName];
+  const g = svg("g");
+  g.append(svg("rect", { class: "primer-axon", x: 6, y: FIBER - 5, width: W - 12, height: 10, rx: 5 }));
+
+  if (myelin !== "none") {
+    for (let i = 0; i < STOPS - 1; i++) {
+      // Damage strips both ends of a section, leaving a short piece in the middle.
+      const stripped = myelin === "stripped" && DAMAGED.includes(i + 1);
+      const inset = stripped ? 17 : 6;
+      g.append(svg("rect", {
+        class: stripped ? "primer-myelin primer-myelin-damaged" : "primer-myelin",
+        x: x(i) + inset, y: FIBER - 13, width: GAP - 2 * inset, height: 26, rx: 7,
+      }));
+    }
+  }
+
+  if (push) {
+    const y = BASE - NEEDED * BAR;
+    for (let i = 0; i < STOPS; i++) {
+      g.append(svg("rect", { class: "primer-slot", x: x(i) - 7, y: BASE - BAR, width: 14, height: BAR, rx: 2 }));
+    }
+    g.append(svg("line", { class: "primer-needed", x1: 6, x2: W - 6, y1: y, y2: y }));
+    push.forEach((p, i) => {
+      if (i > reached || p <= 0) return;
+      const ok = p >= NEEDED;
+      g.append(svg("rect", {
+        class: ok ? "primer-bar" : "primer-bar primer-bar-short",
+        x: x(i) - 7, y: BASE - p * BAR, width: 14, height: p * BAR, rx: 2,
+      }));
+      if (!ok) g.append(svg("text", { class: "primer-mark", x: x(i), y: BASE - BAR - 6, "text-anchor": "middle" }, "stops"));
+    });
+  }
+
+  for (let i = 0; i < STOPS; i++) {
+    const lit = push && i <= reached && push[i] >= NEEDED;
+    g.append(svg("circle", { class: lit ? "primer-gap primer-gap-lit" : "primer-gap", cx: x(i), cy: FIBER, r: lit ? 6 : 4 }));
+  }
+  return g;
+}
+
+let nextId = 0;
+
+export function mount(element, _store) {
+  const uid = `primer-${++nextId}`;
+  const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+  let step = 0;
+  let warm = true;
+  let timer = null;
+
+  const heading = el("h2", { id: `${uid}-title`, class: "primer-heading" }, "How a nerve signal travels");
+  const count = el("p", { class: "primer-count" });
+  const title = el("h3", { class: "primer-title" });
+  const body = el("p", { class: "primer-body" });
+  const text = el("div", { class: "primer-text", "aria-live": "polite", "aria-atomic": "true" }, count, title, body);
+
+  const picture = svg("svg", { class: "primer-svg", viewBox: `0 0 ${W} 142`, role: "img" });
+  const key = el("p", { class: "primer-key" },
+    "Bars show the push reaching each point. The dashed line is the push needed to keep going.");
+  const note = el("p", { class: "primer-note" },
+    "This is a simplified drawing, not a result from our model.");
+  const status = el("p", { class: "primer-status", role: "status" });
+
+  const cooler = el("button", { type: "button", class: "primer-button" }, "Cooler");
+  const warmer = el("button", { type: "button", class: "primer-button" }, "Warmer");
+  const temps = el("div", { class: "primer-row", role: "group", "aria-label": "Temperature of the damaged fiber" }, cooler, warmer);
+
+  const back = el("button", { type: "button", class: "primer-button" }, "Back");
+  const replay = el("button", { type: "button", class: "primer-button" }, "Send a signal");
+  const next = el("button", { type: "button", class: "primer-button primer-button-main" }, "Next");
+  const nav = el("div", { class: "primer-row" }, back, replay, next);
+
+  const root = el("div", { class: "primer", role: "group", "aria-labelledby": `${uid}-title` },
+    heading, text, el("div", { class: "primer-figure" }, picture, key, note), status, temps, nav);
+  element.replaceChildren(root);
+
+  function draw(sceneName, reached, done) {
+    picture.replaceChildren(drawFiber(sceneName, reached));
+    const { push } = SCENES[sceneName];
+    const words = done ? outcomeText(sceneName) : "The signal is travelling.";
+    picture.setAttribute("aria-label", `Drawing of a nerve fiber. ${words}`);
+    // Announce the outcome only, so a screen reader is not interrupted mid-animation.
+    status.textContent = done ? words : "";
+    status.classList.toggle("primer-status-fail", done && !!push && !arrives(push));
+  }
+
+  function play() {
+    clearTimeout(timer);
+    const sceneName = sceneFor(step, warm);
+    const { push, stepMs } = SCENES[sceneName];
+    // Include the first stop that falls short, so the reader sees where the push runs out.
+    const end = push ? Math.min(lastStop(push) + 1, STOPS - 1) : -1;
+    if (!push || reduced?.matches) return draw(sceneName, end, true);
+    let i = 0;
+    (function tick() {
+      draw(sceneName, i, i >= end);
+      if (i++ < end) timer = setTimeout(tick, stepMs);
+    })();
+  }
+
+  function render() {
+    const s = STEPS[step];
+    count.textContent = `Step ${step + 1} of ${STEPS.length}`;
+    title.textContent = s.title;
+    body.textContent = s.body;
+    key.hidden = replay.hidden = !SCENES[s.scene].push;
+    temps.hidden = !s.temperature;
+    cooler.setAttribute("aria-pressed", String(!warm));
+    warmer.setAttribute("aria-pressed", String(warm));
+    // aria-disabled keeps keyboard focus on the button at either end.
+    back.setAttribute("aria-disabled", String(step === 0));
+    next.setAttribute("aria-disabled", String(step === STEPS.length - 1));
+    play();
+  }
+
+  function go(to) {
+    if (to < 0 || to >= STEPS.length) return;
+    step = to;
+    warm = true;
+    render();
+  }
+
+  back.addEventListener("click", () => go(step - 1));
+  next.addEventListener("click", () => go(step + 1));
+  replay.addEventListener("click", play);
+  cooler.addEventListener("click", () => { warm = false; render(); });
+  warmer.addEventListener("click", () => { warm = true; render(); });
+
+  render();
+  return () => { clearTimeout(timer); root.remove(); };
+}
