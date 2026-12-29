@@ -1,0 +1,23 @@
+/* theme.css (T19 polish): small, page-wide visual consistency. Loaded last, after layout.css.
+   Only adjusts components' own styles; it adds no behaviour. */
+
+/* One size for every section title (they ranged from 1rem to 1.5em). */
+main > section :is(.story-heading, .primer-heading, .ctl h2, .map-title, .panel-title, .ch-heading) {
+  font-size: 1.375rem; line-height: 1.25; margin: 0 0 .5rem;
+}
+@media (max-width: 400px) {
+  main > section :is(.story-heading, .primer-heading, .ctl h2, .map-title, .panel-title, .ch-heading) { font-size: 1.25rem; }
+}
+
+/* Clear breaks between sections, except the controls and the nerve they drive. */
+main > section:not([hidden]) ~ section:not(#nerve) { padding-top: 2rem; border-top: 1px solid var(--line); }
+
+/* The story is a story: frame it, so it does not run into the primer's own steps below. */
+#story .story { padding: 1rem 1.25rem 1.25rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+#story .story-scene { background: var(--bg); }
+
+/* The nerve: "The nerve" is a small label, and the outcome reads as a result, not a heading. */
+.nv h2 { margin: 1.25rem 0 .35rem; color: var(--muted); font-size: .8125rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.nv-result { min-height: 0; padding: .6rem .9rem; border: 1px solid var(--line); border-left: 4px solid var(--slate); border-radius: 6px; background: #fff; }
+.nv-outcome { font-size: 1.25rem; }
+@media (forced-colors: active) { .nv-result { border-left-color: CanvasText; } }
