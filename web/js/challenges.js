@@ -340,12 +340,12 @@ function whichEffect(map, index, store) {
     done = true;
     const desc = e => (e.bound === 'above' ? `still arrives at ${fmt(e.tempC)} °C, the hottest tested`
       : e.bound === 'below' ? `already fails at ${fmt(e.tempC)} °C, the coolest tested` : `fails at ${fmt(e.tempC)} °C`);
-    const verdict = r.winner === 'same' ? 'about the same'
-      : `heat on ${MECH_NAME[r.winner]} is worse`;
+    const verdict = r.winner === 'same' ? 'in this version of the model, the two are about the same'
+      : `in this version of the model, heat on ${MECH_NAME[r.winner]} is worse`;
     solved(c, document.createTextNode(
       `At ${loss}% stripped, with heat on sodium channels shutting off the nerve ${desc(r.na)}; with heat on potassium channels it ${desc(r.k)}. So ${verdict}. ` +
       `You guessed "${choices.find(x => x.id === guess).label.toLowerCase()}", which was ${guess === r.winner ? 'right' : 'not what this model shows'}. ` +
-      'This is one model\'s answer with these settings, not a settled fact. Try other amounts of damage: the answer can change.'));
+      'This is not a settled fact: scientists still disagree, and other settings could give a different answer. Try other amounts of damage: the answer can change.'));
   };
   return { node: c.node, update: check };
 }

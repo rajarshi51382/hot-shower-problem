@@ -100,3 +100,9 @@ test('mechanism comparison uses bounds and ties', () => {
   const bothConduct = index.loss_pct.find((l) => status('na_inactivation', l) === 'conducts_to_max' && status('k_channels', l) === 'conducts_to_max');
   if (bothConduct !== undefined) assert.equal(C.compareMechanisms(baseMap, k0, bothConduct).winner, 'same');
 });
+
+test('the heat-effect verdict never ranks the two effects without "in this version of the model"', async () => {
+  const src = await readFile(new URL('js/challenges.js', WEB), 'utf8');
+  const verdict = src.slice(src.indexOf('const verdict'), src.indexOf('solved(c', src.indexOf('const verdict')));
+  assert.equal((verdict.match(/in this version of the model/g) || []).length, 2, verdict);
+});
