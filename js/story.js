@@ -24,7 +24,7 @@ export const STEPS = [
   },
   {
     title: 'Her sight blurs',
-    body: 'Her nerve is now one degree warmer, and its signal no longer gets through. When signals fail on the way from the eye, sight can blur. Blurred sight is one example: heat affects people with MS in different ways, and some not at all.',
+    body: 'Her nerve is now one degree warmer, and its signal no longer gets through. When signals slow down or fail on the way from the eye, sight can blur. Blurred sight is one example: heat affects people with MS in different ways, and some not at all.',
     tempC: WARM_C, water: true,
   },
   {
