@@ -1,0 +1,163 @@
+// Sliders for myelin loss, temperature and potassium-channel block.
+// Every position comes from data/traces/index.json; nothing about the grid is assumed here.
+
+const BODY_TEMP_C = 37; // drawn as a reference mark only
+const THUMB_PX = 16;
+
+export async function mount(element, store) {
+  element.innerHTML = `
+    <div class="ctl">
+      <h2 tabindex="-1">Can the signal get through?</h2>
+      <p class="ctl-lead">Myelin insulates a nerve. In this model, where some of it is lost, a little warmth can stop the signal.</p>
+      <div class="ctl-status" role="status">Loading the controls…</div>
+      <button type="button" class="nv-btn ctl-retry" hidden>Try again</button>
+      <div class="ctl-grid" hidden></div>
+    </div>`;
+  const heading = element.querySelector('h2');
+  const status = element.querySelector('.ctl-status');
+  const retry = element.querySelector('.ctl-retry');
+  const grid = element.querySelector('.ctl-grid');
+
+  async function load() {
+    retry.hidden = true;
+    status.hidden = false;
+    status.textContent = 'Loading the controls…';
+    try {
+      const res = await fetch('data/traces/index.json', { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`index.json: HTTP ${res.status}`);
+      const index = await res.json();
+      for (const key of ['loss_pct', 'temps_c', 'k_block_pct']) {
+        if (!Array.isArray(index[key]) || !index[key].length) throw new Error(`index.json: no ${key}`);
+      }
+      build(grid, index, store);
+      status.hidden = true;
+      grid.hidden = false;
+    } catch (err) {
+      console.error('controls:', err);
+      status.textContent = 'The controls could not be loaded.';
+      retry.hidden = false;
+    }
+  }
+  retry.addEventListener('click', async () => {
+    heading.focus(); // the button is about to disappear
+    await load();
+    if (document.activeElement !== heading) return; // the reader has moved on
+    (retry.hidden ? grid.querySelector('input:enabled') : retry)?.focus();
+  });
+  await load();
+}
+
+function build(grid, index, store) {
+  const ascending = (a) => [...a].sort((x, y) => x - y);
+  const temps = ascending(index.temps_c);
+  // Rounded for display only: grids made in floating point hold values such as 37.300000000000061.
+  const tidy = (x) => Number(x.toFixed(2));
+  const places = (t) => (String(tidy(t)).split('.')[1] || '').length;
+  const decimals = Math.max(1, ...temps.map(places));
+  const degrees = (t) => `${tidy(t).toFixed(Math.max(decimals, places(t)))} °C`;
+
+  grid.replaceChildren();
+  // Temperature comes last so that on a phone it sits right above the outcome and the drawing.
+  const sliders = [
+    slider({
+      id: 'ctl-loss', key: 'lossPct', stops: ascending(index.loss_pct), label: 'Myelin stripped',
+      show: (x) => `${tidy(x)}%`, say: (x) => `${tidy(x)} percent of each damaged segment`,
+      note: 'Share of each damaged segment.',
+    }),
+    slider({
+      id: 'ctl-k', key: 'kBlockPct', stops: ascending(index.k_block_pct), label: 'Potassium channels blocked',
+      show: (x) => (x === 0 ? 'None' : `${tidy(x)}%`), say: (x) => (x === 0 ? 'None' : `${tidy(x)} percent of channels`),
+      note: 'A share of channels, not a drug dose.',
+    }),
+    slider({
+      id: 'ctl-temp', key: 'tempC', stops: temps, label: 'Nerve temperature',
+      show: degrees, say: (t) => degrees(t).replace('°C', 'degrees Celsius'),
+      mark: { at: BODY_TEMP_C, text: `${BODY_TEMP_C} °C, typical body temperature` },
+      note: 'Temperature of the nerve itself, not of the water.',
+    }),
+  ];
+
+  // One-degree buttons. aria-disabled (not disabled) so keyboard focus is not lost at the range ends.
+  const steps = document.createElement('div');
+  steps.className = 'ctl-steps';
+  const buttons = [[-1, 'Cool 1 °C'], [1, 'Warm 1 °C']].map(([delta, text]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'nv-btn';
+    b.textContent = text;
+    const target = () => store.get().tempC + delta;
+    b.addEventListener('click', () => {
+      if (b.getAttribute('aria-disabled') === 'true') return;
+      store.set({ tempC: temps[nearest(temps, target())] });
+    });
+    steps.append(b);
+    return () => b.setAttribute('aria-disabled', String(target() < temps[0] - 1e-9 || target() > temps.at(-1) + 1e-9));
+  });
+  sliders.at(-1).root.append(steps);
+
+  function slider({ id, key, stops, label, show, say, note, mark }) {
+    const root = document.createElement('div');
+    root.className = `ctl-item ${id}`;
+    root.innerHTML = `
+      <div class="ctl-head"><label for="${id}"></label><output for="${id}" aria-live="off"></output></div>
+      <input type="range" id="${id}" min="0" step="1">
+      <div class="ctl-ends" aria-hidden="true"><span></span><span></span></div>`;
+    const input = root.querySelector('input');
+    const output = root.querySelector('output');
+    root.querySelector('label').textContent = label;
+    input.max = stops.length - 1;
+    input.disabled = stops.length < 2;
+    const [lo, hi] = root.querySelectorAll('.ctl-ends span');
+    lo.textContent = show(stops[0]);
+    hi.textContent = show(stops.at(-1));
+    const described = [];
+    if (mark && mark.at > stops[0] && mark.at < stops.at(-1)) {
+      const i = stops.findIndex((s) => s >= mark.at);
+      const pos = i - (stops[i] - mark.at) / (stops[i] - stops[i - 1]);
+      const m = document.createElement('div');
+      m.className = 'ctl-mark';
+      m.id = `${id}-mark`;
+      m.style.setProperty('--at', pos / (stops.length - 1));
+      m.style.setProperty('--thumb', `${THUMB_PX}px`);
+      const t = document.createElement('span');
+      t.textContent = mark.text;
+      m.append(t);
+      root.append(m);
+      described.push(m.id);
+    }
+    if (note) {
+      const p = document.createElement('p');
+      p.className = 'ctl-note';
+      p.id = `${id}-note`;
+      p.textContent = note;
+      root.append(p);
+      described.push(p.id);
+    }
+    if (described.length) input.setAttribute('aria-describedby', described.join(' '));
+    input.addEventListener('input', () => store.set({ [key]: stops[Number(input.value)] }));
+    grid.append(root);
+    let shown;
+    return {
+      root,
+      sync(state) {
+        // Another component may set a value between stops: show that value, thumb at the nearest stop.
+        const v = state[key];
+        input.value = nearest(stops, v);
+        if (v === shown) return;
+        shown = v;
+        input.setAttribute('aria-valuetext', say(v));
+        output.textContent = show(v);
+      },
+    };
+  }
+
+  const sync = (state) => { sliders.forEach((s) => s.sync(state)); buttons.forEach((f) => f()); };
+  store.subscribe(sync);
+  sync(store.get());
+}
+
+function nearest(stops, v) {
+  let best = 0;
+  stops.forEach((s, i) => { if (Math.abs(s - v) < Math.abs(stops[best] - v) - 1e-9) best = i; });
+  return best;
+}
