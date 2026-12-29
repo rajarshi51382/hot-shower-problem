@@ -34,7 +34,17 @@ test('the band is described honestly, in words', () => {
   const o = M.outcome(grid, c, 20, 36.5);
   const text = M.describe(o, 36.5, grid);
   assert.match(text, /arrives here, but only just: this nerve first fails at 36\.0 °C/);
-  assert.match(text, /through again before it fails for good/);
+  assert.match(text, /through again; it fails again at 37\.0 °C/);
+});
+
+test('if the signal never fails again, it says so instead of "fails again"', () => {
+  const g = structuredClone(grid);
+  g.curves[0].arrives[1] = [true, true, false, true, true, true]; // fails at 36, then gets through to 37.5
+  const o = M.outcome(g, g.curves[0], 20, 36.5);
+  assert.equal(o.failsAgainAtC, null);
+  const text = M.describe(o, 36.5, g);
+  assert.match(text, /all the way up to 37\.5 °C, the hottest temperature tested/);
+  assert.doesNotMatch(text, /fails again|for good/);
 });
 
 test('without the grid the threshold rule is the fallback', () => {
