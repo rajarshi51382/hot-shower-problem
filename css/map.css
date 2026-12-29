@@ -35,8 +35,8 @@
 
 .map-frame { fill: none; stroke: var(--map-slate); stroke-width: 1; }
 .map-tick { stroke: var(--map-slate); stroke-width: 1; }
-.map-tick-label { fill: var(--map-slate); font-size: 11px; }
-.map-axis-label { fill: var(--map-slate); font-size: 11px; font-weight: 600; }
+.map-tick-label { fill: var(--map-slate); font-size: 12px; }
+.map-axis-label { fill: var(--map-slate); font-size: 12px; font-weight: 600; }
 .map-band { fill: var(--map-band); opacity: .8; }
 
 .map-fail-region { fill: var(--map-red); opacity: .14; }
@@ -44,7 +44,7 @@
 .map-curve-dot { fill: var(--map-red); }
 .map-curve-label { fill: var(--map-red); font-size: 10px; font-weight: 700; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; }
 .map-other polyline { fill: none; stroke: var(--map-slate); stroke-width: 1.2; stroke-dasharray: 4 3; opacity: .7; }
-.map-other-label { fill: var(--map-slate); font-size: 9.5px; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; }
+.map-other-label { fill: var(--map-slate); font-size: 10.5px; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; }
 .map-region-label { font-size: 12px; font-weight: 600; }
 .map-region-fail { fill: var(--map-red); }
 .map-region-ok { fill: var(--map-slate); }
