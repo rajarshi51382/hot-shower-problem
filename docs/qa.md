@@ -7,7 +7,7 @@ Status: **preliminary**. The final pass runs after T12 assembles the site with r
     node tests/e2e/run.mjs                  # whole page; fails on any console error
     node tests/e2e/run.mjs --allow-missing  # while some components are not written yet
 
-Needs Google Chrome (or set `CHROME=/path/to/chrome`); no npm packages. The script serves `web/` itself and runs at 360 × 740 (phone, touch) and 1280 × 800 (laptop). Screenshots and `results.json` go to a temp folder printed at the end.
+Needs Chrome or Edge on macOS, Windows or Linux (or set `CHROME=/path/to/browser`); no npm packages. Before testing anything it checks that the home page returned 200 and has the site title and the expected sections, and stops with a failure otherwise. Checks that cannot run (for example, no map on the page yet) are printed as SKIP, not counted as passes. The script serves `web/` itself and runs at 360 × 740 (phone, touch) and 1280 × 800 (laptop). Screenshots and `results.json` go to a temp folder printed at the end.
 
 | Check | How |
 |---|---|
@@ -40,4 +40,5 @@ Do these on **one phone** and **one laptop** (Done means). Record the device, br
 
 | Date | Build | Device / browser | Result | Notes |
 |---|---|---|---|---|
-| 2026-12-29 | T8, T9, T17 branches on the T1 page, sample data | Headless Chrome 360 px (touch) and 1280 px | 15/15 automated checks pass | Story, primer, controls, nerve and evidence not written yet (run with `--allow-missing`). Not yet on a real phone. |
+| 2026-12-29 | T8, T9, T17 branches on the T1 page, sample data | Headless Chrome 360 px (touch) and 1280 px, macOS | 15/15 automated checks pass |
+| 2026-12-29 | main + PR #3 + unpushed T7 (rajarshi51382) | Edge, Windows | 15/15 after the path fix | Found the Windows 404 / false-pass bug fixed in this PR. | Story, primer, controls, nerve and evidence not written yet (run with `--allow-missing`). Not yet on a real phone. |

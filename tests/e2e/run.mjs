@@ -11,7 +11,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, extname, normalize } from 'node:path';
+import { join, extname, resolve, sep, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const WEB = fileURLToPath(new URL('../../web/', import.meta.url));
@@ -21,18 +21,27 @@ const VIEWPORTS = [
   { name: 'phone-360', width: 360, height: 740, mobile: true, scale: 2 },
   { name: 'laptop-1280', width: 1280, height: 800, mobile: false, scale: 1 },
 ];
+const WIN_ROOTS = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA].filter(Boolean);
 const CHROME_PATHS = [
   process.env.CHROME,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+  '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge',
+  ...WIN_ROOTS.map(r => join(r, 'Google', 'Chrome', 'Application', 'chrome.exe')),
+  ...WIN_ROOTS.map(r => join(r, 'Microsoft', 'Edge', 'Application', 'msedge.exe')),
 ].filter(Boolean);
+// The page must be ours: these are checked before any test runs, so a 404 or error page fails at once.
+const EXPECTED_H1 = /Hot Shower Problem/;
+const EXPECTED_SECTIONS = ['map', 'mechanism', 'sensitivity', 'challenges'];
 
 // ---------- static server (same as python -m http.server, but in-process) ----------
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const server = createServer(async (req, res) => {
-  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
-  const file = join(WEB, path.endsWith('/') ? `${path}index.html` : path);
-  if (!file.startsWith(WEB)) { res.writeHead(403).end(); return; }
+  // URL paths always use "/", so normalize them with posix rules on every OS (Windows included).
+  let path = posix.normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (path.endsWith('/')) path += 'index.html';
+  const file = resolve(WEB, ...path.split('/').filter(Boolean));
+  if (!file.startsWith(resolve(WEB) + sep)) { res.writeHead(403).end(); return; }
   let body;
   try { body = await readFile(file); } catch { res.writeHead(404).end(); return; }
   res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' }).end(body);
@@ -71,6 +80,7 @@ await send('Runtime.enable'); await send('Page.enable');
 
 const results = [];
 const check = (viewport, name, pass, detail = '') => results.push({ viewport, name, pass, detail });
+const skip = (viewport, name, detail) => results.push({ viewport, name, pass: true, skipped: true, detail });
 
 async function load(vp, { reducedMotion = false } = {}) {
   consoleErrors = [];
@@ -79,6 +89,23 @@ async function load(vp, { reducedMotion = false } = {}) {
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reducedMotion ? 'reduce' : 'no-preference' }] });
   await send('Page.navigate', { url: BASE });
   await sleep(3000);
+  await assertOurPage(vp);
+}
+
+/** Stop at once, with a failure, unless the page is ours: HTTP 200, our h1 and the expected sections. */
+async function assertOurPage(vp) {
+  const status = (await fetch(BASE)).status;
+  const h1 = await ev("document.querySelector('h1')?.textContent || ''");
+  const missing = await ev(`${JSON.stringify(EXPECTED_SECTIONS)}.filter(id => !document.getElementById(id))`);
+  const problems = [];
+  if (status !== 200) problems.push(`home page returned HTTP ${status}`);
+  if (!EXPECTED_H1.test(h1)) problems.push(`h1 is "${h1}", not the site title`);
+  if (missing?.length) problems.push(`missing sections: ${missing.join(', ')}`);
+  if (problems.length) {
+    console.error(`FAIL  [${vp.name}] not testing our page: ${problems.join('; ')}`);
+    ws.close(); chrome.kill(); server.close();
+    process.exit(1);
+  }
 }
 
 for (const vp of VIEWPORTS) {
@@ -112,7 +139,7 @@ for (const vp of VIEWPORTS) {
     if (info && !seen.has(info.id)) seen.set(info.id, info);
   }
   const noRing = [...seen.values()].filter(x => !x.ring);
-  check(vp.name, 'every Tab stop is reachable', seen.size >= total, `${seen.size} reached, ${total} expected`);
+  check(vp.name, 'every Tab stop is reachable', total > 0 && seen.size >= total, total ? `${seen.size} reached, ${total} expected` : 'no focusable controls on the page');
   check(vp.name, 'visible focus ring on every focused element', noRing.length === 0, noRing.map(x => x.id).slice(0, 5).join(', '));
   // screenshot
   const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
@@ -126,7 +153,8 @@ for (const vp of VIEWPORTS) {
   check(vp.name, 'reduced motion turns off transitions and animations', moving.length === 0, moving.join(', '));
 
   // 7. touch: a vertical swipe over the map scrolls the page (phone only)
-  if (vp.mobile && await ev("!!document.querySelector('#map svg')")) {
+  if (vp.mobile && !(await ev("!!document.querySelector('#map svg')"))) skip(vp.name, 'vertical swipe over the map scrolls the page', 'map not on the page');
+  else if (vp.mobile) {
     await load(vp);
     await ev("document.querySelector('#map svg').scrollIntoView({block:'center'})"); await sleep(300);
     const r = JSON.parse(await ev("JSON.stringify(document.querySelector('#map svg').getBoundingClientRect())"));
@@ -143,8 +171,9 @@ for (const vp of VIEWPORTS) {
 
 ws.close(); chrome.kill(); server.close();
 const failed = results.filter(r => !r.pass);
-for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'}  [${r.viewport}] ${r.name}${r.detail ? ` — ${r.detail}` : ''}`);
-console.log(`\n${results.length - failed.length}/${results.length} passed. Screenshots: ${OUT}`);
+for (const r of results) console.log(`${r.skipped ? 'SKIP' : r.pass ? 'PASS' : 'FAIL'}  [${r.viewport}] ${r.name}${r.detail ? ` — ${r.detail}` : ''}`);
+const skipped = results.filter(r => r.skipped).length;
+console.log(`\n${results.length - failed.length - skipped}/${results.length - skipped} passed${skipped ? `, ${skipped} skipped` : ''}. Screenshots: ${OUT}`);
 await mkdir(OUT, { recursive: true });
 await writeFile(join(OUT, 'results.json'), JSON.stringify(results, null, 1));
 process.exit(failed.length ? 1 : 0);
