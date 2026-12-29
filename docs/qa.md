@@ -20,7 +20,7 @@ Needs Chrome or Edge on macOS, Windows or Linux (or set `CHROME=/path/to/browser
 | Reduced motion | with `prefers-reduced-motion: reduce`, no transition or animation over 0.01 s |
 | Touch scroll over the map | a vertical swipe on the map scrolls the page (phone) |
 
-Unit tests for components: `node --test tests/web/`.
+Unit tests for components: `node --test "tests/web/*.test.mjs"`.
 
 ## Manual checks on real devices
 
