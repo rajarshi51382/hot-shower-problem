@@ -1,7 +1,7 @@
 // Run: node --test tests/primer/primer.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { STEPS, SCENES, STOPS, NEEDED, DAMAGED, arrives, lastStop, sceneFor, outcomeText, mount } from "../../web/js/primer.js";
+import { STEPS, SCENES, STOPS, NEEDED, DAMAGED, arrives, lastStop, sceneFor, outcomeText, mount, SAFETY } from "../../web/js/primer.js";
 
 test("exports mount(element, store)", () => {
   assert.equal(typeof mount, "function");
@@ -44,4 +44,10 @@ test("a push exactly at the needed level passes; nothing starts at rest", () => 
 
 test("the text states no temperatures or percentages", () => {
   for (const s of STEPS) assert.doesNotMatch(s.title + s.body, /\d|°|percent/);
+});
+
+test("the warmth step hedges recovery and the safety line warns about hot water", () => {
+  assert.match(STEPS.at(-1).body, /may get through again/);
+  assert.match(SAFETY, /dangerous/);
+  assert.match(SAFETY, /Do not use heat to test your symptoms/);
 });
