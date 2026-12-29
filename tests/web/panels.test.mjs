@@ -6,7 +6,7 @@ const cases=[{id:'a',loss_at_37_5c:10},{id:'baseline',loss_at_37_5c:11.3},{id:'c
 test('baseline by id, else first', () => { assert.equal(baselineOf(cases).id,'baseline'); assert.equal(baselineOf([{id:'x'}]).id,'x'); });
 test('spread ignores nulls', () => assert.deepEqual(spread(cases),{min:10,max:14}));
 test('summary', () => { assert.match(summary(cases), /about 11%.*10% to 14%/); assert.match(summary([]), /Not enough/); });
-test('unknown mechanism gets a readable label', () => { assert.equal(textFor('all').label,'All heat effects'); assert.equal(textFor('new_thing').label,'new thing'); });
+test('unknown mechanism gets a readable label', () => { assert.equal(textFor('all').label,'Everything'); assert.equal(textFor('new_thing').label,'new thing'); });
 import { valueAtLoss } from '../../web/js/sensitivity.js';
 test('valueAtLoss nearest, ties lower, nulls and range', () => {
   const c = { loss_pct:[8,12,16], failure_temp_c:[40,null,36] };
