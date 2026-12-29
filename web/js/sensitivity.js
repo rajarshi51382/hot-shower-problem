@@ -4,7 +4,12 @@
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SENS_URL = new URL('../data/sensitivity.json', import.meta.url);
-const W = 360, H = 220;
+// Redrawn at its container's width (300 to 600 px), so its text keeps its real size.
+let W = 360, H = 220;
+function fitTo(width) {
+  W = Math.min(600, Math.max(300, Math.round(width) || 360));
+  H = Math.round(Math.min(300, Math.max(200, W * 0.61)));
+}
 const PAD = { left: 44, right: 12, top: 12, bottom: 36 };
 
 const fmt = (x, d = 1) => (x == null || Number.isNaN(x) ? '—' : (Math.round(x * 10 ** d) / 10 ** d).toFixed(d));
@@ -142,13 +147,21 @@ export async function mount(element, store) {
   element.querySelector('.panel-intro').textContent = summary(cases);
   if (!cases.length) return;
 
+  const plot = element.querySelector('.sens-plot');
+  fitTo(plot.clientWidth);
   const svg = el('svg', {
     viewBox: `0 0 ${W} ${H}`, class: 'sens-svg', role: 'img',
     'aria-label': 'Failure temperature against myelin stripped from each damaged segment, for each uncertain setting. The table below gives the same results.',
   });
-  element.querySelector('.sens-plot').appendChild(svg);
-  const chart = drawChart(svg, cases, base, data.meta?.t_min_c, data.meta?.t_max_c);
-  const marker = el('line', { class: 'sens-you', y1: PAD.top, y2: H - PAD.bottom }, svg);
+  plot.appendChild(svg);
+  let chart, marker;
+  const build = () => {
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.replaceChildren();
+    chart = drawChart(svg, cases, base, data.meta?.t_min_c, data.meta?.t_max_c);
+    marker = el('line', { class: 'sens-you', y1: PAD.top, y2: H - PAD.bottom }, svg);
+  };
+  build();
 
   const tbody = element.querySelector('tbody');
   const liveCells = [];
@@ -191,5 +204,12 @@ export async function mount(element, store) {
     }
   };
   render();
-  return store.subscribe(render);
+  const resize = new ResizeObserver(() => {
+    const before = W;
+    fitTo(plot.clientWidth);
+    if (W !== before) { build(); highlight(tbody.querySelector('tr.is-highlight')?.dataset.id ?? null); render(); }
+  });
+  resize.observe(plot);
+  const unsubscribe = store.subscribe(render);
+  return () => { unsubscribe(); resize.disconnect(); };
 }
