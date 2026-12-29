@@ -46,7 +46,7 @@ For T7, T8, T9 and T12. Reference numbers match `docs/references.md`.
 
 **Heading:** How close is this nerve to failing?
 
-**Introduction:** Each point is a nerve with a certain myelin loss and temperature. On one side of the line the signal arrives. On the other it fails.
+**Introduction:** Each point is a nerve with a certain myelin loss and temperature. The line marks the temperature at which the signal first fails as the nerve warms.
 
 **Axes:** Myelin loss (%) and Temperature (°C)
 
@@ -56,9 +56,13 @@ For T7, T8, T9 and T12. Reference numbers match `docs/references.md`.
 
 **Status**
 - Below failure: This nerve is {margin} °C below its failure temperature. The signal arrives.
-- At or above failure: This nerve is {margin} °C above its failure temperature. The signal fails.
+- At failure (margin is 0): This nerve is at its failure temperature. The signal fails.
+- Above failure, signal fails: This nerve is {margin} °C above its failure temperature. The signal fails.
+- Above failure, signal arrives: This nerve is {margin} °C above the temperature where its signal first fails, but in this narrow range the signal arrives again.
 - `conducts_to_max`: The signal arrives at every temperature tested, up to {t_max_c} °C.
 - `fails_at_min`: The signal fails at every temperature tested, down to {t_min_c} °C.
+
+**Use the trace for the result.** Take "arrives" or "fails" from the trace's `arrives` value, not from which side of the line the point is on. The final data may include a narrow band where the signal returns.
 
 **Note under the map:** These temperatures belong to one simulated fiber. They are not thresholds for a person.
 
