@@ -6,9 +6,14 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const MAP_URL = new URL('../data/failure_map.json', import.meta.url);
 const INDEX_URL = new URL('../data/traces/index.json', import.meta.url);
 
-// Plot geometry in viewBox units. The SVG scales to its container width.
-const W = 360;
-const H = 260;
+// Plot geometry in viewBox units. The chart is redrawn at its container's width (300 to 600 px),
+// so one viewBox unit is about one CSS pixel and its text keeps its real size on a phone and a laptop.
+let W = 360;
+let H = 260;
+function fitTo(width) {
+  W = Math.min(600, Math.max(300, Math.round(width) || 360));
+  H = Math.round(Math.min(340, Math.max(240, W * 0.72)));
+}
 const PAD = { left: 46, right: 12, top: 14, bottom: 40 };
 const NORMAL_BAND = [37, 38];
 
@@ -202,10 +207,15 @@ function drawStatic(svg, map) {
 }
 
 /** Label a curve at its left end, outside the line; flips inside the plot if there is no room. */
+// Labels a curve at its left end. Placed to the left of the end if the measured label fits inside
+// the plot there (so it never runs into the axis numbers), otherwise to the right.
 function curveLabel(parent, cls, [x, y], text) {
-  const room = x - PAD.left > 52;
-  const t = el('text', { class: cls, x: room ? x - 5 : x + 5, y: y + 3.5, 'text-anchor': room ? 'end' : 'start' }, parent);
+  const t = el('text', { class: cls, x: x - 5, y: y + 3.5, 'text-anchor': 'end' }, parent);
   t.textContent = text;
+  let width = 0;
+  try { width = t.getComputedTextLength(); } catch { /* not rendered */ }
+  if (!width) width = text.length * 6.5; // estimate when the text cannot be measured
+  if (x - 5 - width < PAD.left + 3) { t.setAttribute('x', x + 5); t.setAttribute('text-anchor', 'start'); }
 }
 
 /** Thin dashed curves for the potassium-block settings that are not selected, labelled in words. */
@@ -326,6 +336,7 @@ export async function mount(element, store) {
   const lossList = [...index.loss_pct].sort((a, b) => a - b);
   const tempList = [...index.temps_c].sort((a, b) => a - b);
 
+  fitTo(plot.clientWidth);
   const svg = el('svg', {
     viewBox: `0 0 ${W} ${H}`, class: 'map-svg', role: 'group', tabindex: '0',
     'aria-roledescription': 'interactive map',
@@ -333,11 +344,16 @@ export async function mount(element, store) {
       'Left and right arrow keys change myelin stripped, up and down change temperature. The sliders do the same. The result is written below the map.',
   });
   plot.appendChild(svg);
-  drawStatic(svg, map);
-  const layer = el('g', { class: 'map-dynamic', 'aria-hidden': 'true' }, svg);
-  svg.querySelector('.map-axes').setAttribute('aria-hidden', 'true');
-
-  const s = scales(map);
+  let layer, s;
+  const build = () => {
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.replaceChildren();
+    drawStatic(svg, map);
+    layer = el('g', { class: 'map-dynamic', 'aria-hidden': 'true' }, svg);
+    svg.querySelector('.map-axes').setAttribute('aria-hidden', 'true');
+    s = scales(map);
+  };
+  build();
   const toPlot = evt => {
     const pt = svg.createSVGPoint();
     pt.x = evt.clientX; pt.y = evt.clientY;
@@ -393,5 +409,13 @@ export async function mount(element, store) {
     statusEl.classList.toggle('is-failing', !!o && !o.arrives);
   };
   render(); // subscribe() fires on changes only, so draw once now
-  return store.subscribe(render);
+  // Redraw at the new width (same svg element, so keyboard focus stays on the map).
+  const resize = new ResizeObserver(() => {
+    const before = W;
+    fitTo(plot.clientWidth);
+    if (W !== before) { build(); render(); }
+  });
+  resize.observe(plot);
+  const unsubscribe = store.subscribe(render);
+  return () => { unsubscribe(); resize.disconnect(); };
 }
