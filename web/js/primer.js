@@ -49,8 +49,9 @@ export const STEPS = [
 ];
 
 export const LOCAL_NOTE = "It shows damage in one stretch. Evenly spread damage may respond differently to heat.";
-// Safety wording supplied by the T10 copy audit (docs/copy.md). Keep the two in step.
-export const SAFETY = "Heat can still be dangerous. Sudden weakness or blurred vision in hot water can cause falls, burns or drowning. Do not use heat to test your symptoms.";
+// Same wording as docs/copy.md and web/about.html; keep all three in step. Draft until Raj
+// approves it. Source: Smith 1994, p. 229 (reference 6), except the last sentence, our advice.
+export const SAFETY = "Heat can still be dangerous. Symptoms can worsen quickly and severely with warming. A person may need support to prevent drowning in a hot bath, and one fatal scalding in a hot bath has been reported. Do not use heat to test your symptoms.";
 
 // Index of the last stop the signal sets off, or -1 if it never starts.
 export function lastStop(push) {
