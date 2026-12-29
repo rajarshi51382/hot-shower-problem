@@ -1,0 +1,1 @@
+{"meta":{"fixture":true,"model_version":"sample","t_min_c":33.0,"t_max_c":45.0},"checks":[{"id":"sample","title":"Sample check","expectation":"made up","result":"made up","status":"reported","evidence":"none"}]}
