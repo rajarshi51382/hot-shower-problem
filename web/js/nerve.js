@@ -1,5 +1,6 @@
 // The nerve drawing. Every moving bar is a stored voltage from data/traces/*.json, interpolated only
 // between neighbouring time samples. The outcome is read from `arrives` and `last_node`, never guessed.
+import { textFor } from './mechanism.js'; // same heat-effect names as the switch
 
 const SCALE_MV = [-100, 60]; // one fixed scale for every setting, so a weak response looks weak
 const TICKS_MV = [40, 0, -40, -80];
@@ -10,10 +11,6 @@ const SETTLE_MS = 250;
 const SAY_DELAY_MS = 600;
 const LABEL_EVERY_MS = 500;  // how often the time slider's spoken value follows playback
 const CACHE_FILES = 12;
-const MECHANISM_TEXT = {
-  na_inactivation: 'heat acts on sodium-channel closing only',
-  k_channels: 'heat acts on potassium channels only',
-};
 
 export async function mount(element, store) {
   element.innerHTML = `
@@ -101,7 +98,7 @@ export async function mount(element, store) {
         if (mine !== request) return;
         index = loaded;
       }
-      if (!index.mechanisms.includes(state.mechanism)) throw new Error(`no traces for mechanism ${state.mechanism}`);
+      if (!index.mechanisms.includes(state.mechanism)) { showUnavailable(); return; } // trying again cannot help
       const loss = nearest(index.loss_pct, state.lossPct);
       const k = nearest(index.k_block_pct, state.kBlockPct);
       const path = `data/traces/${state.mechanism}_k${k}_l${loss}.json`;
@@ -137,6 +134,15 @@ export async function mount(element, store) {
     if (touched) ui.live.textContent = 'This result could not be loaded.';
   }
 
+  // No computed results for this heat effect: say so, without a retry button.
+  function showUnavailable() {
+    doneLoading();
+    view = previous = null;
+    ui.body.hidden = true;
+    setOutcome('No results were computed for this heat effect.');
+    if (touched) ui.live.textContent = 'No results were computed for this heat effect.';
+  }
+
   function doneLoading() {
     ui.root.classList.remove('is-loading');
     ui.root.removeAttribute('aria-busy');
@@ -164,7 +170,10 @@ export async function mount(element, store) {
       loss === 0 ? 'no myelin stripped' : `${tidy(loss)}% of myelin stripped from each damaged segment`,
       k === 0 ? 'no potassium channels blocked' : `${tidy(k)}% of potassium channels blocked`,
     ];
-    if (state.mechanism !== 'all') shown.push(MECHANISM_TEXT[state.mechanism] ?? `heat effect: ${state.mechanism}`);
+    if (state.mechanism !== 'all') {
+      const label = textFor(state.mechanism).label;
+      shown.push(`heat effect: ${label[0].toLowerCase()}${label.slice(1)} only`);
+    }
     const exact = loss === state.lossPct && k === state.kBlockPct && Math.abs(temp - state.tempC) < 1e-9;
     ui.settings.textContent = `${exact ? 'Shown' : 'Nearest computed result'}: ${shown.join(', ')}.`;
 
