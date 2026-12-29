@@ -3,6 +3,7 @@
 // and web/data/traces/index.json. State: { lossPct, tempC, kBlockPct, mechanism }.
 
 import { getJSON } from './data.js';
+import { skeletonHTML } from './motion.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MAP_URL = new URL('../data/failure_map.json', import.meta.url);
@@ -132,7 +133,7 @@ function gapWord(d) {
 
 /** Plain-language sentence for the outcome; never relies on color. */
 export function describe(o, tempC, map) {
-  if (!o) return 'No result for this setting.';
+  if (!o) return 'The map has no result for this exact setting.';
   const { t_min_c: tMin, t_max_c: tMax } = map.meta;
   if (o.status === 'conducts_to_max') {
     return `The signal arrives. It still arrives at ${fmt(tMax)} °C, the hottest temperature tested, ` +
@@ -659,6 +660,9 @@ function setSpot(node, sp) {
 
 // ---------- component ----------
 
+export const MAP_LOADING_TEXT = 'Drawing the failure map…';
+export const MAP_ERROR_TEXT = 'We couldn\u2019t load the failure map. Check your connection, then refresh the page.';
+
 export async function mount(element, store) {
   element.classList.add('failure-map');
   element.innerHTML = `
@@ -684,6 +688,7 @@ export async function mount(element, store) {
     <p class="map-return-note" hidden>Small rings above the line mark settings where the model lets the signal through again after it first failed.</p>`;
   const plot = element.querySelector('.map-plot');
   const statusEl = element.querySelector('.map-status');
+  plot.innerHTML = skeletonHTML('map', MAP_LOADING_TEXT);
 
   let map, index;
   try {
@@ -692,10 +697,12 @@ export async function mount(element, store) {
       getJSON(INDEX_URL),
     ]);
   } catch (err) {
-    statusEl.textContent = 'The failure map could not be loaded.';
+    plot.replaceChildren();
+    statusEl.textContent = MAP_ERROR_TEXT;
     console.error('map.js: data load failed', err);
     return () => {};
   }
+  plot.replaceChildren();
   if (map.meta?.fixture || index.meta?.fixture) element.querySelector('.map-sample').hidden = false;
   const tk = element.querySelector('.map-takeaway');
   tk.textContent = takeaway(map);

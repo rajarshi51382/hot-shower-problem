@@ -29,9 +29,9 @@
 .evidence-check {
   min-width: 0;
   padding: 1rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--hairline);
   border-top: 4px solid var(--slate);
-  background: #fff;
+  background: var(--surface);
   overflow-wrap: anywhere;
 }
 
@@ -44,7 +44,7 @@
 }
 
 .evidence-check--published {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--hairline);
 }
 
 .evidence-check__finding {

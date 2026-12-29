@@ -24,7 +24,7 @@
 @media (min-width: 560px) { .mech-options { grid-template-columns: repeat(3, 1fr); } }
 .mech-option {
   display: grid; grid-template-columns: auto 1fr; column-gap: .5rem; row-gap: .15rem;
-  padding: .6rem .7rem; border: 1px solid #c9ced3; border-radius: 6px; background: #fff;
+  padding: .6rem .7rem; border: 1px solid #c9ced3; border-radius: 6px; background: var(--surface);
   cursor: pointer; min-height: 44px;
 }
 .mech-option input { grid-row: span 2; margin: .15rem 0 0; width: 1.1rem; height: 1.1rem; accent-color: var(--p-slate); }

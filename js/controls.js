@@ -1,16 +1,20 @@
 import { getJSON } from './data.js';
+import { skeletonHTML } from './motion.js';
 // Sliders for myelin loss, temperature and potassium-channel block.
 // Every position comes from data/traces/index.json; nothing about the grid is assumed here.
 
 const BODY_TEMP_C = 37; // drawn as a reference mark only
 const THUMB_PX = 16;
+export const LOADING_TEXT = 'Setting up the sliders…';
+export const ERROR_TEXT = 'We couldn\u2019t load the sliders. Check your connection and try again.';
 
 export async function mount(element, store) {
   element.innerHTML = `
     <div class="ctl">
       <h2 tabindex="-1">Can the signal get through?</h2>
       <p class="ctl-lead">Myelin insulates a nerve. In this model, where some of it is lost, a little warmth can stop the signal.</p>
-      <div class="ctl-status" role="status">Loading the controls…</div>
+      <div class="ctl-status" role="status" hidden></div>
+      <div class="ctl-skel">${skeletonHTML('controls', LOADING_TEXT)}</div>
       <button type="button" class="nv-btn ctl-retry" hidden>Try again</button>
       <div class="ctl-grid" hidden></div>
     </div>`;
@@ -18,22 +22,27 @@ export async function mount(element, store) {
   const status = element.querySelector('.ctl-status');
   const retry = element.querySelector('.ctl-retry');
   const grid = element.querySelector('.ctl-grid');
+  const skel = element.querySelector('.ctl-skel');
 
   async function load() {
     retry.hidden = true;
-    status.hidden = false;
-    status.textContent = 'Loading the controls…';
+    // While loading, the skeleton speaks; the plain status line is kept for errors.
+    status.hidden = true;
+    skel.hidden = false;
     try {
       const index = await getJSON('data/traces/index.json');
       for (const key of ['loss_pct', 'temps_c', 'k_block_pct']) {
         if (!Array.isArray(index[key]) || !index[key].length) throw new Error(`index.json: no ${key}`);
       }
       build(grid, index, store);
+      skel.hidden = true;
       status.hidden = true;
       grid.hidden = false;
     } catch (err) {
       console.error('controls:', err);
-      status.textContent = 'The controls could not be loaded.';
+      skel.hidden = true;
+      status.textContent = ERROR_TEXT;
+      status.hidden = false;
       retry.hidden = false;
     }
   }

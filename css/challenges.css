@@ -8,7 +8,7 @@
 }
 .ch-list { display: grid; gap: .9rem; }
 .ch-card {
-  padding: .8rem .9rem; border: 1px solid var(--line, #d9d5ce); border-radius: 8px; background: #fff;
+  padding: .8rem .9rem; border: 1px solid var(--line, #d9d5ce); border-radius: 8px; background: var(--surface);
 }
 .ch-card.is-solved { border-color: var(--slate, #34495e); border-width: 2px; padding: calc(.8rem - 1px) calc(.9rem - 1px); }
 .ch-title { margin: 0 0 .25rem; font-size: 1.05rem; color: var(--slate, #34495e); }
@@ -35,12 +35,12 @@
 }
 
 .ch-progress { font-weight: 600; margin: .25rem 0 1rem; }
-.ch-progress.is-complete { padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 500; }
+.ch-progress.is-complete { padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-weight: 500; }
 .ch-try:focus { outline: 3px solid var(--slate); outline-offset: 2px; }
 .ch-goto-row { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
 .ch-goto {
   min-height: 44px; padding: .45rem .8rem; border: 2px solid var(--slate, #34495e); border-radius: 6px;
-  background: #fff; color: var(--slate, #34495e); font: inherit; font-size: var(--fs-m, .9375rem); font-weight: 600; cursor: pointer;
+  background: var(--surface); color: var(--slate, #34495e); font: inherit; font-size: var(--fs-m, .9375rem); font-weight: 600; cursor: pointer;
 }
 .ch-goto:hover { background: var(--bg, #fdfcfa); }
 .ch-goto:focus-visible { outline: 3px solid var(--slate, #34495e); outline-offset: 2px; }

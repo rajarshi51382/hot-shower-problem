@@ -1,7 +1,7 @@
 /* Opening story (T16). Colors come from base.css. */
 .story { max-width: 44rem; margin: 0 auto; }
 .story-heading { margin: 0 0 0.75rem; font-size: 1.5rem; }
-.story-scene { margin: 0.75rem 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.story-scene { margin: 0.75rem 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
 .story-svg { display: block; width: 100%; max-width: 30rem; height: auto; margin: 0 auto; }
 .story-pipe { fill: none; stroke: var(--slate); stroke-width: 5; }
 .story-head { fill: var(--slate); }
@@ -20,13 +20,13 @@
   padding: 0.5rem 1rem;
   border: 1px solid var(--slate);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface);
   color: var(--slate);
   font: inherit;
   cursor: pointer;
 }
 .story-button-main { background: var(--slate); color: #fff; }
-.story-button[aria-disabled="true"] { background: #fff; border-color: var(--line); color: var(--muted); cursor: default; }
+.story-button[aria-disabled="true"] { background: var(--surface); border-color: var(--line); color: var(--muted); cursor: default; }
 .story-done { margin: 0.5rem 0 0; font-weight: 700; }
 .story-done:empty { margin: 0; }
 .story-about { margin: 0.75rem 0; font-size: 0.875rem; }
@@ -69,7 +69,7 @@ header.hero .hero-fiber { display: block; max-width: 40rem; }
 header.hero .hero-temp { min-width: 5.5rem; border-width: 1.5px; border-radius: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
 header.hero .hero-temp[aria-pressed="true"] { background: var(--slate); color: #fff; }
 header.hero .hero-temp:hover { background: var(--band); color: var(--slate); }
-header.hero .hero-temp[aria-pressed="true"]:hover { background: #263747; color: #fff; }
+header.hero .hero-temp[aria-pressed="true"]:hover { background: var(--slate-deep); color: #fff; }
 header.hero .hero-temp:focus-visible, header.hero .hero-cta:focus-visible { outline: 3px solid var(--slate); outline-offset: 2px; }
 .hero-strip-box { width: 100%; }
 .hero-strip-box .fs-svg { width: 100%; height: auto; }
@@ -79,7 +79,7 @@ header.hero .hero-cta {
   border: 1.5px solid var(--slate); border-radius: 8px; background: var(--slate); color: #fff;
   font-weight: 600; text-decoration: none;
 }
-header.hero .hero-cta:hover { background: #263747; }
+header.hero .hero-cta:hover { background: var(--slate-deep); }
 @media (forced-colors: active) {
   header.hero .hero-temp[aria-pressed="true"] { border-width: 3px; }
 }

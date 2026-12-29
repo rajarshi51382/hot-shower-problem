@@ -4,6 +4,7 @@
 import { findCurve, outcome } from './map.js';
 import { createFiberStrip } from './fiberstrip.js';
 import { getJSON } from './data.js';
+import { icon } from './icons.js';
 
 export const COOL_C = 37;
 export const WARM_C = 38;
@@ -71,6 +72,17 @@ export function heroSentence(tempC, arrives) {
   return `Model nerve at ${tempC}${NB}°C: ${arrives ? 'the signal arrives at the end.' : 'the signal stops in the damaged stretch.'}`;
 }
 
+// The hero's link down to the story (static HTML) ends in a text arrow; swap it for the icon set's arrow,
+// keeping the words. Returns a function that puts the original back.
+export function iconizeHeroCta(doc = document) {
+  const cta = doc.querySelector('.hero-cta');
+  const m = cta && cta.children.length === 0 && /^(.*?)\s*[↓⬇]\s*$/.exec(cta.textContent);
+  if (!m) return () => {};
+  const original = cta.textContent;
+  cta.replaceChildren(m[1], icon('arrow-down', { className: 'icon-trail' }));
+  return () => { cta.textContent = original; };
+}
+
 // The hero demo: two temperature buttons and the fiber strip, for the story's nerve.
 // Builds into the page's .hero-fiber (outside this section); returns its cleanup.
 function mountHero(map, loss) {
@@ -112,15 +124,16 @@ export async function mount(element, store) {
   const safety = el('p', { class: 'story-safety' }, SAFETY);
   let heroCleanup = () => {};
   let stripCleanup = () => {};
-  const cleanup = () => { heroCleanup(); stripCleanup(); element.replaceChildren(); };
-  element.replaceChildren(el('div', { class: 'story' }, heading, el('p', {}, 'Loading the story…')));
+  const restoreCta = iconizeHeroCta();
+  const cleanup = () => { restoreCta(); heroCleanup(); stripCleanup(); element.replaceChildren(); };
+  element.replaceChildren(el('div', { class: 'story' }, heading, el('p', {}, 'Setting the scene…')));
 
   let map;
   try {
     map = await getJSON('data/failure_map.json');
   } catch (err) {
     console.error('story:', err);
-    element.replaceChildren(el('div', { class: 'story' }, heading, el('p', {}, 'The story could not be loaded.'), safety));
+    element.replaceChildren(el('div', { class: 'story' }, heading, el('p', {}, 'We couldn\u2019t load the story. Check your connection, then refresh the page.'), safety));
     return cleanup;
   }
 
