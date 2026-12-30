@@ -10,13 +10,21 @@ For Raj to review, edit and paste. Every model number comes from `web/data/` or 
 
 **Code, data and methods:** https://github.com/rajarshi51382/hot-shower-problem
 
+**Built with:** Python, NumPy, Numba, JavaScript, HTML, CSS, SVG, GitHub Pages
+
+**Video link:** [TO ADD once Raj uploads it]
+
+**Photos:** [TO ADD from the final live site]
+
+Paste everything below this line into the description. Replace or delete anything in [square brackets] that says TO ADD or IF.
+
 ---
 
 ## Motivation
 
 Someone with multiple sclerosis (MS) steps into a hot shower, and their vision blurs. They cool down, and it clears.
 
-This is called Uhthoff's phenomenon. An estimated 60 to 80% of people with MS notice temporary worsening with heat [1, 2]. It can be frightening, because it can feel like new damage. Usually it is not [23].
+This is called Uhthoff's phenomenon. Reviews estimate that 60 to 80% of people with MS notice temporary worsening with heat [1, 2]; a patient charity puts it at about 6 in 10 [23]. It can be frightening, because it can feel like new damage. Heat-related worsening is not usually due to new MS damage [23].
 
 We wanted anyone to be able to see how that can happen, by warming a simulated nerve and watching its signal stop and return.
 
@@ -24,13 +32,15 @@ We wanted anyone to be able to see how that can happen, by warming a simulated n
 
 Nerve fibers are wrapped in myelin, which helps electrical signals travel. MS damages myelin. A fiber that has lost some can still carry signals, but with little to spare.
 
-Warmth makes each electrical pulse shorter, so it gives less push to the next part of the fiber. A healthy fiber has push to spare. A damaged one may not. In experiments on rats, warming by only 0.5 °C reversibly blocked signals in some damaged fibers [4], and computer models from the 1970s linked the blocking temperature to the amount of myelin lost [8].
+Warmth makes each electrical pulse shorter [6], so it gives less push to the next part of the fiber. A healthy fiber has push to spare. A damaged one may not. In experiments on rats, warming by only 0.5 °C reversibly blocked signals at some damaged segments of nerve fibers [4]. A 1974 computer model linked the blocking temperature to the amount of myelin lost [8].
+
+Why heat does this is still debated. Some studies point to potassium channels [5, 9]. A 1994 review points mainly to sodium channels shutting off sooner [6].
 
 So the basic effect is not our discovery. What we add is an interactive map of temperature, myelin damage and potassium-channel block, with its uncertainty and its failed checks shown beside it.
 
 ## What we built
 
-- **A scroll story** that follows one signal along a damaged nerve as it warms and cools.
+- **A short story** about Maya, a made-up person with MS, whose sight blurs in the shower and clears as she cools. [IF THE SCROLL VERSION IS LIVE, USE INSTEAD: **A scroll story** that follows one signal along a damaged nerve as it warms and cools.]
 - **A simulator** where you set the damage, the temperature and the share of potassium channels blocked, and watch whether the signal arrives.
 - **A failure map** showing the temperature at which each nerve first fails.
 - **Three challenges** where you guess first, then test your guess.
@@ -49,9 +59,9 @@ All of these are results from our model, not measurements from people.
 
 - **One degree can decide.** With 13% of the myelin stripped from each damaged segment, the signal arrives at 37 °C and stops at 38 °C. Cooled to 37 °C, the same nerve carries its signal again.
 - **More damage leaves less room for warmth.** The failure temperature falls from 41.5 °C at 8% stripped to 34.6 °C at 20%.
-- **The pattern is steadier than the number.** Changing one setting at a time across 50 versions moved the failure temperature at 12% stripped anywhere from 31.7 to 44.4 °C. But in all 50, more damage meant failure at a lower temperature, at the damage levels we tested. The exact temperature is therefore not a finding.
-- **Where the damage sits matters.** The same loss spread evenly along the myelin did not stop the signal at any temperature tested, up to 45 °C.
-- **Blocking potassium channels raised the failure temperature** in our main settings, by 0.8 to 0.9 °C with a quarter of them blocked. With some other plausible settings, that benefit disappeared.
+- **The pattern is steadier than the number.** Changing uncertain settings across 50 versions moved the failure temperature at 12% stripped anywhere from 31.7 to 44.4 °C. But in all 50, more damage meant failure at a lower temperature, at the damage levels we tested. The exact temperature is therefore not a finding.
+- **Where the damage sits matters.** The same loss, 8 to 20%, spread evenly over the same three segments did not stop the signal at any temperature tested, up to 45 °C.
+- **Blocking potassium channels raised the failure temperature** in our main settings, by 0.8 to 0.9 °C with a quarter of them blocked. With some other plausible settings, that benefit nearly or completely disappeared. This is a model setting, not a drug dose or treatment advice. At clinical doses, the potassium-channel blocker 4-AP did not consistently restore signals in damaged nerve fibers [13].
 
 ## What the model gets wrong
 
@@ -60,7 +70,9 @@ We set six checks. Three passed, two failed, and one was reported without a pass
 - **Failed: signal speed.** The healthy fiber carries signals at 57.7 m/s, 16% slower than the bottom of the published range.
 - **Failed: thin fibers.** The pattern did not hold for the thinnest fiber we tested. Thin fibers also failed only at temperatures far above body heat, and many fibers in the brain and optic nerve are thin.
 
-The model also disagrees with one published simulation, in which warming helped signals through evenly damaged fibers [11]. It came out 0.8 °C higher than our own early estimate. We did not adjust the model to hide any of these.
+The model covers one simplified fiber. It mixes sodium-channel rates from rats, potassium-channel rates from frogs, and channel densities from squid.
+
+It also disagrees with one published simulation, in which warming helped signals through evenly damaged fibers [11]. At 12% stripped, its failure temperature came out 0.8 °C higher than our own early estimate. We did not adjust the model to hide any of these.
 
 ## Potential impact
 
