@@ -300,9 +300,13 @@ const byId = id => () => document.getElementById(id);
 const mechRadio = () => document.querySelector('#mechanism input[type="radio"]:checked')
   || document.querySelector('#mechanism input[type="radio"]');
 
-/** Show the next instruction (with optional go-to buttons) and move focus to it. */
+/**
+ * Show the next instruction (with optional go-to buttons) and move focus to it.
+ * text: one paragraph, or a list of paragraphs read in order (empty ones are skipped).
+ */
 function tryNext(c, text, ...buttons) {
-  const p = h('div', { class: 'ch-try', tabindex: '-1' }, h('p', {}, text));
+  hold(); // the nerve view stays quiet while focus moves, so this block is heard
+  const p = h('div', { class: 'ch-try', tabindex: '-1' }, ...[].concat(text).filter(Boolean).map(t => h('p', {}, t)));
   if (buttons.length) p.append(h('div', { class: 'ch-goto-row' }, ...buttons));
   c.body.append(p);
   p.focus({ preventScroll: false });
@@ -335,6 +339,9 @@ function solved(c, content, found = []) {
 }
 const word = a => (a ? 'arrives' : 'stops');
 
+/** "a", "a and b", "a, b and c". */
+export const andList = xs => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
 // ---------- challenges ----------
 
 /** Temperatures as data gives them: 45 stays "45", 37.5 stays "37.5". */
@@ -361,7 +368,7 @@ function oneDegree(map, index, store) {
   const hh = healthyHot(map, index);
   const k0 = Math.min(...index.k_block_pct);
   const lo = snap(37, index.temps_c), hi = snap(38, index.temps_c);
-  const hotText = `${fmtT(hh.hotC)}\u00a0°C${hh.hotC >= 42 ? ', hotter than any fever' : ''}`;
+  const hotText = `${fmtT(hh.hotC)}\u00a0°C${hh.hotC >= 42 ? ', far hotter than a living body can safely reach; only a model can test this' : ''}`;
   const choices = [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }, { id: 'just', label: 'Only just' }];
   let guess = null, hunting = false, done = false;
   // What the reader has actually seen, per loss: arriving at 37 °C and failing at 38 °C.
@@ -374,7 +381,8 @@ function oneDegree(map, index, store) {
     if (hh.answer === 'yes') {
       const lead = guess === 'yes' ? 'Right' : guess === 'just' ? 'Close: it does get through' : 'Not quite';
       return `You guessed "${said}". ${lead}: an undamaged nerve still conducts at ${fmtT(hh.hotC)}\u00a0°C, ` +
-        'the hottest we tested, and at every tested temperature from 37\u00a0°C up. Its safety margin is that big.';
+        'the hottest we tested, and at every tested temperature from 37\u00a0°C up. Its safety margin is that big. ' +
+        'That is the nerve on its own: a whole body that hot would be in serious danger.';
     }
     return `You guessed "${said}". In this data an undamaged nerve already fails at ${fmtT(hh.failC)}\u00a0°C, so the answer is no${guess === 'no' ? ', as you said' : ''}.`;
   };
@@ -384,8 +392,8 @@ function oneDegree(map, index, store) {
     activate(c);
     // Part 1: show the baseline right away, at the hottest tested temperature.
     setUp(store, { lossPct: hh.lossPct, tempC: hh.hotC, kBlockPct: k0, mechanism: 'all' });
-    say(c, reveal());
-    let part2;
+    // The verdict comes first, in the focused block, so it is read before the next step.
+    let part2, first;
     part2 = h('button', {
       type: 'button', class: 'ch-button',
       onclick: () => {
@@ -394,13 +402,17 @@ function oneDegree(map, index, store) {
         // Part 2: back to an undamaged nerve at 37 °C, so the tipping point has to be found.
         setUp(store, { lossPct: hh.lossPct, tempC: lo, kBlockPct: k0, mechanism: 'all' });
         hunting = true;
+        // Keep the verdict; drop the 45 °C setup line and the used button, so nothing stale stays.
+        first.querySelector('.ch-try-setup')?.remove();
+        first.querySelector('.ch-goto-row')?.remove();
         tryNext(c,
           `The nerve is undamaged again, at 37\u00a0°C. Add damage with the "Myelin stripped" slider or the map until the signal still arrives at 37\u00a0°C but fails at 38\u00a0°C. Check both temperatures. Keep the heat effect on "${ALL}" and potassium block at "None".`,
           goTo('Go to the myelin slider', byId('ctl-loss')),
           goTo('Go to the temperature slider', byId('ctl-temp')));
       },
     }, 'Now part 2: find the tipping point');
-    tryNext(c, `We set the simulator above to a nerve with no damage at ${hotText}.`, part2);
+    first = tryNext(c, reveal(), part2);
+    first.querySelector('.ch-goto-row').before(h('p', { class: 'ch-try-setup' }, `We set the simulator above to a nerve with no damage at ${fmtT(hh.hotC)}\u00a0°C.`));
   }));
   const check = () => {
     if (!guess || !hunting || done || !listening(c)) return;
@@ -424,7 +436,7 @@ function oneDegree(map, index, store) {
         done = true;
         solved(c,
           `With ${loss}% of the myelin stripped from each damaged segment, the signal arrives at 37\u00a0°C and fails at 38\u00a0°C. ` +
-          `In this data that happens at ${good.join('%, ')}%. ` +
+          `In the steps we tested, that happens at ${andList(good.map(l => `${l}%`))}. ` +
           'Why: losing myelin uses up the nerve\'s safety margin, so in this model, one degree of warming can be enough to stop the signal.',
           [{ arrives: arrivesAt(map, 'all', k0, loss, lo), caption: `${loss}% at 37\u00a0°C: ${word(arrivesAt(map, 'all', k0, loss, lo))}` },
             { arrives: arrivesAt(map, 'all', k0, loss, hi), caption: `${loss}% at 38\u00a0°C: ${word(arrivesAt(map, 'all', k0, loss, hi))}` }]);
@@ -442,6 +454,20 @@ function oneDegree(map, index, store) {
       : `At ${loss}% stripped the signal already fails at 37\u00a0°C. Try less damage.`);
   };
   return { node: c.node, update: check };
+}
+
+/** Challenge 2's prompt after the guess: neutral, whatever the data's answer is. */
+export const RESCUE_PROMPT = 'We have set up that nerve for you in the simulator above. Try lowering the temperature, ' +
+  'and separately try keeping the temperature and raising the potassium block.';
+
+/**
+ * Challenge 2's running status: does the signal arrive, and which ways the reader has found.
+ * Never names a way not yet found. mixed: the signal arrives with both changed at once.
+ */
+export function rescueProgress(ok, got, mixed = false) {
+  const found = [got.cooling && 'cooling', got.block && 'potassium block'].filter(Boolean);
+  return `${ok ? 'The signal arrives.' : 'The signal fails.'}${mixed ? ' You changed both at once; try one at a time.' : ''} ` +
+    `Found so far: ${found.length ? found.join(' and ') : 'nothing yet'}.`;
 }
 
 function rescue(map, index, store) {
@@ -492,9 +518,8 @@ function rescue(map, index, store) {
             [startStrip(), { arrives: cooled, caption: `Cooled to ${fmt(coolest)}\u00a0°C: ${word(cooled)}` }]);
           return;
         }
-        tryNext(c, truth === 'both'
-          ? 'We have set up that nerve for you in the simulator above. Now find both ways: lower the temperature, and separately keep the temperature and raise the potassium block.'
-          : 'We have set up that nerve for you in the simulator above. Now try lowering the temperature, and try keeping the temperature and raising the potassium block.',
+        // The same words whatever the answer, so the prompt does not give it away.
+        tryNext(c, RESCUE_PROMPT,
           goTo('Go to the temperature slider', byId('ctl-temp')),
           goTo('Go to the potassium slider', byId('ctl-k')));
         check();
@@ -534,8 +559,7 @@ function rescue(map, index, store) {
           { arrives: back, caption: `Brought back: ${start.lossPct}% at ${fmt(lastFix.t)}\u00a0°C, ${lastFix.k > start.kBlockPct ? `${lastFix.k}% potassium block` : 'no potassium block'}: ${word(back)}` }]);
       return;
     }
-    const left = need.filter(k => !got[k]).map(k => (k === 'cooling' ? 'cooling (lower the temperature)' : `potassium block (keep at least ${fmt(start.tempC)}\u00a0°C)`));
-    say(c, `${ok ? 'The signal arrives.' : 'The signal fails.'} Still to find: ${left.join(' and ')}.`);
+    say(c, rescueProgress(ok, got, ok && st.kBlockPct > start.kBlockPct && t < start.tempC));
   };
   return { node: c.node, update: check };
 }

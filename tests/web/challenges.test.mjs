@@ -213,3 +213,59 @@ test('potassium framing links to the evidence section, and "Solved" is real text
   assert.ok(!/::after\s*\{[^}]*content:\s*"[^"]*solved/i.test(css));
   assert.ok(src.includes("h('span', { class: 'ch-badge' }, icon('check'), 'Solved')"));
 });
+
+test('challenge 1: the verdict comes first in the focused block, the setup line goes when part 2 starts, and solving keeps it', async () => {
+  const code = (await readFile(new URL('js/challenges.js', WEB), 'utf8')).replace(/\/\/.*$/gm, '');
+  const one = code.slice(code.indexOf('function oneDegree'), code.indexOf('function rescue('));
+  assert.ok(!one.includes('say(c, reveal())'), 'the verdict is not only in the live status line');
+  assert.match(one, /first = tryNext\(c, reveal\(\), part2\);/);
+  // The setup line sits after the verdict, before the button.
+  assert.match(one, /first\.querySelector\('\.ch-goto-row'\)\.before\(h\('p', \{ class: 'ch-try-setup' \}/);
+  // Part 2 removes the 45 °C setup line and the used button before the new instruction.
+  const part2 = one.slice(one.indexOf('part2 = h('), one.indexOf("'Now part 2"));
+  assert.ok(part2.indexOf(".ch-try-setup')?.remove()") < part2.indexOf('tryNext(c,'));
+  assert.ok(part2.includes(".ch-goto-row')?.remove()"));
+  // solved() rewrites only the status line, never the body that holds the verdict.
+  const sol = code.slice(code.indexOf('function solved'), code.indexOf('const word'));
+  assert.ok(!/c\.body\.(replaceChildren|textContent|innerHTML)/.test(sol));
+  // tryNext keeps the nerve quiet while focus moves.
+  assert.match(code, /function tryNext\(c, text, \.\.\.buttons\) \{\s*hold\(\);/);
+});
+
+test('challenge 1 safety framing: no "fever", and the whole-body warning follows the safety margin', async () => {
+  const src = await readFile(new URL('js/challenges.js', WEB), 'utf8');
+  assert.ok(!/fever/i.test(src));
+  assert.ok(src.includes(', far hotter than a living body can safely reach; only a model can test this'));
+  assert.match(src, /Its safety margin is that big\. ' \+\s*'That is the nerve on its own: a whole body that hot would be in serious danger\.'/);
+});
+
+test('challenge 1 solved message joins the losses with "and"', async () => {
+  assert.equal(C.andList([]), '');
+  assert.equal(C.andList(['13%']), '13%');
+  assert.equal(C.andList(['13%', '14%']), '13% and 14%');
+  assert.equal(C.andList(['12%', '13%', '14%']), '12%, 13% and 14%');
+  const src = await readFile(new URL('js/challenges.js', WEB), 'utf8');
+  assert.ok(src.includes('In the steps we tested, that happens at ${andList(good.map(l => `${l}%`))}. '));
+  assert.ok(!src.includes("join('%, ')"));
+});
+
+test('challenge 2 does not give the answer away: one neutral prompt, and the status lists only what was found', async () => {
+  const src = await readFile(new URL('js/challenges.js', WEB), 'utf8');
+  const code = src.replace(/\/\/.*$/gm, '');
+  // The prompt is one constant whatever the data says.
+  assert.match(code, /tryNext\(c, RESCUE_PROMPT,/);
+  assert.ok(!/find both ways|Still to find/i.test(code));
+  assert.ok(!/both/i.test(C.RESCUE_PROMPT));
+  assert.match(C.RESCUE_PROMPT, /Try lowering the temperature, and separately try keeping the temperature and raising the potassium block\.$/);
+  // The status never names a way that has not been found yet.
+  const none = { cooling: false, block: false };
+  assert.equal(C.rescueProgress(false, none), 'The signal fails. Found so far: nothing yet.');
+  assert.equal(C.rescueProgress(true, { cooling: true, block: false }), 'The signal arrives. Found so far: cooling.');
+  assert.equal(C.rescueProgress(false, { cooling: false, block: true }), 'The signal fails. Found so far: potassium block.');
+  assert.equal(C.rescueProgress(true, { cooling: true, block: true }), 'The signal arrives. Found so far: cooling and potassium block.');
+  assert.match(C.rescueProgress(true, none, true), /^The signal arrives\. You changed both at once; try one at a time\. Found so far: nothing yet\.$/);
+  // The card still solves once every way that works in the data is found, and then says which.
+  assert.ok(code.includes("const need = ['cooling', 'block'].filter(k => opts[k]);"));
+  assert.ok(code.includes('if (need.every(k => got[k]))'));
+  assert.ok(code.includes('You brought the signal back by ${ways}.${only}'));
+});
