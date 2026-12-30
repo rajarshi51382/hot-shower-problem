@@ -50,14 +50,16 @@ export async function mount(parent, store) {
   const buttons = [
     ['tempC', temps, -1, '−1\u00a0°C', '', 'Cool the nerve 1 degree'],
     ['tempC', temps, 1, '+1\u00a0°C', '', 'Warm the nerve 1 degree'],
-    ['lossPct', losses, -1, '−1%', ' stripped', 'Strip 1 percent less myelin'],
-    ['lossPct', losses, 1, '+1%', ' stripped', 'Strip 1 percent more myelin'],
+    // The noun stays on phones too (a second, smaller line there: nerve.css), so "+1%" always says of what.
+    // "stripped", not "myelin": "+1% myelin" would read as more myelin, the opposite of what the button does.
+    ['lossPct', losses, -1, '−1%', 'stripped', 'Strip 1 percent less myelin'],
+    ['lossPct', losses, 1, '+1%', 'stripped', 'Strip 1 percent more myelin'],
   ].map(([key, stops, delta, text, unit, label]) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'dock-btn';
     b.textContent = text;
-    if (unit) b.append(Object.assign(document.createElement('span'), { className: 'dock-unit', textContent: unit }));
+    if (unit) b.append(' ', Object.assign(document.createElement('span'), { className: 'dock-noun', textContent: unit }));
     b.setAttribute('aria-label', label);
     const target = () => stepTo(stops, store.get()[key], delta);
     b.addEventListener('click', () => {

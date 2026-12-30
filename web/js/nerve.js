@@ -1,7 +1,7 @@
 // The nerve drawing. Every moving bar is a stored voltage from data/traces/*.json, interpolated only
 // between neighbouring time samples. The outcome is read from `arrives` and `last_node`, never guessed.
 import { textFor } from './mechanism.js'; // same heat-effect names as the switch
-import { icon } from './icons.js';
+import { icon, iconHTML } from './icons.js';
 import { skeletonHTML } from './motion.js';
 import { getJSON } from './data.js';
 
@@ -23,8 +23,12 @@ const CACHE_FILES = 12;
 export async function mount(element, store) {
   element.innerHTML = `
     <div class="nv">
-      <h2>The nerve</h2>
-      <div class="nv-result" tabindex="-1"><p class="nv-outcome">${LOADING_TEXT}</p><p class="nv-change"></p></div>
+      <p class="nv-kicker">Model output, not a measurement</p>
+      <h2>Does this nerve deliver its signal?</h2>
+      <div class="nv-result" tabindex="-1">
+        <p class="nv-outcome">${LOADING_TEXT}</p>
+        <div class="nv-why"><p class="nv-change"></p><p class="nv-slow" hidden></p></div>
+      </div>
       <p class="nv-live" aria-live="polite"></p>
       <button type="button" class="nv-btn nv-retry" hidden>Try again</button>
       <div class="nv-skel">${skeletonHTML('nerve', LOADING_TEXT)}</div>
@@ -43,12 +47,12 @@ export async function mount(element, store) {
           <output for="nv-time" aria-live="off"></output>
         </div>
         <p class="nv-caption"></p>
-        <p class="nv-slow" hidden></p>
         <details class="nv-details">
           <summary>Signal at each node</summary>
-          <table><thead><tr><th scope="col">Node</th><th scope="col">In damaged stretch</th><th scope="col">Highest voltage</th><th scope="col">Reached at (ms)</th></tr></thead><tbody></tbody></table>
+          <table><thead><tr><th scope="col">Node</th><th scope="col">Damaged</th><th scope="col">Highest voltage</th><th scope="col">Reached at (ms)</th></tr></thead><tbody></tbody></table>
         </details>
       </div>
+      <p class="nv-next-row"><a class="nv-next" href="#map">Next: when does this nerve fail?${iconHTML('arrow-down')}</a></p>
       <p class="nv-bar" aria-hidden="true" hidden></p>
     </div>`;
   const $ = (s) => element.querySelector(s);
@@ -81,10 +85,16 @@ export async function mount(element, store) {
     // The check or cross repeats the words beside it, so it is hidden from screen readers.
     const mark = () => (arrives === null ? [] : [Object.assign(document.createElement('span'),
       { className: 'result-icon' })]).map((s) => (s.append(icon(arrives ? 'check' : 'x')), s));
+    // While the next result is loading or travelling, the block keeps the height of the last one,
+    // so the drawing below does not jump on every slider step.
+    if (arrives === null && !ui.body.hidden) ui.result.style.minHeight ||= `${ui.result.offsetHeight}px`;
+    else ui.result.style.minHeight = '';
     ui.outcome.replaceChildren(...mark(), outcome);
     ui.bar.replaceChildren(...mark(), outcome.replace(/, (in|just before|before|after) the damaged stretch.*$/, '.'));
+    ui.bar.classList.toggle('is-failing', arrives === false);
     ui.change.textContent = change;
-    showSlow(arrives === true && view ? view.slow : '');
+    // The plain takeaway, right under the outcome: how slow when it arrives, where it gave out when it fails.
+    showSlow(arrives === null || !view ? '' : arrives ? view.slow : view.stopped);
     ui.result.classList.toggle('is-failing', arrives === false);
     ui.result.classList.toggle('is-arriving', arrives === true);
   }
@@ -193,6 +203,7 @@ export async function mount(element, store) {
     doneLoading();
     view = previous = null;
     ui.body.hidden = true;
+    ui.root.classList.remove('is-drawn');
     setOutcome(ERROR_TEXT);
     ui.retry.hidden = false;
     if (touched) ui.live.textContent = ERROR_TEXT;
@@ -203,6 +214,7 @@ export async function mount(element, store) {
     doneLoading();
     view = previous = null;
     ui.body.hidden = true;
+    ui.root.classList.remove('is-drawn');
     setOutcome(NO_RESULTS_TEXT);
     if (touched) ui.live.textContent = NO_RESULTS_TEXT;
   }
@@ -217,6 +229,7 @@ export async function mount(element, store) {
   function show(file, run, at) {
     doneLoading();
     ui.body.hidden = false;
+    ui.root.classList.add('is-drawn'); // nerve.css holds room for the takeaway, so the drawing does not jump
     const times = file.time_ms;
     const starts = run.v_mv.map((row) => row[0]).sort((a, b) => a - b);
     // Before and after: when only the temperature changed, keep the last run's peak at each node in view.
@@ -231,6 +244,7 @@ export async function mount(element, store) {
       // Assumes most nodes are at rest at the first sample.
       rest: starts[starts.length >> 1],
       slow: '',
+      stopped: stoppedText(file, run),
       peakSoFar: run.v_mv.map((row) => { let m = -Infinity; return row.map((v) => (m = Math.max(m, v))); }),
       outcome: outcomeText(run, file.nodes, at.loss === 0 ? [] : file.damaged_nodes),
       change: changeText(previous, at, run, file.runs),
@@ -568,6 +582,23 @@ export function slowingText({ endMs, weakest }, baseMs = null) {
     parts.push(`Weakest damaged node: node\u00a0${weakest.node}, peak ${mv < 0 ? '\u2212' : '+'}${Math.abs(mv)}\u00a0mV. A smaller peak means less to spare.`);
   }
   return parts.join(' ');
+}
+
+// The same place under the outcome when the signal fails, from the stored voltages and last_node only:
+// "In this model nerve, node 7 peaked at +36 mV. The next node, node 8, reached only −58 mV, and the signal went no further."
+export function stoppedText(file, run) {
+  if (run.arrives) return '';
+  const peak = (i) => {
+    const mv = Math.round(Math.max(...run.v_mv[i]));
+    return `${mv < 0 ? '\u2212' : '+'}${Math.abs(mv)}\u00a0mV`;
+  };
+  const { nodes } = file;
+  const i = nodes.indexOf(run.last_node); // -1 when it never started
+  if (i < 0) return `In this model nerve, node\u00a0${nodes[0]} reached only ${peak(0)}, and the signal did not start.`;
+  const here = `In this model nerve, node\u00a0${nodes[i]} peaked at ${peak(i)}`;
+  if (i === nodes.length - 1) return `${here}, and the signal went no further.`;
+  const only = Math.max(...run.v_mv[i + 1]) < Math.max(...run.v_mv[i]) ? 'only ' : '';
+  return `${here}. The next node, node\u00a0${nodes[i + 1]}, reached ${only}${peak(i + 1)}, and the signal went no further.`;
 }
 
 // Only when temperature is the single thing that changed and it flipped the outcome.

@@ -1,8 +1,11 @@
 import { getJSON } from './data.js';
 import { skeletonHTML } from './motion.js';
+import { iconHTML } from './icons.js';
 
 export const SENS_LOADING_TEXT = 'Loading the other settings we tested…';
-export const SENS_ERROR_TEXT = 'We couldn\u2019t load the other settings we tested. Try refreshing the page. If that doesn\u2019t help, check your connection.';
+export const SENS_ERROR_TEXT = 'We couldn\u2019t load the other settings we tested. Try again. If that doesn\u2019t help, check your connection.';
+// What a reader with MS most needs from this section, before any number.
+export const SENS_IMPACT_TEXT = 'Nobody should read their own safe temperature off this page. The exact numbers move by several degrees when we change settings we are unsure of.';
 // T9 — Sensitivity panel: how much does the answer depend on uncertain parameters?
 // Site contract: export mount(element, store). Reads web/data/sensitivity.json:
 // { meta, cases:[{id,label,change,loss_pct:[...],failure_temp_c:[...],status:[...],loss_at_37_5c}] }
@@ -10,11 +13,11 @@ export const SENS_ERROR_TEXT = 'We couldn\u2019t load the other settings we test
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SENS_URL = new URL('../data/sensitivity.json', import.meta.url);
-// Redrawn at its container's width (300 to 600 px), so its text keeps its real size.
+// Redrawn at its container's width (260 to 900 px), so its text keeps its real size, also on a 320 px phone.
 let W = 360, H = 220;
 function fitTo(width) {
-  W = Math.min(600, Math.max(300, Math.round(width) || 360));
-  H = Math.round(Math.min(300, Math.max(200, W * 0.61)));
+  W = Math.min(900, Math.max(260, Math.round(width) || 360));
+  H = Math.round(Math.min(400, Math.max(200, W * 0.61)));
 }
 const PAD = { left: 50, right: 12, top: 24, bottom: 36 };
 
@@ -327,16 +330,38 @@ function drawChart(svg, cases, base, tMin, tMax) {
   return { lines, px, py, x0, x1, y0, y1 };
 }
 
+/** Mounts the panel. If its data will not load: heading, lead, an alert and "Try again", which fetches again. */
 export async function mount(element, store) {
+  let live = true, cleanup = () => {};
+  const start = async () => {
+    const stop = await build(element, store, async () => {
+      if (!live) return;
+      await start();
+      // The pressed button is gone: put keyboard focus on the section's heading.
+      const h = element.querySelector('.panel-title');
+      if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+    });
+    if (live) cleanup = stop; else stop();
+  };
+  await start();
+  return () => { live = false; cleanup(); };
+}
+
+async function build(element, store, retry) {
   element.classList.add('panel', 'sensitivity-panel');
   let data;
-  element.innerHTML = `<h2 class="panel-title">How sure are we?</h2>${skeletonHTML('chart', SENS_LOADING_TEXT)}`;
+  element.innerHTML = `<h2 class="panel-title">How sure are we?</h2><p class="sens-impact"></p>${skeletonHTML('chart', SENS_LOADING_TEXT)}`;
+  element.querySelector('.sens-impact').textContent = SENS_IMPACT_TEXT;
   try {
     data = await getJSON(SENS_URL);
   } catch (err) {
-    element.innerHTML = '<h2 class="panel-title">How sure are we?</h2><p class="panel-intro"></p>';
-    element.querySelector('.panel-intro').textContent = SENS_ERROR_TEXT;
     console.error('sensitivity.js: data load failed', err);
+    element.innerHTML = `<h2 class="panel-title">How sure are we?</h2><p class="sens-impact"></p>
+      <p class="panel-error" role="alert"></p>
+      <button type="button" class="panel-retry">Try again</button>`;
+    element.querySelector('.sens-impact').textContent = SENS_IMPACT_TEXT;
+    element.querySelector('.panel-error').textContent = SENS_ERROR_TEXT;
+    element.querySelector('.panel-retry').addEventListener('click', retry, { once: true });
     return () => {};
   }
   const cases = data.cases || [];
@@ -352,9 +377,11 @@ export async function mount(element, store) {
   element.innerHTML = `
     <h2 class="panel-title">How sure are we?</h2>
     <p class="panel-sample" hidden>Sample data: these numbers are made up for testing, not model results.</p>
-    <p class="panel-intro"></p>
+    <p class="sens-impact"></p>
     <p class="sens-pattern" hidden></p>
-    <div class="sens-plot"></div>
+    <p class="sens-fig-label">Failure temperature, one line per setting \u00b7 model output, not a measurement</p>
+    <div class="sens-plot" id="sens-chart"></div>
+    <p class="panel-intro"></p>
     <p class="sens-callout"></p>
     <table class="sens-table sens-table-top">
       <caption>Our main settings, ${pinnedShown ? 'the potassium gate question, ' : ''}and the settings that move the result most. ${howTo}</caption>
@@ -368,7 +395,9 @@ export async function mount(element, store) {
         ${head}
         <tbody></tbody>
       </table>
-    </details>`;
+    </details>
+    <p class="panel-next-row"><a class="panel-next" href="#evidence">Next: what the model gets wrong${iconHTML('arrow-down')}</a></p>`;
+  element.querySelector('.sens-impact').textContent = SENS_IMPACT_TEXT;
   if (data.meta?.fixture) element.querySelector('.panel-sample').hidden = false;
   const introEl = element.querySelector('.panel-intro');
   introEl.textContent = intro(cases, data.meta, store.get().lossPct);
@@ -377,7 +406,7 @@ export async function mount(element, store) {
     p.textContent = patternSentence(data.meta);
     p.hidden = false;
   }
-  if (!cases.length) { element.querySelector('.sens-table-top').hidden = true; element.querySelector('.sens-all').hidden = true; return () => {}; }
+  if (!cases.length) { element.querySelector('.sens-fig-label').hidden = true; element.querySelector('.sens-table-top').hidden = true; element.querySelector('.sens-all').hidden = true; return () => {}; }
 
   const plot = element.querySelector('.sens-plot');
   const callout = element.querySelector('.sens-callout');
@@ -388,13 +417,13 @@ export async function mount(element, store) {
   });
   plot.appendChild(svg);
   let chart, you;
-  const build = () => {
+  const draw = () => {
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.replaceChildren();
     chart = drawChart(svg, cases, base, tMin, tMax);
     you = el('g', { class: 'sens-you-group' }, svg);
   };
-  build();
+  draw();
 
   // Card layout on phones turns table parts into blocks, which can drop table semantics in some browsers;
   // explicit roles keep it a table for screen readers.
@@ -414,7 +443,12 @@ export async function mount(element, store) {
     for (const [cid, g] of chart.lines) g.classList.toggle('is-highlight', cid === id);
     for (const tb of tbodies) for (const tr of tb.rows) tr.classList.toggle('is-highlight', tr.dataset.id === id);
     svg.classList.toggle('has-highlight', id != null);
-    for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.id === pressed));
+    for (const b of buttons) {
+      const on = b.dataset.id === pressed;
+      b.setAttribute('aria-pressed', String(on));
+      // The chart can be many screens away from this row: say where the effect is and link to it. Focus stays put.
+      b.nextElementSibling.hidden = !on;
+    }
   };
   const LOSS_LABEL = 'Fails at 37.5\u00a0°C with';
   const fillTable = (tbody, rows) => {
@@ -445,7 +479,11 @@ export async function mount(element, store) {
       } else btn.textContent = displayText(tech);
       btn.addEventListener('click', () => { pressed = pressed === c.id ? null : c.id; highlight(); });
       buttons.push(btn);
-      th.appendChild(btn);
+      const shown = document.createElement('span');
+      shown.className = 'sens-shown';
+      shown.hidden = true;
+      shown.innerHTML = 'Highlighted in the chart. <a href="#sens-chart">See the chart</a>';
+      th.append(btn, shown);
       tr.appendChild(th);
       const change = tr.insertCell();
       change.className = 'sens-change';
@@ -502,9 +540,9 @@ export async function mount(element, store) {
         el('path', { class: 'sens-bracket', d: `M${bx + cap} ${yt} H${bx} V${yb} H${bx + cap}` }, you);
         const tx = bx + (right ? 3 : -3), anchor = right ? 'start' : 'end';
         const hiT = el('text', { class: 'sens-bracket-label', x: tx, y: yt + 9, 'text-anchor': anchor }, you);
-        hiT.textContent = sp.above ? `>${tMax}` : `${Math.round(sp.max)}`;
+        hiT.textContent = `${sp.above ? `>${tMax}` : Math.round(sp.max)}\u00a0°C`;
         const loT = el('text', { class: 'sens-bracket-label', x: tx, y: yb - 2, 'text-anchor': anchor }, you);
-        loT.textContent = sp.below ? `<${tMin}` : `${Math.round(sp.min)}`;
+        loT.textContent = `${sp.below ? `<${tMin}` : Math.round(sp.min)}\u00a0°C`;
       }
     }
     callout.textContent = sp ? spreadSentence(sp, tMin, tMax, estimateAtLoss(base, lossPct)?.tempC)
@@ -523,7 +561,7 @@ export async function mount(element, store) {
   const resize = new ResizeObserver(() => {
     const before = W;
     fitTo(plot.clientWidth);
-    if (W !== before) { build(); highlight(); render(); }
+    if (W !== before) { draw(); highlight(); render(); }
   });
   resize.observe(plot);
   const unsubscribe = store.subscribe(render);

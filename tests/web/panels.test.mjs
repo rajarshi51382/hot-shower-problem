@@ -199,10 +199,89 @@ test('plain first lines exist only for real case ids, and cover every default ro
 test('sensitivity strings and CSS: honest loading text, model nerve wording, card font, forced colors', async () => {
   const { SENS_LOADING_TEXT, SENS_ERROR_TEXT } = await import('../../web/js/sensitivity.js');
   assert.equal(SENS_LOADING_TEXT, 'Loading the other settings we tested…');
-  assert.match(SENS_ERROR_TEXT, /^We couldn\u2019t load the other settings we tested\. Try refreshing the page\. If that doesn\u2019t help, check your connection\.$/);
+  assert.match(SENS_ERROR_TEXT, /^We couldn\u2019t load the other settings we tested\. Try again\. If that doesn\u2019t help, check your connection\.$/);
   const src = await readFile(new URL('../../web/js/sensitivity.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /[Yy]our nerve|plausible/);
   const css = await readFile(new URL('../../web/css/panels.css', import.meta.url), 'utf8');
   assert.match(css, /\.sensitivity-panel \.sens-table td\.sens-loss[^{]*\{[^}]*font-family: var\(--font-body/);
   assert.match(css, /@media \(forced-colors: active\)[\s\S]*\.sens-svg \{ background: Canvas[\s\S]*Highlight[\s\S]*GrayText/);
+});
+
+test('heat-effect switch: the result is always shown, also for Everything, and each option carries its own', async () => {
+  const { resultText, optionFate, compareText } = await import('../../web/js/mechanism.js');
+  const { findCurve, fmt } = await import('../../web/js/map.js');
+  const map = JSON.parse(await readFile(new URL('../../web/data/failure_map.json', import.meta.url), 'utf8'));
+  assert.equal(resultText(null, { mechanism: 'all', lossPct: 13, kBlockPct: 0, tempC: 37 }), null);
+  for (const loss of map.loss_pct) {
+    const i = map.loss_pct.indexOf(loss);
+    const state = { mechanism: 'all', lossPct: loss, kBlockPct: 0, tempC: 37 };
+    const all = findCurve(map, 'all', 0);
+    const line = resultText(map, state);
+    assert.ok(line.startsWith(`In this model, the nerve (${loss}% stripped, no block) `), line);
+    assert.match(line, /with every heat effect on\.$/);
+    if (all.status[i] === 'ok') assert.ok(line.includes(`fails at ${fmt(all.failure_temp_c[i])}\u00a0°C with every`), line);
+    else assert.doesNotMatch(line, /fails at \d/);
+    assert.doesNotMatch(line, /null|undefined|NaN/);
+    for (const mech of map.mechanisms) {
+      const c = findCurve(map, mech, 0), f = optionFate(map, state, mech);
+      if (c.status[i] === 'ok') assert.equal(f, `fails at ${fmt(c.failure_temp_c[i])}\u00a0°C`);
+      else assert.match(f, /the (hottest|coolest) tested$/);
+      // a single effect: the line is the comparison with Everything
+      if (mech !== 'all') assert.equal(resultText(map, { ...state, mechanism: mech }), compareText(map, { ...state, mechanism: mech }));
+    }
+  }
+  const src = await readFile(new URL('../../web/js/mechanism.js', import.meta.url), 'utf8');
+  // result directly under the options, before the fine print; never hidden
+  const tpl = src.slice(src.indexOf('async function build('));
+  const at = ['class="mech-options"', 'class="mech-compare"', 'class="mech-explain"', 'class="panel-note"', 'class="panel-next"'].map((k) => tpl.indexOf(k));
+  assert.ok(at.every((x) => x >= 0), JSON.stringify(at));
+  assert.deepEqual([...at].sort((a, b) => a - b), at);
+  assert.doesNotMatch(src, /compare\.hidden/);
+  assert.match(src, /This model nerve/); // the qualifier beside each card's temperature
+});
+
+test('heat-effect switch: impact lead with its sources first, the old intro word for word after it', async () => {
+  const { MECH_IMPACT_TEXT, MECH_IMPACT_REFS } = await import('../../web/js/mechanism.js');
+  assert.equal(MECH_IMPACT_TEXT, 'If warmth brings your symptoms on, you may want to know what it does inside the nerve. Researchers have not settled that');
+  assert.deepEqual(MECH_IMPACT_REFS, [5, 6, 9]);
+  const about = await readFile(new URL('../../web/about.html', import.meta.url), 'utf8');
+  for (const n of MECH_IMPACT_REFS) assert.ok(about.includes(`id="ref-${n}"`), `about.html has no ref-${n}`);
+  const src = await readFile(new URL('../../web/js/mechanism.js', import.meta.url), 'utf8');
+  assert.match(src, /href="about\.html#ref-\$\{n\}"/); // relative link: the site is served from a subfolder
+  assert.match(src, /<span class="panel-lead">\$\{MECH_IMPACT_TEXT\} \[\$\{refLinks\(\)\}\]\.<\/span>\s*Warming changes several parts of a nerve at once\.\s*Let heat act on one part at a time to see how much each contributes in this model\.<\/p>/);
+  assert.match(src, /<a class="panel-next" href="#sensitivity">Next: how sure are we\?/);
+});
+
+test('mechanism and sensitivity: a failed load keeps the heading, says so in an alert and offers a retry', async () => {
+  for (const f of ['mechanism.js', 'sensitivity.js']) {
+    const src = await readFile(new URL(`../../web/js/${f}`, import.meta.url), 'utf8');
+    assert.match(src, /<h2 class="panel-title">[^<]+<\/h2>[\s\S]{0,200}<p class="panel-error" role="alert"><\/p>\s*<button type="button" class="panel-retry">Try again<\/button>/, f);
+    assert.match(src, /querySelector\('\.panel-retry'\)\.addEventListener\('click', retry/, f);
+  }
+});
+
+test('sensitivity: lead, then the pattern, then the chart; the numbers paragraph sits under the chart', async () => {
+  const { SENS_IMPACT_TEXT, spreadSentence } = await import('../../web/js/sensitivity.js');
+  assert.equal(SENS_IMPACT_TEXT, 'Nobody should read their own safe temperature off this page. The exact numbers move by several degrees when we change settings we are unsure of.');
+  const src = await readFile(new URL('../../web/js/sensitivity.js', import.meta.url), 'utf8');
+  const tpl = src.slice(src.lastIndexOf('<h2 class="panel-title">How sure are we?</h2>'));
+  const at = ['class="sens-impact"', 'class="sens-pattern"', 'class="sens-plot"', 'class="panel-intro"', 'class="sens-callout"', 'sens-table-top', 'class="sens-all"', 'class="panel-next"']
+    .map((k) => tpl.indexOf(k));
+  assert.ok(at.every((x) => x >= 0), JSON.stringify(at));
+  assert.deepEqual([...at].sort((a, b) => a - b), at);
+  assert.match(spreadSentence({ lossPct: 13, tested: 3, below: 0, above: 0, unknown: 0, values: [36, 37.5, 39], min: 36, max: 39, inBand: 1, band: [37, 38] }, 30, 45), /These are separate what-ifs, not odds\.$/);
+  assert.match(src, /<a class="panel-next" href="#evidence">Next: what the model gets wrong/);
+});
+
+test('sensitivity: setting names are 44 px targets, a press says where the effect is, bracket labels carry the unit', async () => {
+  const src = await readFile(new URL('../../web/js/sensitivity.js', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../../web/css/panels.css', import.meta.url), 'utf8');
+  assert.match(css, /\.sens-case-btn \{[^}]*display: inline-flex;[^}]*min-height: 44px;/);
+  assert.doesNotMatch(css, /underline dotted/);
+  assert.match(css, /\.sens-shown a \{[^}]*min-height: 44px;/);
+  assert.match(src, /Highlighted in the chart\. <a href="#sens-chart">See the chart<\/a>/);
+  assert.match(src, /<div class="sens-plot" id="sens-chart"><\/div>/);
+  assert.match(src, /nextElementSibling\.hidden = !on/);
+  assert.doesNotMatch(src.slice(src.indexOf('const highlight')), /\.focus\(/); // a press never moves focus
+  for (const v of ['hiT', 'loT']) assert.match(src, new RegExp(`${v}\\.textContent = \`[^;]*\\\\u00a0°C\`;`), v);
 });

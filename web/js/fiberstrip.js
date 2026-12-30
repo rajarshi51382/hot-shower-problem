@@ -1,6 +1,6 @@
 // A small drawing of the story's model fiber: myelin sleeves between nodes, with a damaged
 // stretch in the middle. A highlight pulse runs along it and either reaches the end ("Signal
-// arrives") or stops in the first damaged segment ("Signal stops"). The caller decides which,
+// arrives") or stops in the first damaged segment ("Signal fails"). The caller decides which,
 // from model data; this file only draws. Styles live in story.css (.fs-*).
 //
 // Damage is drawn the way the model applies it (and the way nerve.js draws it): myelin is
@@ -90,7 +90,7 @@ export function createFiberStrip(container, { hurt = HURT } = {}) {
     box.classList.toggle('is-arrived', arrives);
     box.classList.toggle('is-stopped', !arrives);
     box.classList.remove('is-moving');
-    label.textContent = arrives ? 'Signal arrives' : 'Signal stops';
+    label.textContent = arrives ? 'Signal arrives' : 'Signal fails'; // the page's two outcome words: arrives, fails
     // Line the label up under the end dot or under the cross.
     label.style.textAlign = arrives ? 'right' : 'left';
     label.style.paddingLeft = arrives ? '0' : `calc(${(stopX / W) * 100}% - 2.5em)`;

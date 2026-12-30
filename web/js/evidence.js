@@ -3,21 +3,23 @@
 // Published findings and their numbers come from docs/references.md.
 
 import { getJSON } from "./data.js";
+import { iconHTML } from "./icons.js";
 
 const CHECKS_URL = new URL("../data/checks.json", import.meta.url);
 
+// Shown in this order: what the model gets wrong comes before what it gets right.
 const GROUPS = [
-  {
-    status: "pass",
-    title: "What the model gets right",
-    label: "Pass",
-    empty: "No check passed.",
-  },
   {
     status: "fail",
     title: "What the model does not get right",
     label: "Fail",
     empty: "No check failed. That does not prove the model is correct.",
+  },
+  {
+    status: "pass",
+    title: "What the model gets right",
+    label: "Pass",
+    empty: "No check passed.",
   },
   {
     status: "reported",
@@ -100,6 +102,20 @@ const PUBLISHED = [
   },
 ];
 
+export const LEAD =
+  "A model about living with MS should show where it falls short. Every check is listed here, including the ones it failed.";
+export const LOADING_TEXT = "Loading results…";
+export const ERROR_TEXT =
+  "We couldn\u2019t load the model\u2019s checks. Try again. If that doesn\u2019t help, check your connection.";
+
+// The drawn mark beside each status word: tick = Pass, cross = Fail, bar = Reported (no pass mark).
+// All three are the same stroke icon in the same box (evidence.css sets one size and weight), and
+// each only repeats the word next to it. A ring is not used: on this page a ring means "not done yet".
+const BAR =
+  '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.75" ' +
+  'stroke-linecap="round" aria-hidden="true" focusable="false" class="icon icon-bar"><path d="M5 12h14"/></svg>';
+const MARK = { pass: () => iconHTML("check"), fail: () => iconHTML("x"), reported: () => BAR };
+
 // The document to build in: the mounted element's own, so tests can pass a stand-in element.
 let doc = typeof document === "undefined" ? null : document;
 
@@ -107,6 +123,20 @@ function el(tag, className, text) {
   const node = doc.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function mark(status) {
+  const node = el("span", "evidence-mark");
+  node.setAttribute("aria-hidden", "true");
+  node.innerHTML = MARK[status]();
+  return node;
+}
+
+/** The status word with its mark in front. The word is always there; the mark is decoration. */
+function statusWord(tag, className, group, text = group.label) {
+  const node = el(tag, className);
+  node.append(mark(group.status), el("span", "evidence-word", text));
   return node;
 }
 
@@ -138,7 +168,7 @@ export function summarize(checks) {
 function renderCheck(check, group) {
   const item = el("li", `evidence-check evidence-check--${group.status}`);
   const heading = el("h4", "evidence-check__title", check.title);
-  item.append(el("p", "evidence-check__status", group.label), heading);
+  item.append(statusWord("p", "evidence-check__status", group), heading);
 
   const meaning = MEANING[check.id]?.[check.status];
   if (meaning) item.append(el("p", "evidence-check__finding", meaning));
@@ -168,7 +198,8 @@ function renderCheck(check, group) {
 }
 
 function renderGroup(group, checks) {
-  const section = el("section", "evidence-group");
+  const section = el("section", `evidence-group evidence-group--${group.status}`);
+  section.id = `evidence-${group.status}`;
   section.append(el("h3", "evidence-group__title", group.title));
   const matching = checks.filter((check) => check.status === group.status);
   if (matching.length === 0) {
@@ -198,8 +229,27 @@ function renderPublished({ title, findings }) {
   return section;
 }
 
+// One tally per group, each a link to that group. Same box, size and weight for all three, in the
+// order the groups are shown. The sentence above gives the same counts in words.
+function renderTally(checks) {
+  const nav = el("nav", "evidence-tally");
+  nav.setAttribute("aria-label", "Jump to a group of checks");
+  const list = el("ul", "evidence-tally__list");
+  for (const group of GROUPS) {
+    const n = checks.filter((check) => check.status === group.status).length;
+    const link = el("a", `evidence-tally__link evidence-tally__link--${group.status}`);
+    link.href = `#evidence-${group.status}`;
+    link.append(el("span", "evidence-tally__count", String(n)), statusWord("span", "evidence-tally__label", group));
+    const item = el("li", "evidence-tally__item");
+    item.append(link);
+    list.append(item);
+  }
+  nav.append(list);
+  return nav;
+}
+
 function renderLimits() {
-  const section = el("section", "evidence-group");
+  const section = el("section", "evidence-group evidence-group--limits");
   section.append(el("h3", "evidence-group__title", "What the model cannot tell you"));
   const list = el("ul", "evidence-limits");
   list.append(...LIMITS.map((text) => el("li", "", text)));
@@ -212,30 +262,51 @@ function renderLimits() {
 export async function mount(element, _store) {
   doc = element.ownerDocument || doc;
   const body = el("div", "evidence__body");
-  // No live region: this text is set once at load and never changes.
-  const status = el("p", "evidence__summary", "Loading results…");
-  body.append(status);
+  // No live region while loading: this text is set once and never changes. Only a failed load is an alert.
+  const status = el("p", "evidence__summary", LOADING_TEXT);
+  // Built once and kept in every state: what the model cannot tell you never waits on the data.
+  const limits = renderLimits();
+  const published = PUBLISHED.map(renderPublished);
+  const retry = el("button", "ch-button evidence__retry", "Try again");
+  retry.type = "button";
   element.classList.add("evidence");
   element.replaceChildren(
     el("h2", "evidence__title", "What the model gets right, and what it does not"),
+    el("p", "evidence__lead", LEAD),
     body,
   );
 
-  try {
-    const data = await getJSON(CHECKS_URL);
-    const checks = readChecks(data);
-    const groups = checks.length ? GROUPS.map((group) => renderGroup(group, checks)) : [];
-
-    status.textContent = summarize(checks);
-    if (data.meta && data.meta.fixture) {
-      body.prepend(
-        el("p", "sample-label", "Sample data. These numbers are made up for testing and are not results."),
-      );
+  // Order: count line, what the model cannot tell you, Fail, Pass, Reported, published work.
+  async function load() {
+    status.removeAttribute("role");
+    status.textContent = LOADING_TEXT;
+    body.replaceChildren(status, limits, ...published);
+    try {
+      const data = await getJSON(CHECKS_URL);
+      const checks = readChecks(data);
+      const groups = checks.length ? GROUPS.map((group) => renderGroup(group, checks)) : [];
+      const head = [];
+      if (data.meta && data.meta.fixture) {
+        head.push(el("p", "sample-label", "Sample data. These numbers are made up for testing and are not results."));
+      }
+      status.textContent = summarize(checks);
+      head.push(status);
+      if (checks.length) head.push(renderTally(checks));
+      body.replaceChildren(...head, limits, ...groups, ...published);
+    } catch (error) {
+      console.error("Evidence panel:", error);
+      status.setAttribute("role", "alert");
+      status.textContent = ERROR_TEXT;
+      body.replaceChildren(status, retry, limits, ...published);
     }
-    body.append(...groups);
-  } catch (error) {
-    console.error("Evidence panel:", error);
-    status.textContent = "The results could not be loaded. Refresh the page to try again.";
   }
-  body.append(...PUBLISHED.map(renderPublished), renderLimits());
+  retry.addEventListener("click", async () => {
+    await load();
+    // Rebuilding the body drops focus. Put it back on the button if the load failed again, or on
+    // the count line once the button is gone, so keyboard users stay in the section.
+    const target = body.children && [...body.children].includes(retry) ? retry : status;
+    if (target === status) status.setAttribute("tabindex", "-1");
+    if (typeof target.focus === "function") target.focus();
+  });
+  await load();
 }

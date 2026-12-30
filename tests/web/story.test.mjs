@@ -139,27 +139,27 @@ test('in the current data, the story nerve has not failed at any cooler tested t
 
 test('hero wording: caption from the chosen loss, button labels with non-breaking spaces', async () => {
   const { heroCaption, heroButtonLabel, HERO_WARM_NOTE } = await import('../../web/js/story.js');
-  assert.equal(heroCaption(12), 'Model nerve: 3 damaged segments, each with 12% of its myelin peeled back. Try one degree warmer:');
+  assert.equal(heroCaption(12), 'One model nerve with MS-like damage: 3 segments, each with 12% of its myelin peeled back. Try one degree warmer:');
   assert.equal(heroButtonLabel(COOL_C), '37\u00a0°C (body)');
   assert.equal(heroButtonLabel(WARM_C), '38\u00a0°C (1° warmer)');
-  assert.equal(HERO_WARM_NOTE, 'Same nerve, same damage, one degree warmer.');
+  assert.equal(HERO_WARM_NOTE, 'Same nerve, same damage, one degree warmer. Nothing new is broken in this model.');
 });
 
 test('closing captions follow the model outcome', async () => {
   const { closingCaption, CLOSING_TEXT } = await import('../../web/js/story.js');
   assert.equal(closingCaption(37, true), '37\u00a0°C: arrives');
-  assert.equal(closingCaption(38, false), '38\u00a0°C: stops');
+  assert.equal(closingCaption(38, false), '38\u00a0°C: fails');
   assert.match(CLOSING_TEXT, /^Same nerve\. Same missing myelin\. Only the temperature changed\. In this model, cooling brought the signal back\.$/);
   const loss = pickLoss(real);
   if (loss === null) return;
-  assert.deepEqual([COOL_C, WARM_C].map((t) => closingCaption(t, resultAt(real, loss, t))), ['37\u00a0°C: arrives', '38\u00a0°C: stops']);
+  assert.deepEqual([COOL_C, WARM_C].map((t) => closingCaption(t, resultAt(real, loss, t))), ['37\u00a0°C: arrives', '38\u00a0°C: fails']);
 });
 
 test('story copy: why warmth stops the signal, slower cooling, and the name of the effect', () => {
-  assert.match(STEPS[2].body, /^Her nerve is now one degree warmer, and its signal no longer gets through\. Warmth makes each electrical pulse a little shorter/);
+  assert.match(STEPS[2].body, /^The letters in front of Maya go soft\. Her nerve is now one degree warmer, and in this model its signal no longer gets through\. Warmth makes each electrical pulse a little shorter/);
   assert.match(STEPS[2].body, /Blurred sight is one example/);
-  assert.match(STEPS[3].body, /gets through again\. Cooler, each pulse lasts longer.*takes longer than in the model\.$/);
-  assert.match(STEPS[4].body, /Only the temperature changed\. Doctors call this Uhthoff\u2019s phenomenon\.$/);
+  assert.match(STEPS[3].body, /gets through again\. Cooler, each pulse lasts longer.*does not show how long recovery takes\.$/);
+  assert.match(STEPS[4].body, /^Maya can read the letters again\. It is the same nerve, with the same myelin missing\. Only the temperature changed\. Doctors call this Uhthoff\u2019s phenomenon$/);
 });
 
 test('page: static hero demo has the boxes the script fills, the qualifier, and a hidden closing section', async () => {
@@ -175,4 +175,35 @@ test('page: static hero demo has the boxes the script fills, the qualifier, and 
   assert.match(html, /<a href="#sensitivity">How sure are we\?<\/a>/);
   assert.equal((html.match(/class="story-button hero-temp"[^>]*disabled/g) || []).length, 2);
   assert.match(html, /<section id="closing"[^>]*hidden><\/section>\s*<\/main>/);
+});
+
+test('impact first: the lead gives both estimates with their sources, and the name of the effect carries its source', async () => {
+  const { STORY_LEAD, stepText } = await import('../../web/js/story.js');
+  assert.equal(STORY_LEAD, 'Heat sensitivity is common in MS: estimates range from about 60% to 80% of people with MS [1, 2, 23]. Here is how one such morning could go.');
+  // The source number is shown after the body, not typed into it (the bodies state no number).
+  assert.match(stepText(STEPS[4]), /Doctors call this Uhthoff\u2019s phenomenon \[22\]\.$/);
+  for (const s of STEPS.slice(0, 4)) assert.equal(stepText(s), s.body);
+  // Every source number used exists in the reference list on the About page.
+  const about = await readFile(new URL('../../web/about.html', import.meta.url), 'utf8');
+  for (const n of [1, 2, 22, 23]) assert.match(about, new RegExp(`id="ref-${n}"`));
+});
+
+test('closing: the person first, then scope and the safety advice in words', async () => {
+  const { CLOSING_LEAD, CLOSING_SCOPE } = await import('../../web/js/story.js');
+  assert.equal(CLOSING_LEAD, "In Maya's made-up story, one degree was the difference between clear sight and blurred.");
+  assert.equal(CLOSING_SCOPE, 'This is one model fiber, not a person. Do not use heat to test your symptoms.');
+});
+
+test('page order: lead before the picture, outcome before the explanation, safety box in every state', async () => {
+  const js = await readFile(new URL('../../web/js/story.js', import.meta.url), 'utf8');
+  assert.match(js, /heading, lead, \.\.\.sample, scene, text,/);
+  assert.match(js, /count, title, result, el\('div', \{ class: 'story-bodies' \}, body, \.\.\.ghosts\)/);
+  // Loading, failed, no story, and the story itself: each ends with the safety box, outside any details.
+  assert.equal((js.match(/safety\)\);/g) || []).length, 4);
+  assert.match(js, /role: 'alert'/);
+  assert.match(js, /'Try again'/);
+  // The hidden copies that hold the height are out of the accessibility tree and hold nothing focusable.
+  assert.match(js, /class: 'story-body story-ghost', 'aria-hidden': 'true' \}, stepText\(s\)\)/);
+  const css = await readFile(new URL('../../web/css/story.css', import.meta.url), 'utf8');
+  assert.match(css, /\.story-ghost \{ visibility: hidden;/);
 });

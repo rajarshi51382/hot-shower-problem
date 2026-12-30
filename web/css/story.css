@@ -3,6 +3,15 @@
    and the safety box. It adds no motion: fiberstrip.js moves the pulse and stops under reduced motion. */
 .story { max-width: none; margin: 0; }
 .story-heading { margin: 0 0 var(--sp-3); }
+.story-heading:focus { outline: none; } /* focused by script after Try again; a heading needs no ring */
+/* The lead: who this is about, before the story starts. */
+.story-lead { margin: 0 0 var(--sp-4); font-size: var(--fs-lede); line-height: 1.45; }
+.story-loading, .story-error { margin: 0 0 var(--sp-3); }
+.story-error { font-weight: 600; }
+.story-error + .story-button { display: inline-flex; align-items: center; margin-bottom: var(--sp-2); }
+/* Source numbers: an ordinary underlined link whose press area reaches 44 px without moving the text. */
+:is(.story, .closing) .cite { position: relative; font-weight: 600; white-space: nowrap; }
+:is(.story, .closing) .cite::after { content: ""; position: absolute; inset: -12px -8px; }
 
 /* The picture: an ink line drawing on the figure ground. No card, no border. */
 .story-scene { margin: var(--sp-3) 0; padding: var(--sp-3) 0 var(--sp-2); border: 0; border-radius: 0; background: var(--sheet-2); }
@@ -16,19 +25,31 @@
 .story-mini { max-width: 30rem; margin: 0 auto; padding: 0 var(--sp-3) var(--sp-1); }
 
 /* The step text (the live block has no class of its own). */
-.story-count { margin: 0; color: var(--ink-2); font-size: var(--fs-note); }
-.story-title { margin: var(--sp-1) 0 var(--sp-2); font-size: var(--fs-h3); }
-.story-body { margin: 0; }
-.story-result { margin: var(--sp-2) 0 var(--sp-3); color: var(--ink); font-weight: 700; }
-.story-result.is-fail { color: var(--red); }
-/* Room for the longest step, so the buttons below do not move between steps. */
-.story > [aria-live] { display: flow-root; min-height: 18.5rem; }
-@media (min-width: 350px) { .story > [aria-live] { min-height: 16.75rem; } }
-@media (min-width: 440px) { .story > [aria-live] { min-height: 15rem; } }
-@media (min-width: 520px) { .story > [aria-live] { min-height: 13.25rem; } }
+.story-count { display: flex; align-items: center; gap: var(--sp-2); margin: 0; color: var(--ink-2); font-size: var(--fs-note); font-variant-numeric: tabular-nums; }
+/* Progress pips: hollow = to come, filled = done, filled with a ring = this step. The words beside them say the same. */
+.story-pips { display: inline-flex; align-items: center; gap: .4rem; flex: none; padding: 3px; }
+.story-pip { box-sizing: border-box; width: .625rem; height: .625rem; border: 1.5px solid var(--ink); border-radius: 50%; background: transparent; }
+.story-pip.is-done, .story-pip.is-now { background: var(--ink); }
+.story-pip.is-now { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+.story-title { margin: var(--sp-2) 0 var(--sp-1); font-family: var(--din); font-stretch: 85%; font-size: 1.625rem; font-weight: 700; line-height: 1.1; }
+/* The outcome sits straight under the title, at heading size, between two hairlines like a readout.
+   Two lines are reserved where it can wrap, so "arrives" and "fails" take the same room. */
+.story-result {
+  display: flex; align-items: flex-start; box-sizing: content-box; min-height: 1.35em; margin: var(--sp-2) 0 var(--sp-3); padding: var(--sp-2) 0;
+  border-block: 1px solid var(--rule); color: var(--ink); font-size: var(--fs-h3); font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums;
+}
+.story-result .icon { flex: none; width: 1.15em; height: 1.15em; margin-top: .1em; stroke-width: 2.5; }
+.story-result.is-fail { color: var(--red); border-block-color: var(--red); }
+@media (max-width: 349.98px) { .story-result { min-height: 2.7em; } }
+/* Every step's text shares one grid cell; only the current one shows. The cell is as tall as the
+   longest step at any width, so the buttons below never move between steps. */
+.story-text { display: flow-root; }
+.story-bodies { display: grid; }
+.story-bodies > .story-body { grid-area: 1 / 1; margin: 0; }
+.story-ghost { visibility: hidden; pointer-events: none; user-select: none; }
 
 /* Buttons: layout only. theme.css gives them their grounds, borders, shadows and press. */
-.story-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.story-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-4); }
 .story-button { min-height: 44px; padding: 0.5rem 1rem; font: inherit; cursor: pointer; }
 .story-button[aria-disabled="true"] { cursor: default; }
 .story-done { margin: var(--sp-2) 0 0; font-weight: 700; }
@@ -45,8 +66,8 @@
   color: var(--ink); font-size: var(--fs-body);
 }
 
-/* From 900 px: picture left, step text right. Everything else spans both columns in DOM order. */
-@media (min-width: 900px) {
+/* From 700 px: picture left, step text right. Everything else spans both columns in DOM order. */
+@media (min-width: 700px) {
   .story { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--sp-6); align-items: start; }
   .story > * { grid-column: 1 / -1; min-width: 0; }
   .story > .story-scene { grid-column: 1; margin: 0 0 var(--sp-4); }
@@ -79,6 +100,8 @@
   .story-head, .story-letters { fill: CanvasText; }
   .story-card { fill: Canvas; }
   .story-safety { border-color: CanvasText; }
+  .story-pip { border-color: CanvasText; } .story-pip.is-done, .story-pip.is-now { background: CanvasText; } .story-pip.is-now { outline-color: CanvasText; }
+  .story-result, .story-result.is-fail { color: CanvasText; border-block-color: CanvasText; }
   .fs-axon, .fs-bare, .fs-sleeve, .fs-sleeve.is-hurt, .fs-end, .fs-cross-line, .fs-trail { stroke: CanvasText; }
   .fs-sleeve, .fs-node, .fs-pulse, .fs.is-arrived .fs-end { fill: CanvasText; }
   .fs-sleeve.is-hurt, .fs-end { fill: Canvas; }
@@ -98,7 +121,9 @@
 /* ---------- Closing beat (#closing): the story's nerve at both temperatures, at rest.
    Two small sheets side by side, like the plate: figure ground, ink top edge, no card. ---------- */
 .closing { max-width: none; margin: 0; }
-.closing-heading { margin: 0 0 var(--sp-4); }
+.closing-heading { margin: 0 0 var(--sp-3); }
+/* The person first, then the two drawings. */
+.closing-lead { margin: 0 0 var(--sp-5); font-size: var(--fs-lede); line-height: 1.45; }
 .closing-figs { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); margin: 0 0 var(--sp-4); }
 @media (min-width: 600px) { .closing-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); } }
 .closing-fig { min-width: 0; margin: 0; padding: var(--sp-3) var(--sp-4); border: 0; border-top: var(--rule-w) solid var(--ink); border-radius: 0; background: var(--sheet-2); box-shadow: none; }
@@ -106,6 +131,10 @@
 .closing-fig.is-stopped .closing-cap { color: var(--red); }
 .closing-fig .fs-label { display: none; }
 .closing-strip-box .fs-svg { display: block; width: 100%; height: auto; }
-.closing-text { margin: 0 0 var(--sp-4); font-size: var(--fs-lede); font-weight: 600; line-height: 1.4; }
+.closing-cap { display: flex; align-items: center; }
+.closing-cap .icon { flex: none; stroke-width: 2.5; }
+.closing-text { margin: 0 0 var(--sp-3); font-size: var(--fs-lede); font-weight: 600; line-height: 1.4; }
+/* Scope and the safety advice: plain ink at body size, never small print. */
+.closing-scope { margin: 0 0 var(--sp-5); padding-left: var(--sp-3); border-left: var(--rule-w) solid var(--ink); }
 .closing-link { display: inline-flex; align-items: center; text-decoration: none; }
 @media (forced-colors: active) { .closing-fig { background: Canvas; border: 1px solid CanvasText; } .closing-fig.is-stopped .closing-cap { color: CanvasText; } }

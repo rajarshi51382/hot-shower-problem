@@ -11,9 +11,35 @@
   color: var(--map-slate);
 }
 .map-title { font-size: var(--fs-h3, 1.125rem); margin: 0 0 .5rem; }
-.map-takeaway { font-size: var(--fs-h3, 1.125rem); font-weight: 700; line-height: 1.35; margin: 0 0 .5rem; }
+/* Reading order: why it matters to a person, the model's one-line result, what the numbers are not,
+   then how to use the drawing. On a wide sheet the words sit beside the drawing, so the question,
+   the map and its answer share one screen. */
+.map-cols { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--sp-4, 1rem); margin-top: var(--sp-4, 1rem); }
+@media (min-width: 1000px) {
+  .map-cols { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); column-gap: 2.5rem; align-items: start; }
+}
+.map-lead, .map-figure { min-width: 0; }
+.map-impact { margin: 0 0 var(--sp-4, 1rem); color: var(--map-slate); font-size: var(--fs-lede, 1.125rem); line-height: 1.45; }
+/* The model's result, in the drawing's lettering like the nerve's outcome line. */
+.map-takeaway {
+  margin: 0 0 var(--sp-3, .75rem); padding-top: var(--sp-3, .75rem); border-top: 1px solid var(--rule, #5F7680);
+  font-family: var(--din, inherit); font-stretch: 85%; font-weight: 700; font-size: var(--fs-outcome, 1.375rem); line-height: 1.15;
+  text-wrap: balance;
+}
 .map-takeaway[hidden] { display: none; }
-.map-hint { font-size: var(--fs-note, .875rem); margin: 0 0 .5rem; color: var(--map-ink-2); }
+.map-hint { font-size: var(--fs-note, .875rem); margin: 0; color: var(--map-ink-2); }
+/* Instructions come last: the hint and the "how to read" key share a row where there is room. */
+.map-how { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-4, 1rem); margin-top: var(--sp-3, .75rem); padding-top: var(--sp-2, .5rem); border-top: 1px solid var(--hair, #DCE4E5); }
+.map-how .map-hint { flex: 1 1 18rem; padding-block: var(--sp-2, .5rem); }
+.map-how .map-howto { flex: 0 1 auto; margin: 0; }
+.map-how .map-howto[open] { flex-basis: 100%; }
+/* The drawing's title strip, like the label on the plate. */
+.map-fig-label {
+  margin: 0 0 var(--sp-2, .5rem); max-width: none; color: var(--map-ink-2);
+  font: 600 var(--fs-note, .875rem)/1.3 var(--din, inherit); font-stretch: 88%; letter-spacing: .06em; text-transform: uppercase;
+}
+.map-k-note { margin: var(--sp-2, .5rem) 0 0; color: var(--map-ink-2); font-size: var(--fs-note, .875rem); }
+.map-k-note[hidden] { display: none; }
 /* Made-up data: dashed red, square. Not a pill. */
 .map-sample {
   display: inline-block;
@@ -75,7 +101,10 @@
 .map-bracket-label { fill: var(--map-slate); font-size: 12px; font-weight: 700; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; stroke-linejoin: round; }
 .map-label-leader, .map-bracket-leader { stroke: var(--rule, #5F7680); stroke-width: .8; }
 
-.map-status { margin: .75rem 0 0; font-size: var(--fs-body, 1.0625rem); line-height: 1.4; }
+/* The sentence that answers the section's question: body size, heavy, right under the drawing. */
+.map-status { margin: .75rem 0 0; font-size: var(--fs-body, 1.0625rem); font-weight: 600; line-height: 1.4; max-width: none; }
+/* Room for three lines, so the notes below do not jump as the point moves. */
+@media (min-width: 1000px) { .map-status { min-height: 4.2em; } }
 .map-status.is-failing { color: var(--map-red); }
 .map-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
 .map-return-note { margin: .5rem 0 0; font-size: var(--fs-note, .875rem); color: var(--map-ink-2); }
@@ -83,17 +112,32 @@
 
 /* The summary's look (44 px, chevron) is the shared rule in theme.css. */
 .map-howto { font-size: var(--fs-note, .875rem); margin: 0 0 .5rem; }
+.map-howto li { max-width: 62ch; }
 .map-howto ul { margin: .3rem 0 .5rem; padding-left: 1.2rem; line-height: 1.5; }
 .map-howto li + li { margin-top: .25rem; }
-.map-caveat { margin: .5rem 0 0; font-size: var(--fs-note, .875rem); color: var(--map-slate); }
-.map-caveat a { color: inherit; }
+.map-caveat { margin: 0; font-size: var(--fs-small, .9375rem); line-height: 1.5; color: var(--map-slate); }
+.map-caveat a, .map-block-note a { color: inherit; font-weight: 600; text-underline-offset: .2em; padding-block: .8rem; }
 /* Words under a run of ^ or v marks ("Arrives even at 45 °C"): the drawing's lettering, with a halo so they clear the curves. */
 .map-edge-label { fill: var(--map-ink-2); font-size: 12px; font-weight: 600; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; stroke-linejoin: round; }
-.map-block-note { margin: 0 0 .5rem; color: var(--map-ink-2); font-size: var(--fs-note, .875rem); }
-.map-block-note a { color: inherit; }
+.map-block-note { margin: .5rem 0 0; color: var(--map-ink-2); font-size: var(--fs-note, .875rem); }
+
+/* What next: the last line of the section, the same secondary key as the hero's way down. */
+.map-next-row { margin: var(--sp-5, 1.5rem) 0 0; max-width: none; padding-top: var(--sp-5, 1.5rem); border-top: 1px solid var(--rule, #5F7680); }
+.map-next, .map-retry {
+  display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; max-width: 100%; padding: .5rem 1rem;
+  border: 1px solid var(--rule, #5F7680); border-radius: var(--r-1, 4px); background: var(--lift, #FFFFFF); color: var(--ink, #13232D);
+  font: inherit; font-size: var(--fs-small, .9375rem); font-weight: 600; line-height: 1.3; text-decoration: none; box-shadow: var(--shadow-l2, none); cursor: pointer;
+}
+.map-next:hover, .map-retry:hover { background: var(--sheet-2, #F8FAF9); border-color: var(--ink, #13232D); }
+.map-next .icon { flex: 0 0 auto; }
+@media (max-width: 600px) { .map-next { justify-content: center; width: 100%; min-height: 48px; } }
+/* Data did not load: the heading and lead stay, then what failed and a way to try again. */
+.map-error { margin: var(--sp-4, 1rem) 0 var(--sp-3, .75rem); font-weight: 600; }
 
 @media (prefers-reduced-motion: no-preference) {
   .map-you circle { transition: cx .2s var(--ease-settle, ease), cy .2s var(--ease-settle, ease); }
+  .map-next, .map-retry { transition: transform var(--dur-release, 180ms) var(--ease-settle, ease), background-color var(--dur-release, 180ms) var(--ease-settle, ease); }
+  .map-next:active, .map-retry:active { transform: scale(.98); transition-duration: var(--dur-press, 120ms); }
 }
 @media (prefers-reduced-motion: reduce) {
   .map-you circle { transition: none; }
@@ -112,6 +156,8 @@
   .map-label-leader, .map-bracket-leader { stroke: CanvasText; }
   .map-sample { border-color: CanvasText; color: CanvasText; }
   .map-status.is-failing { color: CanvasText; }
+  .map-next, .map-retry { border-color: ButtonText; box-shadow: none; }
+  .map-takeaway, .map-how, .map-next-row { border-top-color: CanvasText; }
 }
 
 /* Forced colours, from the round-4 accessibility pass: label halos, the return mark and the point keep system colours. */

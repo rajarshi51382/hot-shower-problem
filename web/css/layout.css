@@ -1,25 +1,60 @@
 /* layout.css: the page frame. Every section is anchored to the plate's left margin, never centred.
    Component roots are widened by their own files; the instrument grid and the section rules are in theme.css. */
 main, footer { max-width: var(--sheet-max); margin-inline: auto; }
-main { display: grid; grid-template-columns: minmax(0, 1fr); }
+main { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; counter-reset: part; }
 main > * { grid-column: 1 / -1; min-width: 0; }
 main > section {
   width: 100%; max-width: var(--measure); justify-self: start;
   margin-top: var(--sp-8); margin-bottom: 0; scroll-margin-top: var(--sp-4);
 }
-/* Reading sections keep the 40rem measure; figures and instruments are wider. */
-main > #story { max-width: 64rem; }
-main > #controls, main > #nerve { max-width: 52rem; }
-main > #map { max-width: 56rem; }               /* the largest figure below the plate */
-main > #challenges { max-width: 44rem; }
-main > #mechanism, main > #sensitivity, main > #evidence, main > #closing { max-width: 52rem; }
+/* Two widths only, so every section rule ends at the same place: the 40rem reading measure (primer) and the 56rem figure width. */
+main > :is(#story, #controls, #nerve, #map, #challenges, #mechanism, #sensitivity, #evidence, #closing) { max-width: 56rem; }
 /* Spacing follows the beat. The controls drive the nerve drawing right below them: keep the two together. */
 main > #primer { margin-top: var(--sp-7); }
 main > #nerve { margin-top: var(--sp-5); }
 main > #map, main > #evidence, main > #closing { margin-top: var(--sp-9); }
 main p, footer p { max-width: 62ch; }
-footer {
-  margin-top: var(--sp-9); padding-block: var(--sp-4) var(--sp-7);
-  border-top: var(--rule-w) solid var(--ink); color: var(--ink-2); font-size: var(--fs-note);
+
+/* ---------- Where am I: the seven parts are numbered like sheets of a drawing set. No script. ---------- */
+main > :is(#story, #controls, #map, #challenges, #mechanism, #sensitivity, #evidence) { counter-increment: part; }
+main > :is(#story, #controls, #map, #challenges, #mechanism, #sensitivity, #evidence):not(:empty)::before {
+  content: "Part " counter(part) " of 7"; display: block; width: fit-content; margin-bottom: var(--sp-3);
+  padding: .1rem .5rem; border: 1px solid var(--ink);
+  font: 600 var(--fs-note)/1.5 var(--din); letter-spacing: .06em; text-transform: uppercase; color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
-footer a { color: var(--ink); font-weight: 600; }
+
+/* ---------- Before the scripts arrive: hold the page open so the footer does not jump, and say what is happening. ---------- */
+main:has(> section:empty:not([hidden])) { min-height: 100vh; min-height: 100svh; }
+main > #story:empty::before { content: "Loading the model\2026"; display: block; color: var(--ink-2); font-size: var(--fs-note); }
+/* JavaScript off: nothing is coming, so no held space and no loading line. The noscript block carries the safety text. */
+@media (scripting: none) {
+  main:has(> section:empty:not([hidden])) { min-height: 0; }
+  main > #story:empty::before { content: none; }
+  main > section:empty { display: none; }
+}
+main > noscript { margin-top: var(--sp-8); padding-top: var(--sp-4); border-top: var(--rule-w) solid var(--ink); max-width: var(--measure); }
+main > noscript > p { margin: 0 0 var(--sp-4); }
+main > noscript > .notice { padding: var(--sp-3) var(--sp-4); border: var(--rule-w) solid var(--ink); background: var(--sheet-2); color: var(--ink); font-size: var(--fs-body); font-weight: 600; text-align: left; }
+main > noscript > .notice a { display: inline-block; padding-block: 11px; margin-block: -11px; color: var(--ink); }
+
+/* ---------- Foot of the sheet: who it is for first, then scope, safety and the way to the sources. ---------- */
+footer {
+  margin-top: var(--sp-9); padding-block: var(--sp-5) var(--sp-7);
+  border-top: var(--rule-w) solid var(--ink); color: var(--ink-2); font-size: var(--fs-small);
+}
+footer p { margin: 0 0 var(--sp-2); }
+footer .foot-for { margin-bottom: var(--sp-4); color: var(--ink); font-size: var(--fs-lede); font-weight: 600; line-height: 1.4; max-width: 44ch; text-wrap: balance; }
+footer .foot-safety { color: var(--ink); font-weight: 700; }
+footer .foot-links { display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); margin: var(--sp-3) 0 0; max-width: none; }
+footer a { display: inline-flex; align-items: center; min-height: 44px; padding-block: .5rem; color: var(--ink); font-weight: 600; }
+@media (min-width: 900px) {
+  footer { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: var(--sp-7); align-items: start; }
+  footer .foot-for { grid-row: 1 / span 3; margin-bottom: 0; }
+  footer > :not(.foot-for) { grid-column: 2; }
+}
+@media print { main > section::before { border: 0; padding: 0; } }
+@media (forced-colors: active) {
+  main > section::before { border-color: CanvasText; }
+  footer, main > noscript { border-top-color: CanvasText; }
+}

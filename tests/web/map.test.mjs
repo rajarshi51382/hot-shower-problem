@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { snap, step, outcome, describe, findCurve, stackLabels, crossLoss, bandRange, takeaway, gapLabel, fmt, segHitsBox, segBoxDist, cost, curveLabel, statusRuns, edgeRunText, MAP_ERROR_TEXT } from '../../web/js/map.js';
+import { snap, step, outcome, describe, findCurve, stackLabels, crossLoss, bandRange, takeaway, gapLabel, fmt, segHitsBox, segBoxDist, cost, curveLabel, statusRuns, edgeRunText, MAP_ERROR_TEXT, MAP_IMPACT_TEXT, K_NOTE } from '../../web/js/map.js';
 import { readFile } from 'node:fs/promises';
 const map = { meta:{t_min_c:35,t_max_c:41}, loss_pct:[0,10,20],
   curves:[{mechanism:'all',k_block_pct:0,failure_temp_c:[null,37.5,null],status:['conducts_to_max','ok','fails_at_min']}] };
@@ -116,9 +116,10 @@ test('37/38 °C crossing is interpolated from the curve and moves with the curve
 test('takeaway is computed from the default curve', async () => {
   const m = await real();
   const r = bandRange(m, findCurve(m, 'all', Math.min(...m.k_block_pct)));
-  assert.equal(takeaway(m), `Near ${Math.round((r.lo + r.hi) / 2)}% damage, one degree decides.`);
+  assert.equal(takeaway(m), `In our model, near ${Math.round((r.lo + r.hi) / 2)}% damage, one degree decides.`);
   const none = { ...m, curves: [] };
   assert.doesNotMatch(takeaway(none), /\d/);
+  assert.match(takeaway(none), /^In our model, /); // the qualifier stays when there is no number
 });
 
 test('gap label for the dashed line', () => {
@@ -142,8 +143,10 @@ test('label collision helpers', () => {
 test('curve labels name potassium channels, never a bare "% block"', () => {
   assert.deepEqual(curveLabel(0), ['no K\u207a block']);
   assert.deepEqual(curveLabel(25), ['K\u207a 25% blocked']);
-  assert.deepEqual(curveLabel(50, true), ['K\u207a 50%', 'blocked']);
-  assert.deepEqual(curveLabel(0, true), ['no K\u207a', 'block']);
+  // Narrow chart: one short line each, and the line under the plot says what K⁺ stands for.
+  assert.deepEqual(curveLabel(50, true), ['K\u207a 50%']);
+  assert.deepEqual(curveLabel(0, true), ['no block']);
+  assert.match(K_NOTE, /^K\u207a = share of potassium channels blocked/);
 });
 
 test('edge-mark runs: two or more adjacent columns, worded from the tested range', () => {
@@ -160,12 +163,38 @@ test('map wording: "model nerve", not "you", and the agreed error text', async (
   assert.doesNotMatch(src, /You are here|your nerve/);
   assert.match(src, /Model nerve/);
   assert.match(src, /move the model nerve/);
-  assert.equal(MAP_ERROR_TEXT, 'We couldn\u2019t load the failure map. Try refreshing the page. If that doesn\u2019t help, check your connection.');
+  assert.equal(MAP_ERROR_TEXT, 'We couldn\u2019t load the failure map. Try again. If that doesn\u2019t help, check your connection.');
+});
+
+test('map: impact lead first, then the takeaway, the caveat, and only then the instructions', async () => {
+  const src = await readFile(new URL('../../web/js/map.js', import.meta.url), 'utf8');
+  assert.equal(MAP_IMPACT_TEXT, 'Symptoms can come and go with warmth because a damaged nerve can sit very close to its limit. This map shows how close, in our model.');
+  const order = ['<h2 class="map-title">', 'class="map-impact"', 'class="map-takeaway"', 'class="map-caveat"', 'class="map-hint"', 'class="map-howto"',
+    'class="map-plot"', 'id="map-status"', 'class="map-block-note"', 'class="map-next"'];
+  const tpl = src.slice(src.indexOf('async function build('));
+  const at = order.map((k) => tpl.indexOf(k));
+  assert.ok(at.every((i) => i >= 0), JSON.stringify(at));
+  assert.deepEqual([...at].sort((a, b) => a - b), at);
+  assert.match(src, /These temperatures belong to one simulated fiber\. They are not thresholds for a person\. The exact temperature is not a prediction: other plausible settings move it by several degrees \(see <a href="#sensitivity">How sure are we\?<\/a>\)\./);
+  assert.match(src, /<a class="map-next" href="#challenges">Next: predict, then test/);
+});
+
+test('map: a failed load keeps the heading, says so in an alert and offers a retry', async () => {
+  const src = await readFile(new URL('../../web/js/map.js', import.meta.url), 'utf8');
+  assert.match(src, /<p class="map-error" role="alert"><\/p>\s*<button type="button" class="map-retry">Try again<\/button>/);
+  assert.match(src, /querySelector\('\.map-retry'\)\.addEventListener\('click', retry/);
+});
+
+test('map and sensitivity charts: the viewBox follows the container down to 260 px, so 12 px text stays 12 px on a 320 px phone', async () => {
+  for (const f of ['map.js', 'sensitivity.js']) {
+    const src = await readFile(new URL(`../../web/js/${f}`, import.meta.url), 'utf8');
+    assert.match(src, /W = Math\.min\(900, Math\.max\(260, Math\.round\(width\) \|\| 360\)\);/, f);
+  }
 });
 
 test('mechanism: potassium label matches challenge 3, error text agreed', async () => {
   const { textFor, MECH_ERROR_TEXT } = await import('../../web/js/mechanism.js');
   assert.equal(textFor('k_channels').label, 'Potassium channels opening faster (n gate)');
-  assert.match(MECH_ERROR_TEXT, /^We couldn\u2019t load the heat-effect switch\. Try refreshing the page\. If that doesn\u2019t help, check your connection\.$/);
+  assert.match(MECH_ERROR_TEXT, /^We couldn\u2019t load the heat-effect switch\. Try again\. If that doesn\u2019t help, check your connection\.$/);
 });
 

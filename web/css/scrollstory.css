@@ -1,0 +1,216 @@
+/* scrollstory.css: the opening scroll story (#film). js/scrollstory.js plays it; js/story-timeline.js is its timeline.
+   Three states, chosen by a class on <html>:
+     (none) / film-still  the scenes are plain sections in the page: reduced motion, no JavaScript, print, or no data
+     film-off             only the "Play the scroll story" button: the reader skipped it or opened the page at a #section
+     is-story             a long scroll track with one dark stage that stays on screen (motion allowed only)
+   The script changes only opacity and transform on the scenes; the picture is one canvas.
+   Red belongs to the damaged stretch and to the failing run only. */
+
+/* ---------- Plain sections (the default) ---------- */
+.film { max-width: var(--sheet-max); margin: var(--sp-6) auto 0; }
+.film-canvas, .film-wash, .film-brand, .film-skip, .film-gauge, .film-cue, .film-strip, .film-replay, .film-again,
+.film-scene[data-scene="hero"] { display: none; }
+.film-scenes { display: grid; gap: var(--sp-6); max-width: 46rem; }
+.film-scene { padding-top: var(--sp-4); border-top: var(--rule-w) solid var(--ink); }
+.film-line {
+  margin: 0 0 var(--sp-2); font-family: var(--din); font-stretch: 78%; font-weight: 700; font-size: var(--fs-h2);
+  line-height: .98; letter-spacing: -.008em; text-transform: uppercase; overflow-wrap: break-word;
+}
+.film-figure {
+  margin: 0; font-family: var(--din); font-stretch: 75%; font-weight: 700; font-size: var(--fs-readout);
+  line-height: 1; font-variant-numeric: tabular-nums;
+}
+.film-word { margin: 0 0 var(--sp-2); font-family: var(--din); font-stretch: 85%; font-weight: 700; font-size: var(--fs-outcome); line-height: 1.15; }
+.film-small { margin: var(--sp-2) 0 0; max-width: 62ch; }
+.film-fail { color: var(--red); }
+.film-checks { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin: var(--sp-3) 0 0; font-family: var(--din); font-weight: 700; font-size: 1.25rem; line-height: 1.3; }
+.film-checks b { font-size: 1.6em; font-variant-numeric: tabular-nums; }
+.film-checks-label { flex: 0 0 100%; font-size: var(--fs-small); font-weight: 600; }
+.film-links { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.film-links a, .film-heed a, .film-cite { display: inline-block; padding-block: .6rem; font-weight: 600; }
+.film-cite { padding-block: 0; white-space: nowrap; }
+.film-ending { display: flex; flex-wrap: wrap; gap: .75rem; margin: var(--sp-4) 0 0; }
+.film-button, .film-skip, .film-play {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: .5rem 1.4rem;
+  border: 1px solid var(--rule); border-radius: var(--r-1); background: var(--lift); color: var(--ink);
+  font: 600 1rem/1.2 var(--text); text-decoration: none; cursor: pointer; box-shadow: var(--shadow-l2); touch-action: manipulation;
+}
+.film-button-main { border-color: var(--ink); background: var(--ink); color: var(--on-ink); box-shadow: var(--shadow-l3); }
+.film :focus-visible { outline: var(--focus); outline-offset: 3px; }
+
+/* ---------- Skipped: one button that brings the story back ---------- */
+html.film-off .film { margin-top: 0; }
+html.film-off .film-stage { display: none; }
+html.film-off .film-replay { display: flex; justify-content: flex-end; margin: 0; padding: .5rem 0 0; max-width: none; }
+html.film-off .film-play { min-height: 44px; padding: .35rem 1rem; font-size: var(--fs-small); }
+
+/* ---------- The story: a dark stage that stays put while the page scrolls under it ---------- */
+@media screen and (prefers-reduced-motion: no-preference) {
+  html.is-story .film {
+    max-width: none; margin: 0 calc(var(--pad) * -1); background: #0A151C; color: var(--on-ink);
+    height: calc(11.8 * 100vh); height: calc(11.8 * 100svh);   /* (STORY_SCREENS + 1) screens: tests/web/story-timeline.test.mjs keeps the two in step */
+  }
+  html.is-story .film-stage {
+    --edge: clamp(20px, 4.4vw, 72px);
+    --hero: clamp(46px, 8.6vw, 156px); --figure: clamp(120px, 17vw, 300px); --line: clamp(26px, 3.3vw, 56px); --xl: clamp(38px, 5.4vw, 96px);
+    --small: clamp(16px, 1.25vw, 19px);
+    position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; overflow: clip;
+    background: #0A151C; color: var(--on-ink);
+  }
+  html.is-story .film-canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+  html.is-story .film-wash {
+    display: block; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(90deg, #0A151Cf5 0, #0A151Cd9 30%, #0A151C00 54%);
+  }
+  html.is-story .film-scenes { display: block; max-width: none; }
+  html.is-story .film-scene {
+    display: flex; position: absolute; left: var(--edge); top: 0; bottom: 0; width: min(44rem, 40vw);
+    flex-direction: column; justify-content: center; align-items: flex-start;
+    padding: 4.5rem 0 3.5rem; border: 0; opacity: 0; pointer-events: none; will-change: transform, opacity;
+  }
+  html.is-story .film-scene[hidden] { display: none; }
+  html.is-story .film-scene[data-scene="hero"] { opacity: 1; }
+  html.is-story .film-scene.is-live { pointer-events: auto; }
+
+  html.is-story .film-eyebrow { margin: 0 0 .9rem; font-size: clamp(14px, 1.1vw, 17px); font-weight: 600; letter-spacing: .02em; color: #C3D0D3; }
+  html.is-story .film-title {
+    margin: 0 0 0 -.04em; font-family: var(--din); font-stretch: 75%; font-weight: 700; font-size: var(--hero);
+    line-height: .86; letter-spacing: -.012em; text-transform: uppercase; color: var(--on-ink);
+  }
+  html.is-story .film-title span { display: block; }
+  html.is-story .film-line { margin: 0; font-size: var(--line); line-height: .98; color: var(--on-ink); max-width: 12em; text-wrap: balance; }
+  html.is-story .film-line-xl { font-size: var(--xl); line-height: .94; max-width: 8.6em; }
+  html.is-story .film-line span { display: block; }
+  html.is-story .film-turn { margin-top: .32em; color: var(--on-ink-red); }
+  html.is-story .film-figure { margin: .1em 0 .04em -.03em; font-size: var(--figure); line-height: .84; letter-spacing: -.02em; color: var(--on-ink); white-space: nowrap; }
+  html.is-story .film-word { margin: 0; font-stretch: 78%; font-size: var(--line); line-height: 1; text-transform: uppercase; color: var(--on-ink); max-width: 12em; text-wrap: balance; }
+  html.is-story .film-fail { color: var(--on-ink-red); }
+  html.is-story .film-small { margin: 1.25rem 0 0; max-width: 29rem; font-size: var(--small); line-height: 1.45; color: #E3EAEA; }
+  html.is-story .film-quiet { margin-top: .7rem; color: #C3D0D3; font-size: max(14px, calc(var(--small) - 2px)); }
+  html.is-story .film a:not(.film-button) { color: var(--on-ink); }
+  html.is-story .film-checks { gap: .25rem 2rem; margin-top: 1.25rem; font-size: clamp(15px, 1.3vw, 20px); color: var(--on-ink); }
+  html.is-story .film-checks b { display: block; font-size: 3.2em; line-height: .9; font-stretch: 75%; }
+  html.is-story .film-checks-label { color: #C3D0D3; }
+  html.is-story .film-links { margin-top: .6rem; }
+  html.is-story .film-heed { margin-top: .2rem; padding-top: .8rem; border-top: 1px solid #5F7680; color: var(--on-ink); }
+  html.is-story .film-heed a { display: block; width: fit-content; }
+  html.is-story .film-ending { margin-top: 2rem; }
+  html.is-story .film-button { min-height: 56px; padding: 0 1.75rem; border-color: var(--on-ink); background: transparent; color: var(--on-ink); box-shadow: none; font-size: 17px; }
+  html.is-story .film-button-main { background: var(--on-ink); color: #0A151C; }
+  html.is-story .film-button:hover { background: #ffffff24; }
+  html.is-story .film-button-main:hover { background: #fff; }
+  html.is-story .film-again { display: inline-flex; }
+  html.is-story .film :focus-visible { outline: 3px solid var(--on-ink); outline-offset: 3px; }
+
+  html.is-story .film-brand {
+    display: block; position: absolute; left: var(--edge); top: max(18px, 2.4vw); margin: 0; min-height: 44px; line-height: 44px;
+    font-family: var(--din); font-weight: 700; font-size: 17px; letter-spacing: .01em; text-transform: uppercase; color: var(--on-ink); opacity: 0;
+  }
+  html.is-story .film-skip {
+    position: absolute; z-index: 2; right: var(--edge); top: max(18px, 2.4vw); min-height: 44px; padding: 0 1.1rem;
+    border-color: var(--on-ink); background: var(--on-ink); color: #0A151C; font-size: 15px; box-shadow: 0 8px 20px -10px #000;
+  }
+  html.is-story .film-skip:hover { background: #fff; }
+
+  /* The thermometer: how warm the model nerve is, and how far the story has come. */
+  html.is-story .film-gauge {
+    display: flex; flex-direction: column; align-items: flex-end; position: absolute; right: var(--edge); top: 13%; bottom: 17%;
+    width: 9rem; text-align: right; opacity: 0; pointer-events: none; color: var(--on-ink);
+  }
+  html.is-story .film-gauge p { margin: 0; max-width: none; }
+  html.is-story .film-gauge-label { font-size: 12.5px; font-weight: 600; line-height: 1.25; color: #C3D0D3; text-wrap: balance; }
+  html.is-story .film-gauge-num { font-family: var(--din); font-stretch: 80%; font-weight: 700; font-size: clamp(26px, 2.6vw, 40px); line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  html.is-story .film-gauge.is-fail .film-gauge-num { color: var(--on-ink-red); }
+  html.is-story .film-gauge-track { position: relative; flex: 1 1 auto; width: 4px; margin: .6rem 0; border-radius: 2px; background: #ffffff40; }
+  html.is-story .film-gauge-fill { position: absolute; inset: 0; border-radius: 2px; background: var(--on-ink); transform: scaleY(.06); transform-origin: bottom; will-change: transform; }
+  html.is-story .film-gauge-mark {
+    position: absolute; right: 14px; translate: 0 50%; padding: 2px 6px; border-radius: 3px; background: #EEF2F1; color: #0A151C;
+    font-family: var(--din); font-weight: 700; font-size: 12.5px; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  html.is-story .film-count { font-size: 12.5px; font-weight: 600; color: #C3D0D3; white-space: nowrap; }
+
+  html.is-story .film-strip {
+    display: block; position: absolute; right: calc(var(--edge) + 6rem); bottom: max(18px, 3.4vh); margin: 0; max-width: none;
+    font-family: var(--din); font-stretch: 88%; font-size: 13.5px; line-height: 1.3; color: #C3D0D3; opacity: 0; font-variant-numeric: tabular-nums;
+  }
+  html.is-story .film-strip b { color: var(--on-ink); font-weight: 700; }
+  html.is-story .film-cue {
+    display: block; position: absolute; left: var(--edge); bottom: max(18px, 3.4vh); margin: 0; font-weight: 600; font-size: 16px; color: var(--on-ink);
+  }
+  html.is-story .film-cue::before {
+    content: ""; display: block; width: 1px; height: 44px; margin-bottom: 10px; background: var(--on-ink);
+    transform-origin: top; animation: film-drip 1.8s cubic-bezier(.6, 0, .3, 1) infinite;
+  }
+  html.is-story .film-replay { display: none; }
+
+  /* Short, wide screens (a phone on its side, a small laptop window). */
+  @media (max-height: 620px) and (min-aspect-ratio: 1/1) {
+    html.is-story .film-stage { --hero: 17vh; --figure: 30vh; --line: 7.4vh; --xl: 11vh; --small: clamp(13px, 3.3vh, 17px); }
+    html.is-story .film-scene { padding: 3.6rem 0 1rem; width: min(46rem, 46vw); }
+    html.is-story .film-small { margin-top: .5rem; line-height: 1.35; }
+    html.is-story .film-quiet { margin-top: .35rem; font-size: max(12.5px, calc(var(--small) - 1px)); }
+    html.is-story .film-eyebrow { margin-bottom: .4rem; font-size: 13px; }
+    html.is-story .film-checks { margin-top: .5rem; font-size: 13px; }
+    html.is-story .film-checks b { font-size: 2.2em; }
+    html.is-story .film-links { margin-top: 0; }
+    html.is-story .film-links a, html.is-story .film-heed a { padding-block: .3rem; }
+    html.is-story .film-heed { padding-top: .3rem; }
+    html.is-story .film-ending { margin-top: .8rem; }
+    html.is-story .film-button { min-height: 44px; }
+    html.is-story .film-cue::before { display: none; }
+    html.is-story .film-gauge { top: 4.2rem; bottom: 3rem; }
+    html.is-story .film-strip { max-width: 30vw; bottom: 10px; text-align: right; }   /* clear of the words on the left */
+    html.is-story .film-scene[data-scene="honesty"] .film-heed a { padding-block: .15rem; }
+    html.is-story .film-gauge-label { display: none; }
+  }
+
+  /* Tall screens: the picture on top, the words under it. */
+  @media (max-aspect-ratio: 1/1) {
+    html.is-story .film-stage { --hero: clamp(44px, 15vw, 140px); --figure: clamp(84px, 27vw, 280px); --line: clamp(24px, 7.4vw, 64px); --xl: clamp(32px, 10.4vw, 92px); --small: clamp(15px, 4.2vw, 19px); }
+    html.is-story .film-wash { background: linear-gradient(0deg, #0A151Cfa 0, #0A151Ce6 40%, #0A151C00 64%); }
+    html.is-story .film-scene { right: var(--edge); width: auto; justify-content: flex-end; padding: 0 0 max(20px, 4.5vh); }
+    html.is-story .film-scene[data-scene="hero"] { padding-bottom: 96px; }
+    html.is-story .film-small { margin-top: .75rem; line-height: 1.38; max-width: 34rem; }
+    html.is-story .film-quiet { margin-top: .5rem; }
+    html.is-story .film-checks { margin-top: .75rem; gap: .25rem 1.5rem; }
+    html.is-story .film-checks b { font-size: 2.6em; }
+    html.is-story .film-links { margin-top: .1rem; }
+    html.is-story .film-heed { padding-top: .35rem; }
+    html.is-story .film-ending { margin-top: 1.1rem; }
+    html.is-story .film-brand { font-size: 14px; max-width: calc(100% - 2 * var(--edge) - 11rem); line-height: 1.15; display: flex; align-items: center; }
+    html.is-story .film-gauge { top: 78px; bottom: auto; height: 34%; width: 6rem; }
+    html.is-story .film-gauge-label { display: none; }
+    html.is-story .film-gauge-num { font-size: 24px; }
+    html.is-story .film-count { font-size: 12px; }
+    html.is-story .film-strip { left: var(--edge); right: auto; top: 78px; bottom: auto; max-width: calc(100% - 2 * var(--edge) - 6.5rem); font-size: 12.5px; }
+    html.is-story .film-cue::before { height: 30px; margin-bottom: 8px; }
+    /* The limits have the most words: set tighter, so they stay below the picture and its gauge. */
+    html.is-story .film-scene[data-scene="honesty"] { --line: clamp(20px, 6vw, 56px); --small: clamp(14px, 3.8vw, 18px); padding-bottom: 14px; }
+    html.is-story .film-scene[data-scene="honesty"] .film-small { margin-top: .5rem; line-height: 1.32; }
+    html.is-story .film-scene[data-scene="honesty"] .film-checks { margin-top: .5rem; font-size: 14px; }
+    html.is-story .film-scene[data-scene="honesty"] .film-checks b { font-size: 1.9em; }
+    html.is-story .film-scene[data-scene="honesty"] :is(.film-links, .film-heed) a { padding-block: .3rem; }
+    html.is-story .film-scene[data-scene="honesty"] .film-links { margin-top: 0; }
+  }
+  /* A low window: a shorter cue line, clear of the opening words. */
+  @media (max-height: 720px) and (min-aspect-ratio: 1/1) { html.is-story .film-cue::before { height: 18px; margin-bottom: 6px; } }
+  @media (max-aspect-ratio: 1/1) and (max-height: 640px) {
+    html.is-story .film-stage { --hero: 13.5vw; --figure: 23vw; --line: 6.6vw; --xl: 9vw; --small: 14.5px; }
+    html.is-story .film-small { margin-top: .5rem; line-height: 1.33; }
+    html.is-story .film-quiet { font-size: 13.5px; }
+    html.is-story .film-links a, html.is-story .film-heed a { padding-block: .35rem; }
+    html.is-story .film-button { min-height: 44px; padding: 0 1.1rem; font-size: 15px; }
+    html.is-story .film-checks b { font-size: 2em; }
+    /* The smallest phones: the limits need the room, and the temperature is not part of them. */
+    html.is-story .film-stage:has(.film-scene[data-scene="honesty"].is-live) .film-gauge { visibility: hidden; }
+  }
+}
+@keyframes film-drip { 0% { transform: scaleY(0); } 55% { transform: scaleY(1); transform-origin: top; } 56% { transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
+
+@media (forced-colors: active) {
+  html.is-story .film-canvas { forced-color-adjust: none; }
+  .film-button, .film-skip, .film-play { border-color: ButtonText; }
+}
+@media print {
+  .film-ending, .film-replay { display: none; }
+}

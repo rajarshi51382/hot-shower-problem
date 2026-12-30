@@ -369,7 +369,7 @@ function solved(c, content, found = []) {
   c.node.querySelector('.ch-found')?.remove();
   c.node.append(h('div', { class: 'ch-found' }, h('p', { class: 'ch-found-title' }, 'What you found'), strips));
 }
-const word = a => (a ? 'arrives' : 'stops');
+const word = a => (a ? 'arrives' : 'fails');
 
 /** "a", "a and b", "a, b and c". */
 export const andList = xs => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
@@ -396,7 +396,8 @@ export function healthyHot(map, index) {
 }
 
 function oneDegree(map, index, store) {
-  const c = card('One degree', 'First, a baseline: what does heat do to a nerve with no damage? Then add damage until one degree of warming is enough to stop the signal.');
+  // The goal asks, it does not tell: the answer to the first guess is read from the data below.
+  const c = card('One degree', 'How much heat can a nerve take, and what does damage change? First test a nerve with no damage, then add damage until one degree of warming stops the signal in this model.');
   const hh = healthyHot(map, index);
   const k0 = Math.min(...index.k_block_pct);
   const lo = snap(37, index.temps_c), hi = snap(38, index.temps_c);
@@ -444,7 +445,7 @@ function oneDegree(map, index, store) {
       },
     }, 'Now part 2: find the tipping point');
     first = tryNext(c, reveal(), part2);
-    first.querySelector('.ch-goto-row').before(h('p', { class: 'ch-try-setup' }, `We set the simulator above to a nerve with no damage at ${fmtT(hh.hotC)}\u00a0°C.`));
+    first.querySelector('.ch-goto-row').before(h('p', { class: 'ch-try-setup' }, `We set the simulator above to a nerve with no damage at ${fmtT(hh.hotC)}\u00a0°C (see the bar at the bottom of the screen).`));
   }));
   const check = () => {
     if (!guess || !hunting || done || !listening(c)) return;
@@ -503,7 +504,8 @@ export function rescueProgress(ok, got, mixed = false) {
 }
 
 function rescue(map, index, store) {
-  const c = card('Bring a failing signal back', 'A damaged nerve has stopped carrying its signal in the warmth. Find out what lets it through again.');
+  // Names the moment, not the remedy: which rescue works is the reader's guess and the data's answer.
+  const c = card('Bring a failing signal back', 'This is the model\u2019s version of the moment after a hot shower. A damaged nerve has stopped carrying its signal in the warmth. Find out what lets it through again.');
   const choices = [
     { id: 'cooling', label: 'Cooling it down' },
     { id: 'block', label: 'Blocking some potassium channels' },
@@ -657,41 +659,70 @@ function whichEffect(map, index, store) {
 
 // ---------- component ----------
 
+/** The reader's stake first, then the instruction. */
+export const IMPACT = 'Guess first, then see why warmth can switch symptoms on, and off again, for some people with MS.';
+export const INTRO = 'Make a guess, then use the controls to find out. The answers come from the model results, so they may surprise you.';
+export const ERROR_TEXT = 'We couldn\u2019t load the challenges. Try again. If that doesn\u2019t help, check your connection.';
+
 export async function mount(element, store) {
   element.classList.add('challenges');
-  element.replaceChildren(h('h2', { class: 'ch-heading' }, 'Challenges: predict, then test'));
-  let map, index;
-  try {
-    [map, index] = await Promise.all([MAP_URL, INDEX_URL].map(u => getJSON(u)));
-  } catch (err) {
-    element.append(h('p', {}, 'We couldn\u2019t load the challenges. Try refreshing the page. If that doesn\u2019t help, check your connection.'));
-    console.error('challenges.js: data load failed', err);
-    return () => {};
-  }
-  if (map.meta?.fixture || index.meta?.fixture) {
-    element.append(h('p', { class: 'ch-sample' }, 'Sample data: these answers come from made-up numbers, not model results.'));
-  }
-  element.append(h('p', { class: 'ch-intro' }, 'Make a guess first. Then use the controls to find out. The answers come from the model results, so they may surprise you.'));
-  const pips = h('span', { class: 'ch-pips', 'aria-hidden': 'true' });
-  const progressText = h('span', { class: 'ch-progress-text' }, '0 of 3 solved');
-  const progress = h('p', { class: 'ch-progress', 'aria-live': 'polite' }, pips, progressText);
-  element.append(progress);
-  const list = h('div', { class: 'ch-list' });
-  element.append(list);
-  map = withTraces(map);
-  const items = [oneDegree, rescue, whichEffect].map(f => f(map, index, store));
-  for (const it of items) list.append(it.node);
-  const drawPips = n => pips.replaceChildren(...items.map((_, i) => h('span', { class: i < n ? 'ch-pip is-on' : 'ch-pip' })));
-  drawPips(0);
-  progressText.textContent = `0 of ${items.length} solved`;
-  onSolved = () => {
-    const n = list.querySelectorAll('.ch-card.is-solved').length, total = items.length;
-    drawPips(n);
-    progressText.textContent = n < total ? `${n} of ${total} solved`
-      : `All ${total} solved. You have tested the same idea three ways: losing myelin uses up a nerve's spare push, and warmth can use up the rest. Cooling, or a longer pulse, gives some back.`;
-    progress.classList.toggle('is-complete', n === total);
+  let cleanup = () => {};
+  /** Build the section. A failed load keeps the heading and offers a retry that fetches again. */
+  const build = async () => {
+    const heading = h('h2', { class: 'ch-heading', tabindex: '-1' }, 'Challenges: predict, then test');
+    element.replaceChildren(heading);
+    let map, index;
+    try {
+      [map, index] = await Promise.all([MAP_URL, INDEX_URL].map(u => getJSON(u)));
+    } catch (err) {
+      const retry = h('button', {
+        type: 'button', class: 'ch-button ch-retry',
+        onclick: async () => {
+          retry.disabled = true;
+          const ok = await build();
+          // The old button is gone: keep keyboard users in the section.
+          (ok ? element.querySelector('.ch-heading') : element.querySelector('.ch-retry'))?.focus();
+        },
+      }, 'Try again');
+      element.append(h('p', { class: 'ch-error', role: 'alert' }, ERROR_TEXT), retry);
+      console.error('challenges.js: data load failed', err);
+      return false;
+    }
+    if (map.meta?.fixture || index.meta?.fixture) {
+      element.append(h('p', { class: 'ch-sample' }, 'Sample data: these answers come from made-up numbers, not model results.'));
+    }
+    element.append(h('p', { class: 'ch-intro' }, h('span', { class: 'ch-impact' }, IMPACT), ' ', INTRO));
+    const pips = h('span', { class: 'ch-pips', 'aria-hidden': 'true' });
+    const progressText = h('span', { class: 'ch-progress-text' }, '0 of 3 solved');
+    const progress = h('p', { class: 'ch-progress', 'aria-live': 'polite' }, pips, progressText);
+    element.append(progress);
+    const list = h('div', { class: 'ch-list' });
+    element.append(list);
+    map = withTraces(map);
+    const items = [oneDegree, rescue, whichEffect].map(f => f(map, index, store));
+    for (const [i, it] of items.entries()) {
+      // "Challenge 1 of 3" above each title: the reader always knows how far along they are.
+      it.node.prepend(h('p', { class: 'ch-num' }, `Challenge ${i + 1} of ${items.length}`));
+      list.append(it.node);
+    }
+    // What next: the last thing in the section hands the reader on.
+    element.append(h('p', { class: 'ch-next-row' },
+      h('a', { class: 'ch-next', href: '#mechanism' }, 'Next: which heat effect?', icon('arrow-down'))));
+    const drawPips = n => pips.replaceChildren(...items.map((_, i) => h('span', { class: i < n ? 'ch-pip is-on' : 'ch-pip' })));
+    drawPips(0);
+    progressText.textContent = `0 of ${items.length} solved`;
+    onSolved = () => {
+      const n = list.querySelectorAll('.ch-card.is-solved').length, total = items.length;
+      drawPips(n);
+      progressText.textContent = n < total ? `${n} of ${total} solved`
+        : `All ${total} solved. You have tested the same idea three ways: losing myelin uses up a nerve's spare push, and warmth can use up the rest. Cooling, or a longer pulse, gives some back.`;
+      progress.classList.toggle('is-complete', n === total);
+    };
+    const update = () => items.forEach(it => it.update());
+    const unsubscribe = store.subscribe(update);
+    cleanup = () => { unsubscribe?.(); stopSpeaking(); allCards.clear(); active = null; settingUp = false; };
+    return true;
   };
-  const update = () => items.forEach(it => it.update());
-  const unsubscribe = store.subscribe(update);
-  return () => { unsubscribe?.(); stopSpeaking(); allCards.clear(); active = null; settingUp = false; };
+  await build();
+  return () => cleanup();
 }

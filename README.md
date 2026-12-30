@@ -1,8 +1,8 @@
 # The Hot Shower Problem
 
-How one degree of warmth can silence a nerve damaged by multiple sclerosis. An interactive, precomputed simulation for NeuroQuest 2026.
+For many people with MS, getting warm can bring symptoms back for a while, and cooling down usually eases them [1, 2, 23]. This site shows one way that can happen: in our model nerve, one degree of warmth stops the signal and one degree of cooling brings it back. An interactive, precomputed simulation for NeuroQuest 2026. Reference numbers are those in `docs/references.md`.
 
-This is an educational model of one simplified nerve fiber. It cannot predict anyone's safe temperature or response to treatment.
+This is an educational model of one simplified nerve fiber. It cannot predict anyone's safe temperature or response to treatment. Do not use heat to test your symptoms.
 
 ## Run it
 

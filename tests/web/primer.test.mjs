@@ -59,3 +59,17 @@ test("primer science wording (round 2)", () => {
   assert.match(STEPS[4].body, /sodium gates shut off sooner and potassium gates open sooner/);
   assert.doesNotMatch(STEPS[4].body, /channels work faster/);
 });
+
+test("impact first: the closed summary says why to open it, and the lead cites its source", async () => {
+  const { SUMMARY, LEAD } = await import("../../web/js/primer.js");
+  assert.equal(SUMMARY, "Why can symptoms fade again after cooling down? 60-second primer (5 steps)");
+  assert.equal(LEAD, "Heat-related worsening is not usually due to new MS damage [23]. These five steps show how a stopped signal can start again.");
+});
+
+test("a link to #primer opens the closed primer, and mount cleans its listeners up", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const js = await readFile(new URL("../../web/js/primer.js", import.meta.url), "utf8");
+  assert.match(js, /location\?\.hash === "#primer"\) root\.open = true/);
+  assert.match(js, /addEventListener\?\.\("hashchange", openForHash\)/);
+  assert.match(js, /removeEventListener\?\.\("hashchange", openForHash\)/);
+});

@@ -269,3 +269,31 @@ test('challenge 2 does not give the answer away: one neutral prompt, and the sta
   assert.ok(code.includes('if (need.every(k => got[k]))'));
   assert.ok(code.includes('You brought the signal back by ${ways}.${only}'));
 });
+
+test('impact-first copy, retry on a failed load, the next link, and one pair of outcome words', async () => {
+  const src = await readFile(new URL('js/challenges.js', WEB), 'utf8');
+  const { IMPACT, INTRO, ERROR_TEXT } = await import(new URL('js/challenges.js', WEB).href);
+  assert.equal(IMPACT, 'Guess first, then see why warmth can switch symptoms on, and off again, for some people with MS.');
+  assert.equal(INTRO, 'Make a guess, then use the controls to find out. The answers come from the model results, so they may surprise you.');
+  // The stake is the first thing in the intro, before the instruction.
+  assert.ok(src.includes("h('p', { class: 'ch-intro' }, h('span', { class: 'ch-impact' }, IMPACT), ' ', INTRO)"));
+  // Goals: the model qualifier stays, and neither goal gives away the answer the data decides.
+  assert.ok(src.includes('then add damage until one degree of warming stops the signal in this model.'));
+  assert.ok(src.includes('A damaged nerve has stopped carrying its signal in the warmth. Find out what lets it through again.'));
+  assert.ok(!/shrugs off/.test(src));
+  assert.ok(!/version of cooling down/.test(src));
+  assert.equal((src.match(/in this version of the model/g) || []).length, 2);
+  // A failed load: heading kept, an alert, and a button that builds again.
+  assert.equal(ERROR_TEXT, 'We couldn\u2019t load the challenges. Try again. If that doesn\u2019t help, check your connection.');
+  assert.ok(src.includes("h('p', { class: 'ch-error', role: 'alert' }, ERROR_TEXT)"));
+  assert.match(src, /const ok = await build\(\);/);
+  assert.ok(!/Try refreshing the page/.test(src));
+  // The section ends by handing the reader on.
+  assert.ok(src.includes("h('a', { class: 'ch-next', href: '#mechanism' }, 'Next: which heat effect?'"));
+  const css = await readFile(new URL('css/challenges.css', WEB), 'utf8');
+  assert.match(css, /\.ch-next \{[^}]*min-height: 44px/);
+  // Outcome words in the captions are "arrives" and "fails", like the rest of the page.
+  assert.ok(src.includes("const word = a => (a ? 'arrives' : 'fails');"));
+  // The setup line points at the bar that shows the new state.
+  assert.ok(src.includes('(see the bar at the bottom of the screen).'));
+});

@@ -13,6 +13,32 @@
 .panel-heading { margin: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; }
 .panel-intro { margin: 0 0 var(--sp-3, .75rem); line-height: 1.5; color: var(--ink-2, #3F525C); }
 .panel-note { min-height: 1.2em; margin: var(--sp-2, .5rem) 0 0; font-size: var(--fs-small, .9375rem); }
+/* Empty until a single effect is chosen: no reserved gap above the next link. */
+#mechanism .panel-note:empty { min-height: 0; margin: 0; }
+/* The lead: why this matters to a person, before the mechanism. Ink, a size up; the explanation follows in grey. */
+.panel-lead, .sens-impact { color: var(--p-slate); font-size: var(--fs-lede, 1.125rem); line-height: 1.45; }
+.panel-lead { display: block; margin-bottom: var(--sp-2, .5rem); }
+.sens-impact { margin: 0 0 var(--sp-3, .75rem); }
+/* Reference numbers: plain links, with a taller hit area than the digit. */
+.panel-ref { color: inherit; font-weight: 600; text-underline-offset: .2em; padding: .8rem .2rem; }
+/* A drawing's title strip, like the label on the plate. */
+.sens-fig-label {
+  margin: var(--sp-4, 1rem) 0 var(--sp-2, .5rem); max-width: none; color: var(--ink-2, #3F525C);
+  font: 600 var(--fs-note, .875rem)/1.3 var(--din, inherit); font-stretch: 88%; letter-spacing: .06em; text-transform: uppercase;
+}
+.sens-fig-label[hidden] { display: none; }
+/* What next: the last line of the section, the same secondary key as the hero's way down. Also the retry button. */
+.panel-next-row { margin: var(--sp-5, 1.5rem) 0 0; max-width: none; padding-top: var(--sp-5, 1.5rem); border-top: 1px solid var(--rule, #5F7680); }
+.panel-next, .panel-retry {
+  display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; max-width: 100%; padding: .5rem 1rem;
+  border: 1px solid var(--rule, #5F7680); border-radius: var(--r-1, 4px); background: var(--lift, #FFFFFF); color: var(--ink, #13232D);
+  font: inherit; font-size: var(--fs-small, .9375rem); font-weight: 600; line-height: 1.3; text-decoration: none; box-shadow: var(--shadow-l2, none); cursor: pointer;
+}
+.panel-next:hover, .panel-retry:hover { background: var(--sheet-2, #F8FAF9); border-color: var(--ink, #13232D); }
+.panel-next .icon { flex: 0 0 auto; }
+@media (max-width: 600px) { .panel-next { justify-content: center; width: 100%; min-height: 48px; } }
+/* Data did not load: the heading and lead stay, then what failed and a way to try again. */
+.panel-error { margin: var(--sp-4, 1rem) 0 var(--sp-3, .75rem); font-weight: 600; }
 /* Made-up data keeps its own look: dashed red, square. */
 .panel-sample {
   display: inline-block; margin: 0 0 var(--sp-2, .5rem); padding: .15rem .5rem;
@@ -25,12 +51,12 @@
 .mech-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2, .5rem); }
 @media (min-width: 560px) { .mech-options { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .mech-option {
-  display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .6rem; row-gap: .2rem; align-content: start;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr auto; column-gap: .6rem; row-gap: .2rem;
   padding: .7rem .8rem; border: 1px solid var(--rule, #5F7680); border-radius: var(--r-1, 4px);
   background: var(--lift, #fff); box-shadow: var(--shadow-l2, none); color: var(--p-slate);
   cursor: pointer; min-height: 44px;
 }
-.mech-option input { grid-row: span 2; margin: .15rem 0 0; width: 1.15rem; height: 1.15rem; accent-color: var(--p-slate); }
+.mech-option input { grid-row: span 3; margin: .15rem 0 0; width: 1.15rem; height: 1.15rem; accent-color: var(--p-slate); }
 .mech-label { font-weight: 600; line-height: 1.3; }
 .mech-detail { font-size: var(--fs-note, .875rem); line-height: 1.4; opacity: 1; color: var(--p-slate); }
 .mech-option:hover { border-color: var(--p-slate); }
@@ -38,11 +64,25 @@
 .mech-option.is-selected { border-color: var(--p-slate); border-width: 2px; padding: calc(.7rem - 1px) calc(.8rem - 1px); }
 .mech-option.is-selected .mech-label { font-weight: 700; }
 .mech-option:focus-within { outline: var(--focus, 3px solid #13232D); outline-offset: 2px; }
-.mech-explain { margin: var(--sp-3, .75rem) 0 0; color: var(--ink-2, #3F525C); font-size: var(--fs-note, .875rem); line-height: 1.5; }
+/* What this option does to the current nerve, on every card, so the three can be compared before choosing. */
+.mech-fate {
+  grid-column: 2; margin-top: .35rem; padding-top: .35rem; border-top: 1px solid var(--hair, #DCE4E5);
+  font-size: var(--fs-note, .875rem); line-height: 1.35; color: var(--ink-2, #3F525C);
+}
+.mech-fate[hidden] { display: none; }
+.mech-fate-what { display: block; color: var(--p-slate); font-size: var(--fs-small, .9375rem); font-weight: 700; font-variant-numeric: tabular-nums; }
+/* The result for the chosen option: always shown, right under the options, body size and heavy. */
+.mech-compare {
+  margin: var(--sp-3, .75rem) 0 0; min-height: 3.2em; color: var(--p-slate);
+  font-size: var(--fs-body, 1.0625rem); font-weight: 700; line-height: 1.5; font-variant-numeric: tabular-nums;
+}
+.mech-compare.is-empty { min-height: 0; }
+.mech-explain { margin: var(--sp-2, .5rem) 0 0; color: var(--ink-2, #3F525C); font-size: var(--fs-note, .875rem); line-height: 1.5; }
 #mechanism .panel-note { font-size: var(--fs-small, .9375rem); }
-#mechanism .mech-compare { margin-top: var(--sp-2, .5rem); color: var(--p-slate); font-weight: 600; }
 @media (prefers-reduced-motion: no-preference) {
   .mech-option { transition: border-color var(--dur-release, 180ms) var(--ease-settle, ease-out); }
+  .panel-next, .panel-retry { transition: transform var(--dur-release, 180ms) var(--ease-settle, ease), background-color var(--dur-release, 180ms) var(--ease-settle, ease); }
+  .panel-next:active, .panel-retry:active { transform: scale(.98); transition-duration: var(--dur-press, 120ms); }
 }
 
 /* sensitivity chart */
@@ -76,6 +116,9 @@
   .sens-case polyline { transition: opacity .15s; }
 }
 .sens-callout { margin: var(--sp-2, .5rem) 0 .2rem; font-size: var(--fs-small, .9375rem); line-height: 1.5; }
+/* The numbers paragraph sits under the chart it describes. */
+.sens-plot + .panel-intro { margin: var(--sp-3, .75rem) 0 0; font-size: var(--fs-small, .9375rem); }
+#sens-chart { scroll-margin-top: var(--sp-4, 1rem); }
 /* One dot per setting on the model nerve's line: in the band in ink, the rest in grey. */
 .sens-dot { fill: var(--ghost, #6F868E); opacity: .6; }
 .sens-dot.is-in-band { fill: var(--p-slate); opacity: 1; }
@@ -90,20 +133,26 @@
 .sens-table th, .sens-table td { hyphens: manual; -webkit-hyphens: manual; text-align: left; padding: .5rem .4rem; border-bottom: 1px solid var(--hair, #DCE4E5); vertical-align: top; }
 .sens-table thead th { font-size: var(--fs-note, .875rem); font-weight: 600; color: var(--ink-2, #3F525C); border-bottom: var(--rule-w, 1.5px) solid var(--p-slate); }
 .sens-table tbody th { font-weight: 600; }
+/* A 44 px target; a solid underline says "press me" (a dotted one reads as an abbreviation). */
 .sens-case-btn {
-  display: inline; min-height: 24px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  display: inline-flex; flex-direction: column; justify-content: center; align-items: flex-start; min-height: 44px;
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
   font: inherit; font-weight: 600; color: inherit; text-align: left; cursor: pointer;
-  text-decoration: underline dotted; text-underline-offset: 3px;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
 }
-.sens-case-btn:hover { text-decoration-style: solid; }
+.sens-case-btn:hover { text-decoration-thickness: 2px; }
+/* After a press: where the effect is, with a way there. The chart can be many screens up the page. */
+.sens-shown { display: block; font-size: var(--fs-note, .875rem); font-weight: 400; color: var(--ink-2, #3F525C); }
+.sens-shown[hidden] { display: none; }
+.sens-shown a { display: inline-flex; align-items: center; min-height: 44px; color: var(--p-slate); font-weight: 600; text-underline-offset: 3px; }
 .sens-case-btn:focus-visible { outline: var(--focus, 3px solid #13232D); outline-offset: 2px; border-radius: 2px; }
 .sens-case-btn[aria-pressed="true"] { text-decoration: underline solid 2px; }
 /* Plain first line, then the technical label smaller. The underline moves to the plain line only
    (a button's underline would carry into the label below). */
 .sens-plain, .sens-tech { display: block; }
 .sens-case-btn:has(.sens-plain) { text-decoration: none; }
-.sens-case-btn:has(.sens-plain) .sens-plain { text-decoration: underline dotted; text-underline-offset: 3px; }
-.sens-case-btn:has(.sens-plain):hover .sens-plain { text-decoration-style: solid; }
+.sens-case-btn:has(.sens-plain) .sens-plain { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.sens-case-btn:has(.sens-plain):hover .sens-plain { text-decoration-thickness: 2px; }
 .sens-case-btn[aria-pressed="true"]:has(.sens-plain) .sens-plain { text-decoration: underline solid 2px; }
 .sens-tech { font-size: var(--fs-note, .875rem); font-weight: 400; color: var(--ink-2, #3F525C); text-decoration: none; margin-top: .1rem; }
 /* Our main settings: ink and heavier, like its line in the chart. Not a failure, so not red. */
@@ -117,7 +166,12 @@
 .sensitivity-panel .sens-table td.sens-loss, .sensitivity-panel .sens-table td.sens-live {
   font-family: var(--font-body, system-ui, sans-serif); font-size: inherit; letter-spacing: normal; font-variant-numeric: tabular-nums;
 }
-.sens-pattern { margin: var(--sp-2, .5rem) 0 var(--sp-3, .75rem); font-weight: 600; }
+/* The plain takeaway, second only to the lead: what holds however the uncertain settings are changed. */
+.sens-pattern {
+  margin: 0 0 var(--sp-3, .75rem); padding-top: var(--sp-3, .75rem); border-top: 1px solid var(--rule, #5F7680);
+  font-size: var(--fs-lede, 1.125rem); font-weight: 700; line-height: 1.4;
+}
+.sens-pattern[hidden] { display: none; }
 .sens-all { margin-top: var(--sp-4, 1rem); }
 .sens-all > summary { cursor: pointer; font-weight: 600; }
 .sens-all > summary:focus-visible { outline: var(--focus, 3px solid #13232D); outline-offset: 2px; }
@@ -145,6 +199,8 @@
   .mech-option, .sens-case polyline { transition: none; }
 }
 @media (forced-colors: active) {
+  .panel-next, .panel-retry { border-color: ButtonText; box-shadow: none; }
+  .panel-next-row, .sens-pattern, .mech-fate { border-top-color: CanvasText; }
   .mech-option { border-color: ButtonText; box-shadow: none; }
   .mech-option.is-selected { border-color: Highlight; }
   .sens-case polyline, .sens-frame, .sens-you, .sens-bracket, .sens-ref { stroke: CanvasText; }

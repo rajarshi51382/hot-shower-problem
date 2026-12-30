@@ -5,6 +5,10 @@
 .challenges { max-width: none; margin-inline: 0; color: var(--ink, #13232D); }
 .ch-heading { margin: 0 0 var(--sp-2, .5rem); }
 .ch-intro { margin: 0 0 var(--sp-3, .75rem); }
+/* The reader's stake, before the instruction: one sentence at lede size on its own line. */
+.ch-impact { display: block; max-width: 34em; margin: 0 0 var(--sp-3, .75rem); font-size: var(--fs-lede, 1.3125rem); line-height: 1.4; font-weight: 600; text-wrap: pretty; }
+.ch-error { margin: 0 0 var(--sp-3, .75rem); font-weight: 600; }
+.ch-heading:focus-visible { outline: var(--focus, 3px solid #13232D); outline-offset: 3px; }
 .ch-sample {
   display: inline-block; margin: 0 0 var(--sp-2, .5rem); padding: .15rem .5rem;
   border: 1px dashed var(--red, #A62F1F); border-radius: 0; background: none;
@@ -29,12 +33,22 @@
 }
 /* Solved is said in words, in ink. No border or colour change. */
 .ch-card.is-solved { border-top: 1px solid var(--rule, #5F7680); padding: var(--sp-5, 1.5rem) 0; }
-.ch-title { margin: 0 0 var(--sp-1, .25rem); font-size: var(--fs-h3, 1.125rem); line-height: 1.3; color: var(--ink, #13232D); }
+/* "Challenge 1 of 3": the sheet's small lettering above each title. */
+.ch-num {
+  margin: 0 0 var(--sp-1, .25rem); max-width: none; color: var(--ink-2, #3F525C);
+  font: 600 var(--fs-note, .875rem)/1.3 var(--din, inherit); letter-spacing: .06em; text-transform: uppercase; font-variant-numeric: tabular-nums;
+}
+.ch-title {
+  margin: 0 0 var(--sp-2, .5rem); color: var(--ink, #13232D);
+  font-family: var(--din, inherit); font-stretch: 85%; font-size: 1.375rem; font-weight: 700; line-height: 1.1;
+  letter-spacing: .01em; text-transform: uppercase; text-wrap: balance;
+}
 /* "Solved": the word and its tick, in ink, set like a note beside the title. No pill, no colour. */
 .ch-badge {
   display: inline-flex; align-items: center; gap: .25rem; margin-left: .5rem; padding: 0;
   border: 0; border-radius: 0; background: none; color: var(--ink, #13232D); font-family: var(--text, inherit);
-  font-size: var(--fs-s, .8125rem); font-weight: 700; white-space: nowrap; vertical-align: middle;
+  font-size: var(--fs-note, .875rem); font-stretch: normal; font-weight: 700; letter-spacing: 0; text-transform: none;
+  white-space: nowrap; vertical-align: middle;
 }
 .ch-goal { margin: 0 0 var(--sp-3, .75rem); }
 
@@ -75,7 +89,26 @@
 .ch-found-item .fs-label { display: none; } /* the caption says it in words */
 .ch-found-item figcaption { margin-top: .2rem; font-size: var(--fs-m, .9375rem); line-height: 1.35; }
 
+/* What next: the last line of the section, a secondary key like the hero's way down. */
+.ch-next-row { margin: var(--sp-5, 1.5rem) 0 0; max-width: none; padding-top: var(--sp-5, 1.5rem); border-top: 1px solid var(--rule, #5F7680); }
+.ch-next {
+  display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; max-width: 100%; padding: .5rem 1rem;
+  border: 1px solid var(--rule, #5F7680); border-radius: var(--r-1, 4px); background: var(--lift, #FFFFFF); color: var(--ink, #13232D);
+  font-size: var(--fs-small, .9375rem); font-weight: 600; text-decoration: none; box-shadow: var(--shadow-l2, none);
+}
+.ch-next:hover { background: var(--sheet-2, #F8FAF9); }
+.ch-next .icon { flex: 0 0 auto; }
+@media (max-width: 600px) {
+  .ch-next { justify-content: center; width: 100%; min-height: 48px; }
+  .ch-title { font-size: 1.25rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ch-next { transition: transform var(--dur-release, 180ms) var(--ease-settle, ease), background-color var(--dur-release, 180ms) var(--ease-settle, ease); }
+  .ch-next:active { transform: scale(.98); transition-duration: var(--dur-press, 120ms); }
+}
+
 @media (forced-colors: active) {
+  .ch-next, .ch-next-row { border-color: CanvasText; }
   .ch-pip { border-color: CanvasText; } .ch-pip.is-on { background: CanvasText; }
   .ch-found, .ch-found-item { border-color: CanvasText; } .ch-found-item { background: Canvas; }
   .ch-card, .ch-card.is-solved { border-top-color: CanvasText; }

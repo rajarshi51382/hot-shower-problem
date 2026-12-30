@@ -1,6 +1,7 @@
 /* Controls and nerve drawing (js/controls.js, js/nerve.js).
    Button colours, the disclosure summary, the focus ring and the section titles are shared rules in theme.css.
-   This file owns the controls pane, the sliders, the outcome line, the nerve figure and its table.
+   This file owns the controls intro and pane, the sliders, the outcome line, the nerve figure and its table,
+   the nerve's "what next" link, the phone result bar, and the noun inside the quick-controls buttons (js/dock.js).
    Geometry that nerve.js and controls.js measure (the figure's font size, the slider mark maths, mark visibility)
    uses no tokens, so it holds when this file is loaded alone. */
 .nv-btn {
@@ -10,13 +11,27 @@
 .nv-btn:hover { background: var(--sheet-2); }
 .nv-btn:disabled, .nv-btn[aria-disabled="true"] { border-color: var(--grid); background: var(--sheet); color: var(--muted); cursor: not-allowed; }
 
-/* Controls: the page's one lifted pane. It is operated, so it leaves the sheet. */
+/* The section opens on the sheet like every other: ink rule, title, who it matters to, then what the model does.
+   (theme.css gives #controls no rule; the id wins here.) */
+main > #controls:not(:empty) { border-top: var(--rule-w, 1.5px) solid var(--ink); padding-top: var(--sp-4, 1rem); }
+/* The title now sits outside the pane, so theme.css's section-title rule (which names ".ctl h2") does not reach it:
+   the same lettering is set here. Keep the two in step. */
+main > #controls .ctl-intro h2 {
+  margin: 0 0 var(--sp-3, .75rem); color: var(--ink);
+  font-family: var(--din); font-stretch: 78%; font-weight: 700; font-size: var(--fs-h2, 1.75rem); line-height: .95;
+  letter-spacing: -.008em; text-transform: uppercase; overflow-wrap: break-word;
+}
+.ctl-impact { margin: 0 0 var(--sp-2, .5rem); max-width: 36rem; color: var(--ink); font-size: var(--fs-lede, 1.125rem); font-weight: 600; line-height: 1.4; }
+/* The source number: a 44 px target without moving the line. */
+.ctl-impact a, .ctl-note a { display: inline-block; margin: -.75rem -.85rem; padding: .75rem .85rem; font-weight: 600; }
+.ctl-impact a { white-space: nowrap; }
+.ctl-note a { margin-inline: 0; padding-inline: 0; max-width: 100%; font-weight: inherit; }
+.ctl-lead { margin: 0 0 var(--sp-4, 1rem); max-width: 42rem; }
+/* Controls: the page's one lifted pane. It is operated, so it leaves the sheet. Only the instrument is inside it. */
 .ctl {
   container-type: inline-size;
   padding: var(--sp-5); border-radius: var(--r-2); background: var(--lift); color: var(--ink); box-shadow: var(--shadow-pane);
 }
-.ctl h2, .nv h2 { margin: 0 0 .25rem; }
-.ctl-lead { margin: 0 0 .75rem; max-width: 42rem; }
 .ctl-status { margin: 0 0 .75rem; color: var(--ink); font-weight: 600; }
 .ctl-grid { display: grid; gap: 1rem 2rem; }
 .ctl-item { min-width: 0; }
@@ -30,7 +45,7 @@
 .ctl input[type="range"]:focus-visible, .nv input[type="range"]:focus-visible { outline-offset: -8px; border-radius: var(--r-1, 4px); box-shadow: none; }
 .ctl-ends { display: flex; justify-content: space-between; margin-top: -.5rem; color: var(--ink-2); font-size: .8125rem; }
 .ctl-note { margin: .25rem 0 0; color: var(--ink-2); font-size: var(--fs-note); }
-.ctl-mark { position: relative; min-height: 2.1rem; padding-top: .15rem; color: var(--ink-2); font-size: .8125rem; }
+.ctl-mark { position: relative; min-height: 1.5rem; padding-top: .15rem; color: var(--ink-2); font-size: .8125rem; }
 .ctl-mark::before {
   content: ""; position: absolute; top: -1.5rem; height: 1.6rem; border-left: 2px solid var(--rule);
   left: calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb)) - 1px);
@@ -38,9 +53,14 @@
 .ctl-mark span { display: block; position: relative; width: fit-content; max-width: 100%; left: calc(var(--at) * 100%); transform: translateX(calc(var(--at) * -100%)); }
 .ctl-steps { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; }
 .ctl-steps .nv-btn { flex: 1 1 0; max-width: 12rem; }
-/* The outcome in words under the step buttons. Red only when the signal fails; the words say so too. */
-.ctl-now { margin: .6rem 0 0; color: var(--ink); font-size: var(--fs-m); font-weight: 600; font-variant-numeric: tabular-nums; }
-.ctl-now.is-failing { color: var(--red); }
+/* The outcome in words under the step buttons: the pane's readout, over a hairline. The setting is plain,
+   the outcome word is bold. Red only when the signal fails; the word and the cross say so too. */
+.ctl-now {
+  margin: .75rem 0 0; padding-top: .6rem; border-top: 1px solid var(--grid); max-width: none;
+  color: var(--ink); font-size: var(--fs-m); line-height: 1.4; font-variant-numeric: tabular-nums;
+}
+.ctl-now strong { font-weight: 700; white-space: nowrap; }
+.ctl-now.is-failing strong, .ctl-now.is-failing .result-icon { color: var(--red); }
 @container (min-width: 46rem) {
   .ctl-grid { grid-template-columns: 6fr 6fr 9fr; }
 }
@@ -48,11 +68,13 @@
 /* Beside the nerve (theme.css, 1100 px up) the pane is narrow and sticks to the screen: tighter spacing,
    so the whole pane, down to the "Now …" line on two lines, fits a screen 800 px tall. */
 @media (min-width: 1100px) {
-  .ctl { padding: var(--sp-3) var(--sp-4); }
-  .ctl-lead, .ctl-status { margin-bottom: .4rem; line-height: 1.45; }
-  .ctl-grid { row-gap: .3rem; }
+  main > #controls .ctl-intro h2 { font-size: 1.75rem; } /* the same size as the nerve's title beside it */
+  .ctl-impact { font-size: var(--fs-body, 1.0625rem); line-height: 1.45; }
+  .ctl-lead { font-size: var(--fs-small, .9375rem); line-height: 1.5; }
+  .ctl { padding: var(--sp-4); }
+  .ctl-status { margin-bottom: .4rem; line-height: 1.45; }
+  .ctl-grid { row-gap: .6rem; }
   .ctl-steps { margin-top: .35rem; }
-  .ctl-now { margin-top: .3rem; line-height: 1.4; }
 }
 /* Phones: fewer lines between the temperature slider and the nerve. The range ends are already in each
    slider's spoken value (aria-hidden here anyway); the temperature note moves into the 37 °C label. */
@@ -65,16 +87,27 @@
 }
 
 /* Nerve */
+/* A drafting label over the title. It has the height of the "Part n of 7" label beside it on wide screens,
+   so the two titles share a line. */
+.nv-kicker {
+  width: fit-content; margin: 0 0 var(--sp-3, .75rem); padding: .1rem 0; border-block: 1px solid transparent;
+  color: var(--ink-2); font: 600 var(--fs-note, .875rem)/1.5 var(--din, system-ui, sans-serif); letter-spacing: .06em; text-transform: uppercase;
+}
 /* The outcome line: lettering, not a box. No ground, no stripe. */
-.nv-result { min-height: 4.25rem; padding: 0; border: 0; background: none; }
+.nv-result { padding: 0; border: 0; background: none; }
+/* The plain takeaway, straight under the outcome and above the drawing. Once a result is drawn the block keeps
+   room for it (three lines; five on a phone), so the drawing does not jump while the next signal travels. */
+.nv-why { margin: .35rem 0 var(--sp-3, .75rem); }
+.nv.is-drawn .nv-why { min-height: 4.8em; min-height: 3lh; }
 .nv-outcome {
   margin: 0; color: var(--ink);
   font-family: var(--din); font-stretch: 85%; font-size: var(--fs-outcome, 1.5rem); font-weight: 700; line-height: 1.15;
+  text-wrap: balance; /* a long failing sentence breaks into two even lines, not one word alone */
 }
 .nv-result.is-arriving .nv-outcome { color: var(--ink); }
 .nv-result.is-failing .nv-outcome { color: var(--red); } /* nerve.js sets the class with the words and the cross */
-.nv-change { margin: .25rem 0 0; color: var(--ink); }
-.nv-slow { margin: .35rem 0 .5rem; max-width: 42rem; color: var(--ink); } /* end-to-end time, after the caption */
+.nv-change { margin: 0; max-width: 42rem; color: var(--ink); font-weight: 700; }
+.nv-slow { margin: 0; max-width: 42rem; color: var(--ink); } /* how slow when it arrives, where it gave out when it fails */
 .nv-live { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .nv-settings, .nv-caption { margin: .25rem 0; color: var(--ink-2); font-size: var(--fs-note); }
 .nv-settings { font-variant-numeric: tabular-nums; }
@@ -133,24 +166,58 @@
 .nv-details summary { min-height: 44px; padding: .6rem 0; cursor: pointer; }
 .nv-details table { border-collapse: collapse; }
 .nv-details th, .nv-details td { padding: .35rem 1rem .35rem 0; border-bottom: 1px solid var(--hair); text-align: left; font-weight: 400; font-variant-numeric: tabular-nums; }
+.nv-details td { white-space: nowrap; } /* "−61.7 mV" and "Not reached" stay on one line, so every row has one height */
 .nv-details thead th { border-bottom: var(--rule-w, 1.5px) solid var(--ink); color: var(--ink); font-weight: 600; vertical-align: bottom; }
 /* Phones: the exact "Shown: …" line repeats the controls' status line, so it is only read aloud. */
 @media (max-width: 700px) {
   .nv-settings.is-exact { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .nv.is-drawn .nv-why { min-height: 8em; min-height: 5lh; }
 }
 @media (max-width: 30rem) {
   .nv-player { flex-wrap: wrap; }
   .nv-play { flex: 1 0 100%; min-width: 0; }
-  .nv-details th, .nv-details td { overflow-wrap: break-word; } /* whole words set the column width; a word breaks only if it cannot fit at all */
+  .nv-details th, .nv-details td { padding-right: .6rem; }
+  .nv-details th { overflow-wrap: break-word; } /* whole words set the column width; a word breaks only if it cannot fit at all */
 }
-/* The outcome again, while the controls are on screen and the outcome is not */
+/* What next: the last line of the section, the same secondary key as the hero's way down. */
+.nv-next-row { margin: var(--sp-5, 1.5rem) 0 0; max-width: none; padding-top: var(--sp-5, 1.5rem); border-top: 1px solid var(--rule, #5F7680); }
+.nv-next {
+  display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; max-width: 100%; padding: .5rem 1rem;
+  border: 1px solid var(--rule, #5F7680); border-radius: var(--r-1, 4px); background: var(--lift, #FFFFFF); color: var(--ink, #13232D);
+  font-size: var(--fs-small, .9375rem); font-weight: 600; text-decoration: none; box-shadow: var(--shadow-l2, none);
+}
+.nv-next:hover { background: var(--sheet-2, #F8FAF9); }
+.nv-next .icon { flex: 0 0 auto; }
+@media (max-width: 600px) { .nv-next { justify-content: center; width: 100%; min-height: 48px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .nv-next { transition: transform var(--dur-release, 180ms) var(--ease-settle, ease), background-color var(--dur-release, 180ms) var(--ease-settle, ease); }
+  .nv-next:active { transform: scale(.98); transition-duration: var(--dur-press, 120ms); }
+}
+/* The outcome again, while the controls are on screen and the outcome is not. One bar language with the quick
+   controls (theme.css .dock): lifted white under an ink rule, the status at the left edge of the sheet, the same height.
+   It never shows together with the dock. */
 .nv-bar {
-  position: fixed; inset: auto 0 0; z-index: 10; margin: 0; max-width: none; padding: .6rem 1rem; pointer-events: none; /* max-width: not the 62ch of main p */
-  background: var(--ink); color: var(--on-ink); font-weight: 700; text-align: center; border-top: 1px solid var(--on-ink);
+  position: fixed; inset: auto 0 0; z-index: 10; display: flex; align-items: center; min-height: 3.5rem; margin: 0; max-width: none; /* not the 62ch of main p */
+  padding: .35rem max(.75rem, calc((100vw - var(--sheet-max, 74rem)) / 2)); pointer-events: none;
+  background: var(--lift, #fff); color: var(--ink); border-top: var(--rule-w, 1.5px) solid var(--ink);
+  font-size: var(--fs-s, .875rem); font-weight: 700; line-height: 1.3; text-align: left; font-variant-numeric: tabular-nums;
 }
-html:has(.nv-bar:not([hidden])) { scroll-padding-bottom: 4rem; } /* keep focused controls clear of the bar */
+.nv-bar.is-failing { color: var(--red); } /* nerve.js sets the class with the words and the cross */
+/* Beside the nerve (1100 px up) the pane's own readout already gives the outcome next to the drawing: no bar there. */
+@media (min-width: 1100px) { .nv-bar { display: none; } }
+@media (max-width: 1099.98px) {
+  html:has(.nv-bar:not([hidden])) { scroll-padding-bottom: 4.5rem; } /* keep focused controls clear of the bar */
+  html:has(.nv-bar:not([hidden])) body { padding-bottom: 4rem; }     /* and leave the end of the page readable under it */
+}
+/* Quick controls (js/dock.js): the myelin buttons keep their noun. On a narrow phone it drops to a second, smaller line. */
+.dock-noun { font-weight: 600; }
+@media (max-width: 400px) {
+  .dock-btn .dock-noun { display: block; font-size: .75rem; line-height: 1.2; }
+}
 @media print {
-  .nv-bar { display: none; }
+  .nv-bar, .nv-next-row { display: none; }
+  html:has(.nv-bar:not([hidden])) body { padding-bottom: 0; }
+  .nv.is-drawn .nv-why { min-height: 0; }
   .ctl { box-shadow: none; border: 1px solid var(--ink); }
 }
 @media (forced-colors: active) {
@@ -164,6 +231,8 @@ html:has(.nv-bar:not([hidden])) { scroll-padding-bottom: 4rem; } /* keep focused
   .nv-band, .nv-sleeve, .nv-peak[class] { fill: Canvas; }
   .nv-band { stroke: CanvasText; stroke-dasharray: 4 3; }
   .nv-cross-halo { stroke: Canvas; }
-  .nv-outcome[class], .nv-result.is-failing .nv-outcome, .ctl-now.is-failing { color: CanvasText; }
-  .nv-bar { border-top-color: CanvasText; }
+  .nv-outcome[class], .nv-result.is-failing .nv-outcome, .ctl-now.is-failing :is(strong, .result-icon), .nv-bar.is-failing { color: CanvasText; }
+  .nv-bar, main > #controls:not(:empty) { border-top-color: CanvasText; }
+  .ctl-now { border-top-color: CanvasText; }
+  .nv-next, .nv-next-row { border-color: CanvasText; }
 }

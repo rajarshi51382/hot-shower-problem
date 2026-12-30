@@ -1,6 +1,8 @@
 import { getJSON } from './data.js';
 import { skeletonHTML } from './motion.js';
+import { icon } from './icons.js';
 // Sliders for myelin loss, temperature and potassium-channel block.
+// The heading and the two lead lines sit on the sheet (.ctl-intro); only the instrument itself is the lifted pane (.ctl).
 // Every position comes from data/traces/index.json; nothing about the grid is assumed here.
 
 const BODY_TEMP_C = 37; // drawn as a reference mark only
@@ -10,9 +12,12 @@ export const ERROR_TEXT = 'We couldn\u2019t load the sliders. Try again. If that
 
 export async function mount(element, store) {
   element.innerHTML = `
-    <div class="ctl">
+    <div class="ctl-intro">
       <h2 tabindex="-1">Can the signal get through?</h2>
+      <p class="ctl-impact">When enough signals like this one slow down or fail, symptoms can return for a while <a href="about.html#ref-2" aria-label="Reference 2">[2]</a>.</p>
       <p class="ctl-lead">Myelin insulates a nerve. In this model, where some of it is lost, a little warmth can stop the signal.</p>
+    </div>
+    <div class="ctl">
       <div class="ctl-status" role="status" hidden></div>
       <div class="ctl-skel">${skeletonHTML('controls', LOADING_TEXT)}</div>
       <button type="button" class="nv-btn ctl-retry" hidden>Try again</button>
@@ -70,7 +75,8 @@ function build(grid, index, store) {
     slider({
       id: 'ctl-loss', key: 'lossPct', stops: ascending(index.loss_pct), label: 'Myelin stripped',
       show: (x) => `${tidy(x)}%`, say: (x) => `${tidy(x)} percent of each damaged segment`,
-      note: 'Share of each damaged segment\'s length, peeled back from both ends next to the nodes, leaving bare axon.',
+      // One line, so the pane stays short. How it is peeled (from both ends, next to the nodes) is drawn on the nerve.
+      note: 'Share of each damaged segment left bare.',
     }),
     slider({
       id: 'ctl-k', key: 'kBlockPct', stops: ascending(index.k_block_pct), label: 'Potassium channels blocked',
@@ -121,7 +127,12 @@ function build(grid, index, store) {
     const arrives = judge ? judge(state) : null;
     now.hidden = arrives === null;
     if (arrives === null) return;
-    now.textContent = `Now ${degrees(state.tempC)}, ${tidy(state.lossPct)}% stripped: ${arrives ? 'the signal gets through.' : 'the signal fails.'}`;
+    // "arrives" and "fails" are the two outcome words used across the page. The check or cross repeats the word.
+    const mark = Object.assign(document.createElement('span'), { className: 'result-icon' });
+    mark.append(icon(arrives ? 'check' : 'x'));
+    const where = Object.assign(document.createElement('span'), { className: 'ctl-now-where', textContent: `Model nerve at ${degrees(state.tempC)}, ${tidy(state.lossPct)}% stripped: ` });
+    const word = Object.assign(document.createElement('strong'), { textContent: arrives ? 'the signal arrives.' : 'the signal fails.' });
+    now.replaceChildren(mark, where, word);
     now.classList.toggle('is-failing', !arrives);
   }
 

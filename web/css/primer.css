@@ -12,8 +12,19 @@
 .primer { max-width: none; margin: 0; line-height: 1.6; }
 .primer-heading { margin: 0 0 var(--sp-3); }
 /* A real step count, so it stays; plain sentence case, no tracking. */
-.primer-count { margin: 0; color: var(--ink-2); font-size: var(--fs-note); letter-spacing: 0; text-transform: none; }
-.primer-title { margin: var(--sp-1) 0 var(--sp-2); color: var(--ink); font-family: var(--text); font-size: var(--fs-h3); font-weight: 700; line-height: 1.3; }
+.primer-count { display: flex; align-items: center; gap: var(--sp-2); margin: 0; color: var(--ink-2); font-size: var(--fs-note); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+/* Progress pips: hollow = to come, filled = done, filled with a ring = this step. The words beside them say the same. */
+.primer-pips { display: inline-flex; align-items: center; gap: .4rem; flex: none; padding: 3px; }
+.primer-pip { box-sizing: border-box; width: .625rem; height: .625rem; border: 1.5px solid var(--ink); border-radius: 50%; background: transparent; }
+.primer-pip.is-done, .primer-pip.is-now { background: var(--ink); }
+.primer-pip.is-now { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+/* The lead: why this matters to a person, before the mechanism. */
+.primer-lead { margin: 0 0 var(--sp-4); font-size: var(--fs-lede); line-height: 1.45; }
+/* Source number: an ordinary underlined link whose press area reaches 44 px without moving the text. */
+.primer .cite { position: relative; font-weight: 600; white-space: nowrap; }
+.primer .cite::after { content: ""; position: absolute; inset: -12px -8px; }
+/* Same lettering as the story's step titles, so the two step-throughs read as one system. */
+.primer-title { margin: var(--sp-2) 0 var(--sp-2); color: var(--ink); font-family: var(--din); font-stretch: 85%; font-size: 1.625rem; font-weight: 700; line-height: 1.1; }
 .primer-body { margin: 0; }
 /* On wide screens, room for the longest step keeps the buttons steadier. Phones have no space to spare. */
 @media (min-width: 40rem) { .primer-text { min-height: 9rem; } }
@@ -70,4 +81,5 @@
   .primer-slot { fill: Canvas; stroke: GrayText; stroke-width: 1; }
   .primer-needed { stroke: CanvasText; }
   .primer-mark { fill: CanvasText; }
+  .primer-pip { border-color: CanvasText; } .primer-pip.is-done, .primer-pip.is-now { background: CanvasText; } .primer-pip.is-now { outline-color: CanvasText; }
 }
