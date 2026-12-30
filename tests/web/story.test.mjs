@@ -179,7 +179,7 @@ test('page: static hero demo has the boxes the script fills, the qualifier, and 
 
 test('impact first: the lead gives both estimates with their sources, and the name of the effect carries its source', async () => {
   const { STORY_LEAD, stepText } = await import('../../web/js/story.js');
-  assert.equal(STORY_LEAD, 'Heat sensitivity is common in MS: estimates run from about 6 in 10 people [23] to 60 to 80% [1, 2]. Here is how one such morning could go.');
+  assert.equal(STORY_LEAD, 'Heat sensitivity is common in MS: estimates range from about 60% to 80% of people with MS [1, 2, 23]. Here is how one such morning could go.');
   // The source number is shown after the body, not typed into it (the bodies state no number).
   assert.match(stepText(STEPS[4]), /Doctors call this Uhthoff\u2019s phenomenon \[22\]\.$/);
   for (const s of STEPS.slice(0, 4)) assert.equal(stepText(s), s.body);

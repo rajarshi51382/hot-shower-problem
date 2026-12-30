@@ -46,7 +46,7 @@ export const STEPS = [
 
 // People claims and their sources (numbers are those of docs/references.md and about.html#ref-N).
 // Both estimates stay together with their sources: neither figure is used alone.
-export const STORY_LEAD = 'Heat sensitivity is common in MS: estimates run from about 6 in 10 people [23] to 60 to 80% [1, 2]. Here is how one such morning could go.';
+export const STORY_LEAD = 'Heat sensitivity is common in MS: estimates range from about 60% to 80% of people with MS [1, 2, 23]. Here is how one such morning could go.';
 export const CLOSING_LEAD = 'In Maya\'s made-up story, one degree was the difference between clear sight and blurred.';
 export const CLOSING_SCOPE = 'This is one model fiber, not a person. Do not use heat to test your symptoms.';
 export const STORY_ERROR_TEXT = 'We couldn\u2019t load the story.';

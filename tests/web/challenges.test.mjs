@@ -273,7 +273,7 @@ test('challenge 2 does not give the answer away: one neutral prompt, and the sta
 test('impact-first copy, retry on a failed load, the next link, and one pair of outcome words', async () => {
   const src = await readFile(new URL('js/challenges.js', WEB), 'utf8');
   const { IMPACT, INTRO, ERROR_TEXT } = await import(new URL('js/challenges.js', WEB).href);
-  assert.equal(IMPACT, 'Guessing first is the quickest way to see why warmth can switch symptoms on, and off again, for some people with MS.');
+  assert.equal(IMPACT, 'Guess first, then see why warmth can switch symptoms on, and off again, for some people with MS.');
   assert.equal(INTRO, 'Make a guess, then use the controls to find out. The answers come from the model results, so they may surprise you.');
   // The stake is the first thing in the intro, before the instruction.
   assert.ok(src.includes("h('p', { class: 'ch-intro' }, h('span', { class: 'ch-impact' }, IMPACT), ' ', INTRO)"));

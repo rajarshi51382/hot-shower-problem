@@ -160,7 +160,8 @@ test('page: the story markup, its length in CSS and its safety wording', async (
   assert.match(film, /Maya is a made-up person with MS/);
   assert.match(film, /can bring symptoms back for a while/);
   assert.match(film, /It cannot predict anyone's safe temperature or response to treatment\./);
-  assert.match(film, /which is a model result, not medical advice/);
+  assert.match(film, /This is a model result, not medical advice\./);
+  assert.match(film, /If it doesn't settle, or symptoms are new, contact your GP or MS care team/);
   assert.match(film, /Do not use heat to test your symptoms\./);
   assert.match(film, /<button type="button" class="film-skip">Skip to the model<\/button>/);
   assert.ok(film.indexOf('film-skip') < film.indexOf('film-scenes'), 'the skip button is the first control of the story');

@@ -660,7 +660,7 @@ function whichEffect(map, index, store) {
 // ---------- component ----------
 
 /** The reader's stake first, then the instruction. */
-export const IMPACT = 'Guessing first is the quickest way to see why warmth can switch symptoms on, and off again, for some people with MS.';
+export const IMPACT = 'Guess first, then see why warmth can switch symptoms on, and off again, for some people with MS.';
 export const INTRO = 'Make a guess, then use the controls to find out. The answers come from the model results, so they may surprise you.';
 export const ERROR_TEXT = 'We couldn\u2019t load the challenges. Try again. If that doesn\u2019t help, check your connection.';
 

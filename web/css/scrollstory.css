@@ -159,6 +159,8 @@ html.film-off .film-play { min-height: 44px; padding: .35rem 1rem; font-size: va
     html.is-story .film-button { min-height: 44px; }
     html.is-story .film-cue::before { display: none; }
     html.is-story .film-gauge { top: 4.2rem; bottom: 3rem; }
+    html.is-story .film-strip { max-width: 30vw; bottom: 10px; text-align: right; }   /* clear of the words on the left */
+    html.is-story .film-scene[data-scene="honesty"] .film-heed a { padding-block: .15rem; }
     html.is-story .film-gauge-label { display: none; }
   }
 
@@ -182,7 +184,16 @@ html.film-off .film-play { min-height: 44px; padding: .35rem 1rem; font-size: va
     html.is-story .film-count { font-size: 12px; }
     html.is-story .film-strip { left: var(--edge); right: auto; top: 78px; bottom: auto; max-width: calc(100% - 2 * var(--edge) - 6.5rem); font-size: 12.5px; }
     html.is-story .film-cue::before { height: 30px; margin-bottom: 8px; }
+    /* The limits have the most words: set tighter, so they stay below the picture and its gauge. */
+    html.is-story .film-scene[data-scene="honesty"] { --line: clamp(20px, 6vw, 56px); --small: clamp(14px, 3.8vw, 18px); padding-bottom: 14px; }
+    html.is-story .film-scene[data-scene="honesty"] .film-small { margin-top: .5rem; line-height: 1.32; }
+    html.is-story .film-scene[data-scene="honesty"] .film-checks { margin-top: .5rem; font-size: 14px; }
+    html.is-story .film-scene[data-scene="honesty"] .film-checks b { font-size: 1.9em; }
+    html.is-story .film-scene[data-scene="honesty"] :is(.film-links, .film-heed) a { padding-block: .3rem; }
+    html.is-story .film-scene[data-scene="honesty"] .film-links { margin-top: 0; }
   }
+  /* A low window: a shorter cue line, clear of the opening words. */
+  @media (max-height: 720px) and (min-aspect-ratio: 1/1) { html.is-story .film-cue::before { height: 18px; margin-bottom: 6px; } }
   @media (max-aspect-ratio: 1/1) and (max-height: 640px) {
     html.is-story .film-stage { --hero: 13.5vw; --figure: 23vw; --line: 6.6vw; --xl: 9vw; --small: 14.5px; }
     html.is-story .film-small { margin-top: .5rem; line-height: 1.33; }
@@ -190,6 +201,8 @@ html.film-off .film-play { min-height: 44px; padding: .35rem 1rem; font-size: va
     html.is-story .film-links a, html.is-story .film-heed a { padding-block: .35rem; }
     html.is-story .film-button { min-height: 44px; padding: 0 1.1rem; font-size: 15px; }
     html.is-story .film-checks b { font-size: 2em; }
+    /* The smallest phones: the limits need the room, and the temperature is not part of them. */
+    html.is-story .film-stage:has(.film-scene[data-scene="honesty"].is-live) .film-gauge { visibility: hidden; }
   }
 }
 @keyframes film-drip { 0% { transform: scaleY(0); } 55% { transform: scaleY(1); transform-origin: top; } 56% { transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
