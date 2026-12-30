@@ -115,4 +115,4 @@ The rebuilt model fails 0.8 °C higher than the proposal at 12% stripped. At 38 
 
 ## 10. AI disclosure
 
-AI agents (Claude Code and Codex) were used to plan the work, write code and text, and search the literature. The team is responsible for the final work.
+AI tools, including Claude (Anthropic) and OpenAI ChatGPT and Codex, were used to plan the work, write code and text, and search the literature. The team is responsible for the final work.
