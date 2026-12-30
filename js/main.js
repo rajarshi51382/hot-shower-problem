@@ -27,7 +27,12 @@ async function startingState() {
   }
 }
 
-const store = createStore(await startingState());
+// The starting state must not hold the page up: after a short wait it opens on FALLBACK.
+const START_TIMEOUT_MS = 2000;
+const store = createStore(await Promise.race([
+  startingState(),
+  new Promise((resolve) => { setTimeout(() => resolve(FALLBACK), START_TIMEOUT_MS); }),
+]));
 
 async function exists(url) {
   try { return (await fetch(url, { method: 'HEAD' })).ok; } catch { return false; }
@@ -41,6 +46,7 @@ function broken(el, name, err) {
 // Not built yet (no file): hide its section. Built but broken: say so, so the fault stays visible.
 await Promise.all(COMPONENTS.map(async (name) => {
   const el = document.getElementById(name);
+  if (!el) return;
   let mod;
   try {
     mod = await import(`./${name}.js`);
@@ -59,6 +65,12 @@ await Promise.all(COMPONENTS.map(async (name) => {
 
 // The bottom bar is not tied to a section: it adds itself to the page, and a fault there only loses the bar.
 import('./dock.js').then((m) => m.mount(document.body, store)).catch((err) => console.error('dock did not load', err));
+
+// The sections were empty when the browser first looked for the #section in the address, so a link
+// from another page (or a reload) landed at the top. Go there now that the page is built.
+if (location.hash.length > 1) {
+  try { document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView(); } catch { /* not a valid id */ }
+}
 
 const metas = await Promise.all(DATA.map((f) => getJSON(`data/${f}`).then((d) => d.meta).catch(() => null)));
 document.getElementById('sample-banner').hidden = !metas.some((m) => m?.fixture);

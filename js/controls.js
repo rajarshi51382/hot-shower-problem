@@ -100,7 +100,11 @@ function build(grid, index, store) {
       store.set({ tempC: temps[nearest(temps, target())] });
     });
     steps.append(b);
-    return () => b.setAttribute('aria-disabled', String(target() < temps[0] - 1e-9 || target() > temps.at(-1) + 1e-9));
+    // Off only at the end of the range: a last partial step still lands on the end stop.
+    return () => {
+      const now = store.get().tempC;
+      b.setAttribute('aria-disabled', String(delta < 0 ? now <= temps[0] + 1e-9 : now >= temps.at(-1) - 1e-9));
+    };
   });
   sliders.at(-1).root.append(steps);
 
