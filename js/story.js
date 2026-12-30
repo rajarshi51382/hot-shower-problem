@@ -2,7 +2,7 @@
 // The example nerve and every "arrives" / "fails" come from data/failure_map.json, through the
 // same rules the failure map uses. The picture is only an illustration.
 import { findCurve, outcome } from './map.js';
-import { createFiberStrip } from './fiberstrip.js';
+import { createFiberStrip, HURT } from './fiberstrip.js';
 import { getJSON } from './data.js';
 import { icon } from './icons.js';
 
@@ -27,17 +27,17 @@ export const STEPS = [
   },
   {
     title: 'Her sight blurs',
-    body: 'Her nerve is now one degree warmer, and its signal no longer gets through. When signals slow down or fail on the way from the eye, sight can blur. Blurred sight is one example: heat affects people with MS in different ways, and some not at all.',
+    body: 'Her nerve is now one degree warmer, and its signal no longer gets through. Warmth makes each electrical pulse a little shorter, so it gives less push. A healthy nerve has push to spare, but Maya\u2019s damaged stretch was already using almost all of it. When signals slow down or fail on the way from the eye, sight can blur. Blurred sight is one example: heat affects people with MS in different ways, and some not at all.',
     tempC: WARM_C, water: true,
   },
   {
     title: 'She cools down',
-    body: 'Maya sits down, turns off the hot water and rests. Her nerve cools by one degree, and in this model the signal gets through again.',
+    body: 'Maya sits down, turns off the hot water and rests. Her nerve cools by one degree, and in this model the signal gets through again. Cooler, each pulse lasts longer and gives enough push again. A real body cools slowly, so this takes longer than in the model.',
     tempC: COOL_C, water: false,
   },
   {
     title: 'Her sight clears',
-    body: 'It is the same nerve, with the same myelin missing. In this story the heat caused no new damage. Only the temperature changed.',
+    body: 'It is the same nerve, with the same myelin missing. In this story the heat caused no new damage. Only the temperature changed. Doctors call this Uhthoff\u2019s phenomenon.',
     tempC: COOL_C, water: false, explore: true,
   },
 ];
@@ -83,29 +83,118 @@ export function iconizeHeroCta(doc = document) {
   return () => { cta.textContent = original; };
 }
 
-// The hero demo: two temperature buttons and the fiber strip, for the story's nerve.
-// Builds into the page's .hero-fiber (outside this section); returns its cleanup.
+export const HERO_WARM_NOTE = 'Same nerve, same damage, one degree warmer.';
+export const CLOSING_TEXT = 'Same nerve. Same missing myelin. Only the temperature changed. In this model, cooling brought the signal back.';
+
+/** The hero's caption for the story's nerve. */
+export function heroCaption(loss, segments = HURT.length) {
+  return `Model nerve: ${segments} damaged segments, each with ${loss}% of its myelin peeled back. Try one degree warmer:`;
+}
+
+/** The hero's button text for one temperature. */
+export function heroButtonLabel(tempC) {
+  return tempC === COOL_C ? `${COOL_C}${NB}°C (body)` : `${tempC}${NB}°C (${tempC - COOL_C}° warmer)`;
+}
+
+// The hero demo. Its caption, buttons, hint, key and the spaces for the picture and strip are static
+// HTML in index.html, so nothing below moves when the data arrive. This fills them in for the story's
+// nerve, takes away the loading line and wires the buttons. Returns its cleanup.
 function mountHero(map, loss) {
   const host = document.querySelector('.hero-fiber .hero-demo');
-  if (!host) return () => {};
-  const caption = el('p', { class: 'hero-caption', id: 'hero-caption' }, `Model nerve, ${loss}% of myelin stripped:`);
-  const buttons = [COOL_C, WARM_C].map((t) => el('button', {
-    type: 'button', class: 'story-button hero-temp', 'aria-pressed': String(t === COOL_C), 'data-temp': String(t),
-  }, `${t}${NB}°C`));
-  const group = el('div', { class: 'hero-toggle', role: 'group', 'aria-labelledby': 'hero-caption' }, ...buttons);
-  const stripBox = el('div', { class: 'hero-strip-box' });
-  const live = el('p', { class: 'hero-live', 'aria-live': 'polite' });
-  host.replaceChildren(caption, group, stripBox, live);
-  const strip = createFiberStrip(stripBox);
+  const buttons = host ? [...host.querySelectorAll('.hero-temp')] : [];
+  if (buttons.length !== 2) return () => {};
+  const part = (sel) => host.querySelector(sel);
+  const caption = part('.hero-caption');
+  const hint = part('.hero-hint');
+  const pic = part('.hero-picture');
+  const stripBox = part('.hero-strip-box');
+  const note = part('.hero-after');
+  const live = part('.hero-live');
+  const loading = part('.hero-loading');
+  const oldCaption = caption?.textContent;
+  if (caption) caption.textContent = heroCaption(loss);
+  loading?.remove();
+  [COOL_C, WARM_C].forEach((t, i) => {
+    buttons[i].dataset.temp = String(t);
+    buttons[i].textContent = heroButtonLabel(t);
+    buttons[i].disabled = false;
+  });
+  host.classList.add('is-ready');
+  const strip = stripBox ? createFiberStrip(stripBox) : null;
   const show = (t, speak) => {
     const arrives = resultAt(map, loss, t);
     for (const b of buttons) b.setAttribute('aria-pressed', String(Number(b.dataset.temp) === t));
-    strip.update({ arrives });
-    if (speak) live.textContent = heroSentence(t, arrives);
+    strip?.update({ arrives });
+    if (note) note.textContent = t === WARM_C ? HERO_WARM_NOTE : '';
+    // Warm: the shower runs. The letters blur only if the model's signal fails. The picture is
+    // aria-hidden in the HTML: the live sentence says the same in words.
+    if (pic) pic.innerHTML = picture({ water: t === WARM_C, arrives });
+    if (speak && live) live.textContent = heroSentence(t, arrives);
   };
-  for (const b of buttons) b.addEventListener('click', () => show(Number(b.dataset.temp), true));
+  const onClick = (e) => {
+    if (hint) hint.hidden = true;
+    show(Number(e.currentTarget.dataset.temp), true);
+  };
+  for (const b of buttons) b.addEventListener('click', onClick);
   show(COOL_C, false);
-  return () => { strip.destroy(); host.replaceChildren(); };
+  return () => {
+    for (const b of buttons) { b.removeEventListener('click', onClick); b.disabled = true; }
+    strip?.destroy();
+    pic?.replaceChildren();
+    if (note) note.textContent = '';
+    if (hint) hint.hidden = false;
+    if (caption) caption.textContent = oldCaption;
+    if (loading) stripBox?.prepend(loading);
+    host.classList.remove('is-ready');
+  };
+}
+
+/** Put a short message in the hero demo in place of its loading line. */
+function heroMessage(text) {
+  const loading = document.querySelector('.hero-fiber .hero-demo .hero-loading');
+  if (!loading) return;
+  loading.textContent = text;
+  loading.classList.add('is-message');
+}
+
+/** The closing caption for one temperature, from the model's outcome. */
+export function closingCaption(tempC, arrives) {
+  return `${tempC}${NB}°C: ${arrives ? 'arrives' : 'stops'}`;
+}
+
+// The closing beat (#closing, after the evidence): the story's nerve at both temperatures, side by
+// side, at rest. Returns its cleanup.
+function mountClosing(map, loss) {
+  const host = document.getElementById('closing');
+  if (!host) return () => {};
+  const strips = [];
+  const figs = [COOL_C, WARM_C].map((t) => {
+    const arrives = resultAt(map, loss, t);
+    const box = el('div', { class: 'closing-strip-box' });
+    const fig = el('figure', { class: `closing-fig ${arrives ? 'is-arrived' : 'is-stopped'}` },
+      el('figcaption', { class: 'closing-cap' }, closingCaption(t, arrives)), box);
+    const strip = createFiberStrip(box);
+    strip.update({ arrives, animate: false });
+    strips.push(strip);
+    return fig;
+  });
+  const link = el('a', { class: 'story-button story-button-main closing-link', href: '#controls' },
+    'Try it yourself', icon('arrow-up', { className: 'icon-trail' }));
+  link.addEventListener('click', (e) => {
+    const target = document.getElementById('controls');
+    if (!target) return;
+    e.preventDefault();
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    target.focus({ preventScroll: true });
+  });
+  host.replaceChildren(el('div', { class: 'closing' },
+    el('h2', { class: 'closing-heading' }, 'One degree.'),
+    el('div', { class: 'closing-figs' }, ...figs),
+    el('p', { class: 'closing-text' }, CLOSING_TEXT),
+    link));
+  host.hidden = false;
+  return () => { for (const s of strips) s.destroy(); host.replaceChildren(); host.hidden = true; };
 }
 
 function picture({ water, arrives }) {
@@ -124,16 +213,18 @@ export async function mount(element, store) {
   const safety = el('p', { class: 'story-safety' }, SAFETY);
   let heroCleanup = () => {};
   let stripCleanup = () => {};
+  let closingCleanup = () => {};
   const restoreCta = iconizeHeroCta();
-  const cleanup = () => { restoreCta(); heroCleanup(); stripCleanup(); element.replaceChildren(); };
-  element.replaceChildren(el('div', { class: 'story' }, heading, el('p', {}, 'Setting the scene…')));
+  const cleanup = () => { restoreCta(); heroCleanup(); stripCleanup(); closingCleanup(); element.replaceChildren(); };
+  element.replaceChildren(el('div', { class: 'story' }, heading, el('p', {}, 'Loading the story…')));
 
   let map;
   try {
     map = await getJSON('data/failure_map.json');
   } catch (err) {
     console.error('story:', err);
-    element.replaceChildren(el('div', { class: 'story' }, heading, el('p', {}, 'We couldn\u2019t load the story. Check your connection, then refresh the page.'), safety));
+    heroMessage('We couldn\u2019t load the model nerve. Try refreshing the page. If that doesn\u2019t help, check your connection.');
+    element.replaceChildren(el('div', { class: 'story' }, heading, el('p', {}, 'We couldn\u2019t load the story. Try refreshing the page. If that doesn\u2019t help, check your connection.'), safety));
     return cleanup;
   }
 
@@ -141,6 +232,7 @@ export async function mount(element, store) {
     ? [el('p', { class: 'sample-label' }, 'Sample data: this result is made up, not a model result.')] : [];
   const loss = pickLoss(map);
   if (loss === null) {
+    heroMessage(`None of the nerves we tested arrives at ${COOL_C}${NB}°C and stops at ${WARM_C}${NB}°C, so there is no demo to show. The results below still work.`);
     element.replaceChildren(el('div', { class: 'story' }, heading, ...sample,
       el('p', { class: 'story-none' }, `This story needs a nerve whose signal arrives at ${COOL_C}${NB}°C and fails at ${WARM_C}${NB}°C. None of the myelin-loss values we tested does this, so there is no story to show. You can still explore the results below.`),
       safety));
@@ -148,6 +240,7 @@ export async function mount(element, store) {
   }
 
   heroCleanup = mountHero(map, loss);
+  closingCleanup = mountClosing(map, loss);
   let step = 0;
   const count = el('p', { class: 'story-count' });
   const title = el('h3', { class: 'story-title' });
@@ -164,9 +257,9 @@ export async function mount(element, store) {
   const more = el('details', { class: 'story-more' },
     el('summary', {}, 'Why not exactly the eye?'),
     el('p', {},
-      `Maya's nerve: ${loss}${NB}% of the myelin is stripped from each of three neighboring segments. The temperatures are those of the nerve, not of the water. ` +
+      `Maya's nerve: ${loss}% of the myelin is stripped from each of three neighboring segments. The temperatures are those of the nerve, not of the water. ` +
       'This model uses one thick fiber. Many fibers in the optic nerve are far thinner, and when we made the model fiber much thinner, the same damage did not stop the signal at body temperature. So this shows how heat can stop a signal, not exactly what happens in the eye. ' +
-      'Thinning the myelin evenly instead hardly stops the signal in this model (see About).'));
+      'When the same share of myelin is lost evenly instead, the signal gets through at every temperature we tested (see About).'));
   const back = el('button', { type: 'button', class: 'story-button' }, 'Back');
   const next = el('button', { type: 'button', class: 'story-button story-button-main' }, 'Next');
   const explore = el('button', { type: 'button', class: 'story-button story-button-main' }, "Try Maya's nerve");

@@ -5,8 +5,8 @@ import { skeletonHTML } from './motion.js';
 
 const BODY_TEMP_C = 37; // drawn as a reference mark only
 const THUMB_PX = 16;
-export const LOADING_TEXT = 'Setting up the sliders…';
-export const ERROR_TEXT = 'We couldn\u2019t load the sliders. Check your connection and try again.';
+export const LOADING_TEXT = 'Loading the sliders…';
+export const ERROR_TEXT = 'We couldn\u2019t load the sliders. Try again. If that doesn\u2019t help, check your connection.';
 
 export async function mount(element, store) {
   element.innerHTML = `
@@ -76,6 +76,7 @@ function build(grid, index, store) {
       id: 'ctl-k', key: 'kBlockPct', stops: ascending(index.k_block_pct), label: 'Potassium channels blocked',
       show: (x) => (x === 0 ? 'None' : `${tidy(x)}%`), say: (x) => (x === 0 ? 'None' : `${tidy(x)} percent of channels`),
       note: 'Potassium channels help reset the nerve after each signal. Blocking some makes each pulse last longer. A share of channels, not a drug dose.',
+      link: { href: '#evidence', text: 'Published work that limits our story' },
     }),
     slider({
       id: 'ctl-temp', key: 'tempC', stops: temps, label: 'Nerve temperature',
@@ -120,7 +121,7 @@ function build(grid, index, store) {
     now.classList.toggle('is-failing', !arrives);
   }
 
-  function slider({ id, key, stops, label, show, say, note, mark }) {
+  function slider({ id, key, stops, label, show, say, note, mark, link }) {
     const root = document.createElement('div');
     root.className = `ctl-item ${id}`;
     root.innerHTML = `
@@ -162,6 +163,12 @@ function build(grid, index, store) {
       p.className = 'ctl-note';
       p.id = `${id}-note`;
       p.textContent = note;
+      if (link) {
+        const a = document.createElement('a');
+        a.href = link.href;
+        a.textContent = link.text;
+        p.append(' (see ', a, ')');
+      }
       root.append(p);
       described.push(p.id);
     }

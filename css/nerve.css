@@ -48,10 +48,11 @@
 /* Beside the nerve (theme.css, 1100 px up) the pane is narrow and sticks to the screen: tighter spacing,
    so the whole pane, down to the "Now …" line on two lines, fits a screen 800 px tall. */
 @media (min-width: 1100px) {
-  .ctl { padding: var(--sp-4); }
-  .ctl-lead, .ctl-status { margin-bottom: .5rem; }
-  .ctl-grid { row-gap: .5rem; }
-  .ctl-now { margin-top: .4rem; }
+  .ctl { padding: var(--sp-3) var(--sp-4); }
+  .ctl-lead, .ctl-status { margin-bottom: .4rem; line-height: 1.45; }
+  .ctl-grid { row-gap: .3rem; }
+  .ctl-steps { margin-top: .35rem; }
+  .ctl-now { margin-top: .3rem; line-height: 1.4; }
 }
 /* Phones: fewer lines between the temperature slider and the nerve. The range ends are already in each
    slider's spoken value (aria-hidden here anyway); the temperature note moves into the 37 °C label. */
@@ -73,6 +74,7 @@
 .nv-result.is-arriving .nv-outcome { color: var(--ink); }
 .nv-result.is-failing .nv-outcome { color: var(--red); } /* nerve.js sets the class with the words and the cross */
 .nv-change { margin: .25rem 0 0; color: var(--ink); }
+.nv-slow { margin: .35rem 0 .5rem; max-width: 42rem; color: var(--ink); } /* end-to-end time, after the caption */
 .nv-live { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .nv-settings, .nv-caption { margin: .25rem 0; color: var(--ink-2); font-size: var(--fs-note); }
 .nv-settings { font-variant-numeric: tabular-nums; }
@@ -85,6 +87,7 @@
 .nv-swatch { display: inline-block; width: .6rem; height: .8rem; border: 1px solid var(--ink); }
 .nv-swatch-now { background: var(--ink); width: .35rem; }
 .nv-swatch-peak { background: var(--band); }
+.nv-swatch-hurt { background: var(--bg); border: 1.5px solid var(--red); width: .8rem; }
 .nv-swatch-prev { color: var(--ink); font-weight: 700; }
 .nv-prev { stroke: var(--ink); stroke-width: 2.5; }
 /* The figure is a sheet like the plate: quiet ground, one ink edge on top. No padding: draw() sizes the drawing to this box. */

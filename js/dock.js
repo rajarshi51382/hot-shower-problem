@@ -17,15 +17,16 @@ export function stepTo(stops, value, delta) {
   return j < 0 || j >= stops.length ? null : stops[j];
 }
 
-// "38.0 °C · 13% stripped · Signal fails"; arrives is null when the map has no answer.
+// "38.0 °C · 13% stripped · Signal fails" (short: "38.0 °C · 13% · Fails"); arrives is null when the map has no answer.
 export function statusText(map, state) {
   const losses = [...map.loss_pct].sort((a, b) => a - b);
-  const loss = snap(state.lossPct, losses);
-  const o = outcome(map, findCurve(map, state.mechanism, state.kBlockPct), loss, state.tempC);
+  const o = outcome(map, findCurve(map, state.mechanism, state.kBlockPct), snap(state.lossPct, losses), state.tempC);
   const arrives = o ? o.arrives : null;
   const temp = `${(Math.round(state.tempC * 10 + 1e-9) / 10).toFixed(1)}\u00a0°C`;
   const words = arrives === null ? 'No result on the map' : arrives ? 'Signal arrives' : 'Signal fails';
-  return { text: `${temp} · ${Number(state.lossPct.toFixed(2))}% stripped · ${words}`, arrives };
+  const word = arrives === null ? 'No result' : arrives ? 'Arrives' : 'Fails';
+  const loss = Number(state.lossPct.toFixed(2));
+  return { text: `${temp} · ${loss}% stripped · ${words}`, short: `${temp} · ${loss}% · ${word}`, arrives };
 }
 
 export async function mount(parent, store) {
@@ -41,21 +42,22 @@ export async function mount(parent, store) {
   dock.innerHTML = `
     <div class="dock-inner">
       <p class="dock-status"></p>
-      <a class="dock-link" href="#controls">Back to controls${iconHTML('arrow-up', { className: 'icon-trail' })}</a>
+      <a class="dock-link" href="#controls"><span class="dock-link-text">Back to controls</span>${iconHTML('arrow-up', { className: 'icon-trail' })}</a>
       <div class="dock-btns"></div>
     </div>`;
   const status = dock.querySelector('.dock-status');
   const btns = dock.querySelector('.dock-btns');
   const buttons = [
-    ['tempC', temps, -1, '−1\u00a0°C', 'Cool the nerve 1 degree'],
-    ['tempC', temps, 1, '+1\u00a0°C', 'Warm the nerve 1 degree'],
-    ['lossPct', losses, -1, '−1% stripped', 'Strip 1 percent less myelin'],
-    ['lossPct', losses, 1, '+1% stripped', 'Strip 1 percent more myelin'],
-  ].map(([key, stops, delta, text, label]) => {
+    ['tempC', temps, -1, '−1\u00a0°C', '', 'Cool the nerve 1 degree'],
+    ['tempC', temps, 1, '+1\u00a0°C', '', 'Warm the nerve 1 degree'],
+    ['lossPct', losses, -1, '−1%', ' stripped', 'Strip 1 percent less myelin'],
+    ['lossPct', losses, 1, '+1%', ' stripped', 'Strip 1 percent more myelin'],
+  ].map(([key, stops, delta, text, unit, label]) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'dock-btn';
     b.textContent = text;
+    if (unit) b.append(Object.assign(document.createElement('span'), { className: 'dock-unit', textContent: unit }));
     b.setAttribute('aria-label', label);
     const target = () => stepTo(stops, store.get()[key], delta);
     b.addEventListener('click', () => {
@@ -66,11 +68,15 @@ export async function mount(parent, store) {
     // aria-disabled, not disabled, so focus is not lost at the end of a range
     return () => b.setAttribute('aria-disabled', String(target() === null));
   });
-  parent.append(dock);
+  // Right after the map in the page, so Tab goes map, then the bar, then the challenges. Still fixed on screen.
+  const mapSection = document.getElementById('map');
+  if (mapSection && parent.contains(mapSection)) mapSection.after(dock); else parent.append(dock);
 
   function render(state) {
     const s = statusText(map, state);
-    status.replaceChildren(...(s.arrives === null ? [] : [Object.assign(document.createElement('span'), { className: 'result-icon' })]), s.text);
+    const span = (className, text) => Object.assign(document.createElement('span'), { className, textContent: text });
+    // Only one of the two is displayed (motion.css), so screen readers hear one.
+    status.replaceChildren(...(s.arrives === null ? [] : [span('result-icon', '')]), span('dock-long', s.text), span('dock-short', s.short));
     status.querySelector('.result-icon')?.append(icon(s.arrives ? 'check' : 'x'));
     status.classList.toggle('is-failing', s.arrives === false);
     status.classList.toggle('is-arriving', s.arrives === true);
@@ -87,24 +93,33 @@ export async function mount(parent, store) {
   const range = a >= 0 && z >= a ? sections.slice(a, z + 1) : [];
   const seen = new Map();
   const update = () => {
+    if (dock.contains(document.activeElement)) return; // never hide the bar from under keyboard focus
     const show = range.some((s) => seen.get(s)) && ![controls, nerve].some((s) => s && seen.get(s));
     if (show === !dock.hidden) return;
     dock.hidden = !show;
-    document.body.style.paddingBottom = show ? `${dock.offsetHeight}px` : '';
   };
+  const onFocusOut = () => setTimeout(update);
+  // The link jumps to the controls: take focus there too, so the bar can hide behind the reader.
+  dock.querySelector('.dock-link').addEventListener('click', () => {
+    setTimeout(() => controls?.querySelector('h2[tabindex]')?.focus({ preventScroll: true }));
+  });
+  dock.addEventListener('focusout', onFocusOut);
   const observer = new IntersectionObserver((entries) => {
     for (const e of entries) seen.set(e.target, e.isIntersecting);
     update();
   });
   [controls, nerve, ...range].filter(Boolean).forEach((s) => observer.observe(s));
-  const resize = new ResizeObserver(() => { if (!dock.hidden) document.body.style.paddingBottom = `${dock.offsetHeight}px`; });
+  // The bar's height, for the page's bottom padding and scroll-padding (motion.css).
+  const html = document.documentElement;
+  const resize = new ResizeObserver(() => { if (!dock.hidden) html.style.setProperty('--dock-h', `${dock.offsetHeight}px`); });
   resize.observe(dock);
 
   return () => {
     unsubscribe();
     observer.disconnect();
     resize.disconnect();
+    dock.removeEventListener('focusout', onFocusOut);
     dock.remove();
-    document.body.style.paddingBottom = '';
+    html.style.removeProperty('--dock-h');
   };
 }

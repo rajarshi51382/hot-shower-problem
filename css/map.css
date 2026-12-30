@@ -87,6 +87,10 @@
 .map-howto li + li { margin-top: .25rem; }
 .map-caveat { margin: .5rem 0 0; font-size: var(--fs-note, .875rem); color: var(--map-slate); }
 .map-caveat a { color: inherit; }
+/* Words under a run of ^ or v marks ("Arrives even at 45 °C"): the drawing's lettering, with a halo so they clear the curves. */
+.map-edge-label { fill: var(--map-ink-2); font-size: 12px; font-weight: 600; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; stroke-linejoin: round; }
+.map-block-note { margin: 0 0 .5rem; color: var(--map-ink-2); font-size: var(--fs-note, .875rem); }
+.map-block-note a { color: inherit; }
 
 @media (prefers-reduced-motion: no-preference) {
   .map-you circle { transition: cx .2s var(--ease-settle, ease), cy .2s var(--ease-settle, ease); }
@@ -108,4 +112,17 @@
   .map-label-leader, .map-bracket-leader { stroke: CanvasText; }
   .map-sample { border-color: CanvasText; color: CanvasText; }
   .map-status.is-failing { color: CanvasText; }
+}
+
+/* Forced colours, from the round-4 accessibility pass: label halos, the return mark and the point keep system colours. */
+@media (forced-colors: active) {
+  .map-svg text { fill: CanvasText; stroke: Canvas; }
+  .map-svg .map-tick-label, .map-svg .map-axis-label, .map-svg .map-band-label, .map-svg .map-region-label { stroke: none; }
+  .map-frame, .map-tick, .map-other polyline, .map-bracket-line, .map-margin,
+  .map-label-leader, .map-bracket-leader, .map-edge-up, .map-edge-down { stroke: CanvasText; opacity: 1; }
+  .map-curve { stroke: CanvasText; stroke-width: 3; }
+  .map-curve-dot { fill: CanvasText; }
+  .map-return { fill: Canvas; stroke: CanvasText; }
+  .map-you circle, .map-you.is-arriving circle, .map-you.is-failing circle { fill: CanvasText; stroke: Canvas; }
+  .map-you-mark { stroke: Canvas; }
 }

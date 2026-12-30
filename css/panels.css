@@ -76,6 +76,13 @@
   .sens-case polyline { transition: opacity .15s; }
 }
 .sens-callout { margin: var(--sp-2, .5rem) 0 .2rem; font-size: var(--fs-small, .9375rem); line-height: 1.5; }
+/* One dot per setting on the model nerve's line: in the band in ink, the rest in grey. */
+.sens-dot { fill: var(--ghost, #6F868E); opacity: .6; }
+.sens-dot.is-in-band { fill: var(--p-slate); opacity: 1; }
+.sens-band-label {
+  fill: var(--p-slate); font-size: 12px; font-weight: 600;
+  paint-order: stroke; stroke: var(--p-bg); stroke-width: 3px; stroke-linejoin: round;
+}
 
 /* sensitivity table: an ink rule under the header, hairlines between rows */
 .sens-table { width: 100%; border-collapse: collapse; margin-top: var(--sp-3, .75rem); font-size: var(--fs-small, .9375rem); }
@@ -91,13 +98,24 @@
 .sens-case-btn:hover { text-decoration-style: solid; }
 .sens-case-btn:focus-visible { outline: var(--focus, 3px solid #13232D); outline-offset: 2px; border-radius: 2px; }
 .sens-case-btn[aria-pressed="true"] { text-decoration: underline solid 2px; }
+/* Plain first line, then the technical label smaller. The underline moves to the plain line only
+   (a button's underline would carry into the label below). */
+.sens-plain, .sens-tech { display: block; }
+.sens-case-btn:has(.sens-plain) { text-decoration: none; }
+.sens-case-btn:has(.sens-plain) .sens-plain { text-decoration: underline dotted; text-underline-offset: 3px; }
+.sens-case-btn:has(.sens-plain):hover .sens-plain { text-decoration-style: solid; }
+.sens-case-btn[aria-pressed="true"]:has(.sens-plain) .sens-plain { text-decoration: underline solid 2px; }
+.sens-tech { font-size: var(--fs-note, .875rem); font-weight: 400; color: var(--ink-2, #3F525C); text-decoration: none; margin-top: .1rem; }
 /* Our main settings: ink and heavier, like its line in the chart. Not a failure, so not red. */
 .sens-table tr.is-baseline .sens-case-btn { color: var(--p-slate); font-weight: 700; }
 .sens-table tbody tr { cursor: default; }
 .sens-table tbody tr.is-highlight { background: var(--band, #DCE5E6); }
-/* Numbers: keep each value on one line and line the digits up, in the drawing's lettering. */
-.sens-table .sens-loss, .sens-table .sens-live {
-  white-space: nowrap; font-family: var(--din, inherit); font-stretch: 88%; font-size: 1rem; font-variant-numeric: tabular-nums;
+/* Numbers: keep each value on one line and line the digits up. */
+.sens-table .sens-loss, .sens-table .sens-live { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Body font for these cells (they hold words as well as numbers, and the phone rows read as sentences).
+   Digits stay lined up. */
+.sensitivity-panel .sens-table td.sens-loss, .sensitivity-panel .sens-table td.sens-live {
+  font-family: var(--font-body, system-ui, sans-serif); font-size: inherit; letter-spacing: normal; font-variant-numeric: tabular-nums;
 }
 .sens-pattern { margin: var(--sp-2, .5rem) 0 var(--sp-3, .75rem); font-weight: 600; }
 .sens-all { margin-top: var(--sp-4, 1rem); }
@@ -120,7 +138,7 @@
   .sens-table .sens-live { order: 2; }
   .sens-table .sens-loss { order: 3; }
   .sens-table .sens-change { order: 4; font-size: var(--fs-note, .875rem); color: var(--ink-2, #3F525C); padding-top: .2rem; }
-  .sens-table .sens-loss, .sens-table .sens-live { white-space: normal; font-weight: 600; }
+  .sensitivity-panel .sens-table td.sens-loss, .sensitivity-panel .sens-table td.sens-live { white-space: normal; font-size: var(--fs-small, .9375rem); font-weight: 600; }
   .sens-table td[data-label]::before { content: attr(data-label) ": "; content: attr(data-label) ": " / ""; font-family: var(--text, inherit); font-stretch: normal; font-size: var(--fs-small, .9375rem); font-weight: 400; color: var(--ink-2, #3F525C); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -135,4 +153,18 @@
   .sens-tick, .sens-axis, .sens-you-label, .sens-bracket-label, .sens-ref-label { fill: CanvasText; }
   .sens-bracket-label { stroke: Canvas; }
   .sens-table tbody tr.is-highlight { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+@media (forced-colors: active) {
+  .sens-svg { background: Canvas; forced-color-adjust: none; }
+  .sens-tick, .sens-axis, .sens-you-label, .sens-bracket-label, .sens-band-label { fill: CanvasText; stroke: Canvas; }
+  .sens-tick, .sens-axis, .sens-you-label { stroke: none; }
+  .sens-frame, .sens-you, .sens-bracket, .sens-ref { stroke: CanvasText; }
+  .sens-grid { stroke: GrayText; }
+  .sens-band { fill: Canvas; stroke: GrayText; opacity: 1; }
+  .sens-case polyline { stroke: GrayText; opacity: 1; }
+  .sens-case.is-baseline polyline { stroke: Highlight; opacity: 1; }
+  .sens-case.is-highlight:not(.is-baseline) polyline { stroke: CanvasText; opacity: 1; }
+  .sens-svg.has-highlight .sens-case:not(.is-highlight):not(.is-baseline) polyline { opacity: 1; }
+  .sens-dot { fill: GrayText; opacity: 1; }
+  .sens-dot.is-in-band { fill: CanvasText; }
 }
