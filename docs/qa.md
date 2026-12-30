@@ -1,6 +1,6 @@
 # QA: phone, laptop and accessibility (T13)
 
-Status: **preliminary**. The final pass runs after T12 assembles the site with real data.
+Status: **final pass done on main 28373e7** (real data, model-11d197d4), in headless Chrome only. See the last row of the results log, and "Not tested" below.
 
 ## Automated browser checks
 
@@ -43,3 +43,14 @@ Do these on **one phone** and **one laptop** (Done means). Record the device, br
 | 2026-12-29 | T8, T9, T17 branches on the T1 page, sample data | Headless Chrome 360 px (touch) and 1280 px, macOS | 15/15 automated checks pass |
 | 2026-12-29 | main + PR #3 + unpushed T7 (rajarshi51382) | Edge, Windows | 15/15 after the path fix | Found the Windows 404 / false-pass bug fixed in this PR. | Story, primer, controls, nerve and evidence not written yet (run with `--allow-missing`). Not yet on a real phone. |
 | 2026-12-29 | `integration` 639afb8: main + T7, #9, #11, #3, #5, #6, #8, #10, #7, #4, #12, layout and theme; sample data | Headless Chrome 360 px (touch) and 1280 px, macOS | 15/15 automated checks pass **without** `--allow-missing`; 65 web tests; check-site 26/27 | Only failure: evidence.js not built (T18). Keyboard walk-through of the story (Enter/Space, focus kept on Next). Accessibility-tree pass: no unnamed controls, no duplicate ids, nothing focusable under aria-hidden, no HTML text below AA contrast; "Which heat effect?" was not a heading (fixed in #12). Not yet on a real phone or with a real screen reader. |
+| 2026-12-29 | **main 28373e7** (final data, evidence panel, round-3 fixes, methods, references) | Headless Chrome 159 on macOS, Node 24: 320 px, 360 px (touch, 2x) and 1280 px | **All pass.** 141/141 web tests; 30/30 browser checks; check-site 34/34; check-final-data 14/14 (0 of 4,725 outcomes changed) | No sideways scroll at 320 or 360 px (scrollWidth equals viewport width). Keyboard: every Tab stop reachable, visible focus ring on each, radio groups count once (browser checks). Reduced motion: no transition or animation over 0.01 s, no scroll pinning or smooth scrolling. Walk-through by script at 1280 px: hero 37/38 °C toggle; challenge 1 lock-in reveal, part 2, solved at 13% with 37 °C arriving and 38 °C failing; bottom dock shows status and ±1 buttons. First-load weight: 34 files, 613 KB raw, about 137 KB gzipped (HTML, all CSS and JS, map, index, checks, sensitivity, and the two traces the first view needs). Only open gap: the About page placeholder "[other AI tools to be confirmed]" and two draft labels, waiting on Raj. |
+
+## Not tested
+
+Said plainly so no one assumes otherwise:
+
+- **No real phone.** Phone results come from headless Chrome emulating a 360 px touch screen, not from an actual iPhone or Android device, so real Safari behaviour, real touch scrolling and real device speed are untested.
+- **No real screen reader.** Accessibility was checked through the accessibility tree, live-region text and keyboard checks in scripts, not with VoiceOver, NVDA or JAWS.
+- **No Windows high-contrast mode** on a real machine; forced-colors styles exist but were only read, not seen in Windows.
+- **Browsers:** Chrome only in this pass (Edge on Windows was tested on an earlier build). Firefox and Safari were not run.
+- **No person** has used this final build for this pass; the 20 reviews behind the round-3 and round-4 fixes were AI reviews, not people.
