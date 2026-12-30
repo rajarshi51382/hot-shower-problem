@@ -32,13 +32,13 @@ export const STEPS = [
   },
   {
     title: 'She cools down',
-    body: 'Maya sits down, turns off the hot water and rests. Her nerve cools by one degree, and in this model the signal gets through again. Cooler, each pulse lasts longer and gives enough push again. A real body cools slowly, so this takes longer than in the model.',
+    body: 'Maya sits down, turns off the hot water and rests. Her nerve cools by one degree, and in this model the signal gets through again. Cooler, each pulse lasts longer and gives enough push again. Each temperature is a separate model run, so this does not show how long recovery takes.',
     tempC: COOL_C, water: false,
   },
   {
     title: 'Her sight clears',
     // The source number is kept out of the body (cite), so the body itself states no number.
-    body: 'Maya can read the letters again. It is the same nerve, with the same myelin missing. In this story the heat caused no new damage. Only the temperature changed. Doctors call this Uhthoff\u2019s phenomenon',
+    body: 'Maya can read the letters again. It is the same nerve, with the same myelin missing. Only the temperature changed. Doctors call this Uhthoff\u2019s phenomenon',
     cite: '[22]',
     tempC: COOL_C, water: false, explore: true,
   },

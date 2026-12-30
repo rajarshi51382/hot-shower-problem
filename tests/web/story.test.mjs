@@ -158,8 +158,8 @@ test('closing captions follow the model outcome', async () => {
 test('story copy: why warmth stops the signal, slower cooling, and the name of the effect', () => {
   assert.match(STEPS[2].body, /^The letters in front of Maya go soft\. Her nerve is now one degree warmer, and in this model its signal no longer gets through\. Warmth makes each electrical pulse a little shorter/);
   assert.match(STEPS[2].body, /Blurred sight is one example/);
-  assert.match(STEPS[3].body, /gets through again\. Cooler, each pulse lasts longer.*takes longer than in the model\.$/);
-  assert.match(STEPS[4].body, /^Maya can read the letters again\. It is the same nerve, with the same myelin missing\. In this story the heat caused no new damage\. Only the temperature changed\. Doctors call this Uhthoff\u2019s phenomenon$/);
+  assert.match(STEPS[3].body, /gets through again\. Cooler, each pulse lasts longer.*does not show how long recovery takes\.$/);
+  assert.match(STEPS[4].body, /^Maya can read the letters again\. It is the same nerve, with the same myelin missing\. Only the temperature changed\. Doctors call this Uhthoff\u2019s phenomenon$/);
 });
 
 test('page: static hero demo has the boxes the script fills, the qualifier, and a hidden closing section', async () => {
