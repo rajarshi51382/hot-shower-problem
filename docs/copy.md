@@ -120,9 +120,7 @@ We did not discover this. We combined temperature, damage and channel block in o
 
 ## AI disclosure
 
-**Draft: the team must confirm this is accurate and complete before publishing.**
-
-> We used AI tools, including Claude (Anthropic), {other_ai_tools}, for the literature search, simulation code, website, figures, reference checks and drafting. The team is responsible for the final work. For the reference check, AI tools compared citations with Crossref, PubMed and Europe PMC records and mostly read abstracts. They read parts of some papers, but none in full.
+> We used AI tools, including Claude (Anthropic) and OpenAI ChatGPT and Codex, for the literature search, simulation code, website, figures, reference checks and drafting. The team is responsible for the final work. For the reference check, AI tools compared citations with Crossref, PubMed and Europe PMC records and mostly read abstracts. They read parts of some papers, but none in full.
 
 ## Small text
 
