@@ -326,3 +326,48 @@ main .ch-button:not(:disabled):hover { background: var(--slate-tint); }
 /* ---------- "Which heat effect?" heading in the same voice as the other sections ---------- */
 main > #mechanism legend.panel-title { font: 400 clamp(2rem, 1.3rem + 2.2vw, 2.75rem)/1.08 var(--font-display); letter-spacing: -.015em; }
 .story-card { stroke-width: 1.25; }
+
+/* =====================================================================
+   Round 11
+   ===================================================================== */
+
+/* ---------- One right edge: the text column runs to the frame; reading lines keep their measure ---------- */
+@media (min-width: 1100px) {
+  :is(#story > .story, main > #challenges, main > #sensitivity, #closing > .closing),
+  .evidence .evidence-group { grid-template-columns: 12rem minmax(0, 1fr); }
+  main > section:is(#story, #challenges, #sensitivity, #closing, #evidence, #mechanism) { max-width: 64rem; }
+  /* "Which heat effect?" joins the grid: head full width, content beside the margin */
+  main > #mechanism .panel-fieldset > :not(legend) { margin-left: 14.5rem; }
+}
+main p, main li, .ch-predict legend, main > #sensitivity .sens-table caption { max-width: 62ch; }
+
+/* ---------- Story: the counter whispers, the title speaks ---------- */
+@media (min-width: 1100px) { #story .story-count { font: 400 .9375rem/1.2 var(--font-body); color: var(--muted); margin-top: 1.25rem; } }
+.story-title { font: 400 clamp(1.5rem, 1.2rem + 1vw, 1.875rem)/1.15 var(--font-display); margin: .25rem 0 .5rem; }
+
+/* ---------- Challenge numerals on the title's baseline ---------- */
+@media (min-width: 1100px) { .ch-title::before { top: -1.05rem; } }
+
+/* ---------- The fiber mark used once, to open the reference section ---------- */
+main > section:is(#challenges, #sensitivity)::before { display: none; }
+
+/* ---------- Back: a quiet text control, not a broken-looking box ---------- */
+main #story .story-button:not(.story-button-main) {
+  background: none; border: 0; border-bottom: 1px solid var(--slate); border-radius: 0; padding-inline: .25rem; color: var(--slate);
+}
+main #story .story-button:not(.story-button-main)[aria-disabled="true"] { border-bottom-color: transparent; color: var(--muted); }
+
+/* ---------- Sources read as a reference list ---------- */
+.evidence .evidence-check--published p:last-child { font: italic 400 .9375rem/1.4 var(--font-display); color: var(--muted); }
+
+/* ---------- Sensitivity table set like a table ---------- */
+@media (min-width: 601px) {
+  .sens-table td.sens-loss, .sens-table td.sens-live, .sens-table thead th:nth-last-child(-n+2) { text-align: right; }
+  .sens-table tbody th .sens-case-btn { font-weight: 500; }
+}
+
+/* ---------- Hero: headline, claim, instruction ---------- */
+header.hero .hero-qualifier { font-size: .875rem; margin: 0 0 1.25rem; }
+header.hero .hero-caption { font-weight: 500; margin-top: 0; }
+.sens-pattern, .closing-text { font-variant-numeric: lining-nums proportional-nums; }
+@media (min-width: 1100px) { .ch-title::before { top: .35rem; } }
