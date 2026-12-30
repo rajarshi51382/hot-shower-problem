@@ -304,7 +304,7 @@ for (const vp of VIEWPORTS) {
   await load(vp, { page: 'index.html#sensitivity' });
   let top = null;
   for (let i = 0; i < 20; i++) {
-    top = await ev("(()=>{const t=document.getElementById('sensitivity')?.getBoundingClientRect().top;return t==null?null:Math.round(t)})()");
+    top = await ev("(()=>{const t=document.getElementById('sensitivity')?.getBoundingClientRect().top;return t==null?null:(Math.round(t)||0)})()");
     if (top != null && Math.abs(top) < 300) break;
     await sleep(150);
   }
