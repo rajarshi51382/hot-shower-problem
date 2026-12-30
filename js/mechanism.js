@@ -88,8 +88,9 @@ export async function mount(element, store) {
     const t = textFor(id);
     const lab = document.createElement('label');
     lab.className = 'mech-option';
-    lab.innerHTML = `<input type="radio" name="${name}" value="${id}">
-      <span class="mech-label"></span><span class="mech-detail"></span>`;
+    // Name = the short label, description = the detail, so a screen reader pauses between them.
+    lab.innerHTML = `<input type="radio" name="${name}" value="${id}" aria-labelledby="${name}-${id}-l" aria-describedby="${name}-${id}-d">
+      <span class="mech-label" id="${name}-${id}-l"></span><span class="mech-detail" id="${name}-${id}-d"></span>`;
     lab.querySelector('.mech-label').textContent = t.label;
     lab.querySelector('.mech-detail').textContent = t.detail;
     lab.querySelector('input').addEventListener('change', e => {
