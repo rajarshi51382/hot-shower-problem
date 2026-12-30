@@ -1,6 +1,8 @@
 # Fresh-eyes review (T21)
 
-Status: **not run yet**. This is the question sheet. Results are added only after a real person has used the page.
+Status: **not done. No tester was available before the deadline (December 29, 2026).**
+
+No one outside the project has tried this page, so we do not know whether a newcomer understands it. The AI reviews and automated checks done during the project do not replace this. The question sheet below is ready for anyone who wants to run the review later.
 
 Goal: find out whether someone new to the project understands the page, and what to fix first. One or two people are enough to find the big problems; this is not a study.
 
@@ -46,6 +48,8 @@ Do not explain or help. If they get stuck, wait, then write down where.
 A wrong answer on **Safety** should be fixed before the page goes public.
 
 ## Results
+
+None: no session was held. The block below is an empty form.
 
 Copy this block for each person. Use their own words where you can.
 
