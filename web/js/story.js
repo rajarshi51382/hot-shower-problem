@@ -259,7 +259,7 @@ export async function mount(element, store) {
     el('p', {},
       `Maya's nerve: ${loss}% of the myelin is stripped from each of three neighboring segments. The temperatures are those of the nerve, not of the water. ` +
       'This model uses one thick fiber. Many fibers in the optic nerve are far thinner, and when we made the model fiber much thinner, the same damage did not stop the signal at body temperature. So this shows how heat can stop a signal, not exactly what happens in the eye. ' +
-      'Thinning the myelin evenly instead hardly stops the signal in this model (see About).'));
+      'When the same share of myelin is lost evenly instead, the signal gets through at every temperature we tested (see About).'));
   const back = el('button', { type: 'button', class: 'story-button' }, 'Back');
   const next = el('button', { type: 'button', class: 'story-button story-button-main' }, 'Next');
   const explore = el('button', { type: 'button', class: 'story-button story-button-main' }, "Try Maya's nerve");
