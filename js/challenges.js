@@ -18,6 +18,8 @@ const INDEX_URL = new URL('../data/traces/index.json', import.meta.url);
 
 const fmt = (x, d = 1) => (Math.round(x * 10 ** d) / 10 ** d).toFixed(d);
 const MECH_NAME = { na_inactivation: 'sodium channels shutting off', k_channels: 'potassium channels' };
+/** Body temperature, °C: the single-effect runs hold the other parts at their 37 °C values. */
+const COOL = 37;
 
 // ---------- pure helpers (exported for tests) ----------
 
@@ -65,7 +67,9 @@ export function oneDegreeLosses(map, index, mechanism, kBlockPct, lowC = 37, hig
   const lo = snap(lowC, index.temps_c), hi = snap(highC, index.temps_c);
   return index.loss_pct.filter(l =>
     arrivesAt(map, mechanism, kBlockPct, l, lo) === true &&
-    arrivesAt(map, mechanism, kBlockPct, l, hi) === false);
+    arrivesAt(map, mechanism, kBlockPct, l, hi) === false &&
+    // A nerve that already fails somewhere cooler and recovers is not a clean one-degree nerve.
+    !index.temps_c.some(t => t < lo && arrivesAt(map, mechanism, kBlockPct, l, t) === false));
 }
 
 /** Split the loss range into three labelled bins for a prediction. */
@@ -146,11 +150,26 @@ export function effectsContrast(map, index, kBlockPct, lossPct, fallbackC) {
 export function compareMechanisms(map, kBlockPct, lossPct, tie = 0.2) {
   const na = effectiveFailure(map, 'na_inactivation', kBlockPct, lossPct);
   const k = effectiveFailure(map, 'k_channels', kBlockPct, lossPct);
-  if (!na || !k) return null;
+  if (!na || !k || na.tempC == null || k.tempC == null) return null;
   const diff = k.tempC - na.tempC;
-  const winner = Math.abs(diff) < tie || (na.bound && na.bound === k.bound) ? 'same'
+  // Both past the same end of the tested range: the model cannot say which is worse.
+  if (na.bound && na.bound === k.bound) return { winner: null, undecided: true, na, k, diff };
+  // A tie needs two exact failure temperatures; a bound only says "at least this far".
+  const winner = !na.bound && !k.bound && Math.abs(diff) < tie ? 'same'
     : diff > 0 ? 'na_inactivation' : 'k_channels';
-  return { winner, na, k, diff };
+  return { winner, undecided: false, na, k, diff };
+}
+
+/** The tested loss nearest lossPct where the two heat effects can be compared (both failures above aboveC, if given). */
+export function answerableLoss(map, index, kBlockPct, lossPct, aboveC = null) {
+  const byDistance = [...index.loss_pct].sort((a, b) => Math.abs(a - lossPct) - Math.abs(b - lossPct) || a - b);
+  // The single-effect runs hold the other parts at their 37 °C values, so below 37 °C
+  // "fails at a lower temperature" would describe cooling, not heating.
+  const hit = byDistance.find(l => {
+    const r = compareMechanisms(map, kBlockPct, l);
+    return r && !r.undecided && (aboveC == null || (r.na.tempC > aboveC && r.k.tempC > aboveC));
+  });
+  return hit ?? null;
 }
 
 // ---------- DOM helpers ----------
@@ -554,6 +573,14 @@ function whichEffect(map, index, store) {
     const loss = snap(st.lossPct, index.loss_pct);
     const r = compareMechanisms(map, st.kBlockPct, loss);
     if (!r) { say(c, 'The map has no result for this exact setting. Try another amount of damage.'); return; }
+    if (r.undecided || r.na.tempC <= COOL || r.k.tempC <= COOL) {
+      const alt = answerableLoss(map, index, st.kBlockPct, loss, COOL);
+      say(c, (r.undecided
+        ? `At ${loss}% stripped, the model can\u2019t tell the two apart: both ${r.na.bound === 'above' ? 'still arrive at the hottest' : 'already fail at the coolest'} temperature we tested.`
+        : `At ${loss}% stripped, the nerve already fails at or below ${COOL}\u00a0°C with one of the effects, so this compares cooling, not heating.`) +
+        (alt != null ? ` Try ${alt}% stripped.` : ' Try another amount of damage.'));
+      return;
+    }
     done = true;
     const desc = e => (e.bound === 'above' ? `still arrives at ${fmt(e.tempC)}\u00a0°C, the hottest tested`
       : e.bound === 'below' ? `already fails at ${fmt(e.tempC)}\u00a0°C, the coolest tested` : `fails at ${fmt(e.tempC)}\u00a0°C`);
