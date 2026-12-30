@@ -299,3 +299,30 @@ body { counter-reset: fig; }
 
 /* ---------- Quieter disclosures ---------- */
 .evidence .evidence-check summary { font-weight: 400; font-size: .9375rem; color: var(--muted); }
+
+/* =====================================================================
+   Round 10
+   ===================================================================== */
+
+/* ---------- Bug fix: the story box was still 44rem and centred inside the wider grid ---------- */
+@media (min-width: 1100px) {
+  #story > .story { max-width: none; margin: 0; }
+  #story > .story > .story-scene { grid-column: 1 / -1; }
+  #story .story-count { font: 400 2rem/1 var(--font-display); color: var(--muted); }
+}
+
+/* ---------- Fewer filled blocks: filled only for the main moves (hero, Next, send signal) ---------- */
+main .ch-button:not(:disabled) { background: transparent; color: var(--slate); border: 1.5px solid var(--slate); }
+main .ch-button:not(:disabled):hover { background: var(--slate-tint); }
+.closing .closing-link { justify-self: start; width: auto; }
+
+/* ---------- One voice for state labels ---------- */
+.fs-label { font: italic 500 1rem/1.2 var(--font-display); }
+
+/* ---------- Captions upright; only the figure label is emphasised ---------- */
+.nv-caption, .hero-key { font-style: normal; font-family: var(--font-body); font-size: .875rem; }
+.nv-caption { margin-bottom: 1rem; }
+
+/* ---------- "Which heat effect?" heading in the same voice as the other sections ---------- */
+main > #mechanism legend.panel-title { font: 400 clamp(2rem, 1.3rem + 2.2vw, 2.75rem)/1.08 var(--font-display); letter-spacing: -.015em; }
+.story-card { stroke-width: 1.25; }
