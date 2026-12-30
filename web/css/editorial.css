@@ -256,3 +256,46 @@ main > section :is(.story-heading, .map-title, .panel-title, .ch-heading), .evid
   .evidence .evidence-group > * { grid-column: 2; }
   .evidence .evidence-group > .evidence-group__title { grid-column: 1; position: sticky; top: 1.5rem; margin-top: 1.25rem; font-size: 1.375rem; }
 }
+
+/* =====================================================================
+   Round 9
+   ===================================================================== */
+
+/* ---------- Bug fix: one voice for every section head (older theme rules were more specific) ---------- */
+main > section :is(.story-heading, .primer-heading, .ctl h2, .map-title, .panel-title:not(legend), .ch-heading),
+main > section .closing-heading, main > section .evidence h2:not(.evidence-group__title) {
+  font-size: clamp(2rem, 1.3rem + 2.2vw, 2.75rem); font-weight: 400; letter-spacing: -.015em; line-height: 1.08;
+}
+@media (min-width: 1100px) { main > #controls .ctl h2 { font-size: 2rem; } }
+main > section legend.panel-title { font: 400 1.375rem/1.2 var(--font-display); }
+
+/* ---------- Bug fix: every status the same size and weight (Reported was larger and bolder) ---------- */
+.evidence .evidence-check.evidence-check .evidence-check__status { font: italic 700 1.125rem/1.2 var(--font-display); }
+
+/* ---------- Scoreboard in the serif ---------- */
+.evidence .evidence__summary { font: 400 1.1875rem/1.4 var(--font-display); font-variant-numeric: lining-nums tabular-nums; }
+
+/* ---------- One grid: heads full width, text in the column beside a hanging margin (wide screens) ---------- */
+@media (min-width: 1100px) {
+  main > section:is(#story, #challenges, #sensitivity, #closing) { max-width: 64rem; }
+  :is(#story > .story, main > #challenges, main > #sensitivity, #closing > .closing) {
+    display: grid; grid-template-columns: 12rem minmax(0, 44rem); column-gap: 2.5rem;
+  }
+  :is(#story > .story, main > #challenges, main > #sensitivity, #closing > .closing) > * { grid-column: 2; }
+  :is(#story > .story, main > #challenges, main > #sensitivity, #closing > .closing) > h2,
+  main > section:is(#challenges, #sensitivity)::before { grid-column: 1 / -1; }
+  /* challenge numerals hang in the margin */
+  .ch-card { position: relative; }
+  .ch-title::before { position: absolute; right: calc(100% + 2.5rem); width: 12rem; text-align: right; font: 400 2.75rem/1 var(--font-display); }
+}
+
+/* ---------- Numbered figures, captions on a hairline ---------- */
+body { counter-reset: fig; }
+.hero-key, .nv-caption { counter-increment: fig; border-top: 1px solid var(--line); padding-top: .5rem; }
+.hero-key::before, .nv-caption::before { content: "Figure " counter(fig) ". " / ""; font: 700 .8125rem var(--font-body); font-style: normal; color: var(--ink); }
+
+/* ---------- The eye chart is drawn, not a placeholder frame ---------- */
+.story-card { stroke: var(--ink); stroke-width: 2; }
+
+/* ---------- Quieter disclosures ---------- */
+.evidence .evidence-check summary { font-weight: 400; font-size: .9375rem; color: var(--muted); }
