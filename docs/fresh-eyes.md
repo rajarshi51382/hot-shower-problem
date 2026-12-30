@@ -10,7 +10,7 @@ Goal: find out whether someone new to the project understands the page, and what
 - Tell them: "We are testing the page, not you. Please say what you are thinking. You can stop at any time."
 - They only look at a screen. **Nobody should use heat to test symptoms.**
 - This repository is public. Write "Person A", "Person B". Do not record names, contact details or anything about their health.
-- Use the submission version: `main` at `28373e7`, or the newer commit the team names. It has the final data, so no "sample data" label should appear.
+- Use the submission version: `main` at `9fd958c`, or the newer commit the team names. It has the final data, so no "sample data" label should appear.
 
 To open the page: run `python3 -m http.server 8000 --directory web --bind 127.0.0.1`, then go to <http://localhost:8000>.
 
