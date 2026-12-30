@@ -235,7 +235,7 @@ test('challenge 1: the verdict comes first in the focused block, the setup line 
 test('challenge 1 safety framing: no "fever", and the whole-body warning follows the safety margin', async () => {
   const src = await readFile(new URL('js/challenges.js', WEB), 'utf8');
   assert.ok(!/fever/i.test(src));
-  assert.ok(src.includes(', far hotter than a living body can safely reach; only a model can test this'));
+  assert.ok(src.includes(', hotter than a living body can safely reach; only a model can test this'));
   assert.match(src, /Its safety margin is that big\. ' \+\s*'That is the nerve on its own: a whole body that hot would be in serious danger\.'/);
 });
 
