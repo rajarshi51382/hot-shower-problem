@@ -106,7 +106,7 @@ We did not discover this. We combined temperature, damage and channel block in o
 
 ## Limits
 
-**Numbers below come from preview data, model version `model-11d197d4`.** Recheck them with `scripts/facts.mjs` if the final data has a different version.
+**Numbers below come from the published data, model version `model-11d197d4`.** Recheck them if that version changes.
 
 - This is one simulated fiber. A real nerve contains many, with different sizes and damage.
 - This is a thick fiber. Many fibers in the brain and optic nerve are far thinner. When we shrank the whole model to 2 µm, even 20% myelin loss did not stop the signal until 51.6 °C, far above body temperature. So the model shows that a little heat can stop a signal, not that this is exactly what happens in the optic nerve.
