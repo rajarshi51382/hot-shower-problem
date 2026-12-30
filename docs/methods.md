@@ -77,7 +77,7 @@ Failure temperature with 12% stripped and no potassium block, changing one input
 
 Across all 50 cases in `web/data/sensitivity.json`, the failure temperature at 12% stripped ranged from 31.7 to 44.4 °C. The exact temperature is therefore not a finding. The direction is steadier: in every case, more damage lowered the failure temperature across the losses tested (8 to 20%, in steps of 2). With n², the fiber with 12% stripped is already blocked at 37 °C; it takes 8.1 to 9.1% stripped, not 12.3 to 14.0%, to conduct at 37 °C but fail by 38 °C.
 
-**The benefit of potassium block is uncertain.** It disappears at 12 and 16% stripped if the node leak is 0.130 S/cm² (the 1987 study's 37 °C value, for our node area) instead of 0.007, or if node sodium conductance is 1.0 S/cm² instead of 3.0. At 8% the gain is then at most 0.2 °C.
+**The benefit of potassium block is uncertain.** At 12 and 16% stripped it disappears if the node leak is 0.130 S/cm² (the 1987 study's 37 °C value, for our node area) instead of 0.007, and nearly disappears (at most 0.01 °C remains) if node sodium conductance is 1.0 S/cm² instead of 3.0. At 8% the gain is then at most 0.2 °C.
 
 **Which heat effect is stronger is not settled.** At 12% stripped, the signal fails at 39.0 °C with heat on potassium channels only and 39.9 °C with heat on sodium inactivation only. With McIntyre's fiber geometry the order reverses: 41.8 and 41.0 °C.
 
