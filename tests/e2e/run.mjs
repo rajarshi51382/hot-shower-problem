@@ -114,13 +114,13 @@ ws.onmessage = m => {
   if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); }
 };
 ws.onclose = () => { if (!finished) fail('DevTools connection closed unexpectedly'); };
-const send = (method, params = {}) => new Promise((ok, no) => {
+const send = (method, params = {}, ms = 30000) => new Promise((ok, no) => {
   const id = ++seq;
-  const t = setTimeout(() => { pending.delete(id); no(new Error(`DevTools call ${method} timed out`)); }, 30000);
+  const t = setTimeout(() => { pending.delete(id); no(new Error(`DevTools call ${method} timed out`)); }, ms);
   pending.set(id, (d) => { clearTimeout(t); ok(d); });
   ws.send(JSON.stringify({ id, method, params }));
 });
-const ev = async expr => (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result?.result?.value;
+const ev = async (expr, ms) => (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }, ms)).result?.result?.value;
 const key = async (k, code) => {
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: k, windowsVirtualKeyCode: code });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: k, windowsVirtualKeyCode: code });
@@ -229,26 +229,32 @@ for (const vp of VIEWPORTS) {
     const label=e=>(e.closest('section[id]')?.id||'page')+':'+e.tagName+':'+e.textContent.trim().slice(0,25);
     const texts=[...document.querySelectorAll('body *')].filter(e=>[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())
       &&!e.closest('[hidden],[aria-hidden="true"],svg,script,style,noscript,details:not([open])'));
-    const seen=new Set(),bad=new Map(),unknown=new Set(),measured=new Set();
+    const seen=new Set(),bad=new Map(),unknown=new Set(),measured=new Map(); // text -> opacity it was measured at
     const opac=e=>{let o=1;for(let el=e;el&&el!==document.documentElement;el=el.parentElement){const s=getComputedStyle(el);if(s.visibility==='hidden'||s.display==='none')return 0;o*=parseFloat(s.opacity)}return o};
     const later=new Set();
-    const moving=e=>document.getAnimations().some(a=>a.playState==='running'&&a.effect?.target&&a.effect.target.contains?.(e));
+    // Only animations that will end count as a fade in progress: a looping effect or a scroll-linked one never settles by waiting.
+    const moving=e=>document.getAnimations().some(a=>a.playState==='running'&&a.timeline===document.timeline&&Number.isFinite(a.effect?.getComputedTiming?.().endTime)&&a.effect?.target&&a.effect.target.contains?.(e));
+    // The settle-and-look-again passes below share one time budget, so a long page cannot stall the run.
+    const budget=performance.now()+45000,deadline=performance.now()+60000,wait=ms=>new Promise(r=>setTimeout(r,ms));
     const h=document.documentElement.scrollHeight;
+    const fades=()=>[...document.querySelectorAll('[style*="opacity"]')].map(x=>x.style.opacity).join();
     const judge=(e)=>{const r=e.getBoundingClientRect();
         if(r.width<=1&&r.height<=1)return; // visually-hidden screen-reader text
         if(!r.width||r.bottom<=0||r.top>=innerHeight||r.right<=0||r.left>=innerWidth)return;
         const o=opac(e);if(o<0.2)return;seen.add(e);
-        if(measured.has(e))return;
-        if(moving(e)){later.add(e);return} // mid-fade: judge it once it has settled
+        // A scroll story fades text in and out with the scroll: judge each text at the most visible it gets.
+        if(measured.has(e)&&o<=measured.get(e)+0.01)return;
         // What is under the middle of the text, from the text down: the first opaque colour is the background;
         // a picture, canvas or video before that means the contrast cannot be measured from colours.
         const cx=Math.min(innerWidth-1,Math.max(0,r.left+r.width/2)),cy=Math.min(innerHeight-1,Math.max(0,r.top+r.height/2));
         const stack=document.elementsFromPoint(cx,cy);let i=stack.findIndex(x=>x===e||e.contains(x));if(i<0)i=stack.findIndex(x=>x.contains(e));if(i<0)return;
+        // mid-fade, of the text or of a layer behind it: judge it once it has settled
+        if(moving(e)||stack.slice(i).some(x=>moving(x))){later.add(e);return}
         const layers=[];let unk=false;
         for(const el of stack.slice(i)){if(/^(CANVAS|VIDEO|IMG|svg|IFRAME)$/.test(el.tagName)&&el!==e&&!el.contains(e)){unk=true;break}
           const s=getComputedStyle(el);if(s.backgroundImage!=='none'){unk=true;break}
           const c=parse(s.backgroundColor);if(c&&c.a>0){layers.push({...c,a:c.a*opac(el)});if(c.a>=1&&opac(el)>=1)break}}
-        measured.add(e);
+        measured.set(e,o);bad.delete(label(e));unknown.delete(label(e));
         if(unk){unknown.add(label(e));return}
         let bg=parse(getComputedStyle(document.documentElement).backgroundColor);bg=bg&&bg.a>0?{...bg,a:1}:{r:255,g:255,b:255,a:1};
         for(const c of layers.reverse())bg=over(c,bg);
@@ -258,13 +264,15 @@ for (const vp of VIEWPORTS) {
         if(ratio<(large?3:4.5))bad.set(label(e),ratio.toFixed(2)+':1')};
     for(let y=0;y<=h;y+=Math.max(200,innerHeight/2)){
       scrollTo({top:y,behavior:'instant'});await new Promise(r=>setTimeout(r,120));
+      // Script-driven fades (inline opacity eased toward the scroll) get up to 0.6 s to come to rest.
+      for(let t=0,last=fades();t<600&&performance.now()<budget;t+=60){await new Promise(r=>setTimeout(r,60));const now=fades();if(now===last)break;last=now}
       for(const e of texts)judge(e)}
-    for(const e of later){if(measured.has(e))continue;e.scrollIntoView({block:'center',behavior:'instant'});for(let t=0;t<900&&(t<60||moving(e));t+=60)await new Promise(r=>setTimeout(r,60));judge(e)}
+    for(const e of later){if(measured.get(e)>=0.99)continue;e.scrollIntoView({block:'center',behavior:'instant'});for(let t=0;t<900&&(t<60||moving(e))&&performance.now()<deadline;t+=60)await wait(60);for(const x of later)if(!(measured.get(x)>=0.99))judge(x)}
     // A text skipped past while its fade was still starting gets one fair look: scroll to it and let it settle.
-    for(const e of texts){if(seen.has(e)||!e.getClientRects().length)continue;e.scrollIntoView({block:'center',behavior:'instant'});for(let t=0;t<1500&&(t<120||moving(e)||opac(e)<0.2);t+=60)await new Promise(r=>setTimeout(r,60));judge(e)}
+    for(const e of texts){if(seen.has(e)||!e.getClientRects().length)continue;e.scrollIntoView({block:'center',behavior:'instant'});for(let t=0;t<1500&&(t<120||moving(e)||opac(e)<0.2)&&(t<120||performance.now()<deadline);t+=60)await wait(60);for(const x of texts)if(!seen.has(x))judge(x)}
     scrollTo({top:0,behavior:'instant'});
     const ghosts=texts.filter(e=>!seen.has(e)&&e.getClientRects().length&&!(e.getBoundingClientRect().width<=1&&e.getBoundingClientRect().height<=1)).map(label);
-    return {ghosts:ghosts.slice(0,8),ghostCount:ghosts.length,bad:[...bad].map(([k,v])=>k+' '+v).slice(0,8),badCount:bad.size,unknown:unknown.size}})()`);
+    return {ghosts:ghosts.slice(0,8),ghostCount:ghosts.length,bad:[...bad].map(([k,v])=>k+' '+v).slice(0,8),badCount:bad.size,unknown:unknown.size}})()`, 120000);
   await sleep(500);
   // 10. nothing left invisible: every piece of text is readable (opacity 0.2 or more, not hidden) at some scroll position
   check(vp.name, 'no text left invisible after scrolling', pass.ghostCount === 0, pass.ghosts.join(', '));
