@@ -31,6 +31,7 @@
 .ch-button:focus-visible, .ch-option input:focus-visible { outline: 3px solid var(--slate, #34495e); outline-offset: 2px; }
 .ch-msg { min-height: 1.2em; margin: .3rem 0 0; color: var(--red, #b03a2e); font-size: var(--fs-m, .9375rem); }
 .ch-try p { margin: 0; }
+.ch-try p + p { margin-top: .4rem; }
 .ch-try { margin: .6rem 0 0; padding: .5rem .6rem; background: var(--bg, #fdfcfa); border-left: 3px solid var(--band, #d5dce4); }
 .ch-status { margin: .6rem 0 0; line-height: 1.45; }
 .ch-status:empty { display: none; }
