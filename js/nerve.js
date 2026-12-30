@@ -2,15 +2,21 @@
 // between neighbouring time samples. The outcome is read from `arrives` and `last_node`, never guessed.
 import { textFor } from './mechanism.js'; // same heat-effect names as the switch
 
-const SCALE_MV = [-100, 60]; // one fixed scale for every setting, so a weak response looks weak
+const SCALE_MV = [-90, 70];  // one fixed scale for every setting, so a weak response looks weak
 const TICKS_MV = [40, 0, -40, -80];
 const SLOWDOWN = 1000;       // 1 ms of nerve time plays in 1 s...
 const MAX_PLAY_S = 4.9;      // ...unless the trace is long
 const LOAD_DELAY_MS = 150;
 const SETTLE_MS = 250;
 const SAY_DELAY_MS = 600;
+const ACTIVE_MV = 5;         // a node this far from rest is still active...
+const TAIL_MS = 0.3;         // ...and playback ends this long after the last such moment
 const LABEL_EVERY_MS = 500;  // how often the time slider's spoken value follows playback
 const CACHE_FILES = 12;
+// A second rise worth explaining: a node climbs this far above rest again, after falling back below the
+// lower mark. A rule of thumb for what a visitor can see in the bars, not a definition of a spike.
+const REPEAT_RISE_MV = 40;
+const REPEAT_REARM_MV = 20;
 
 export async function mount(element, store) {
   element.innerHTML = `
@@ -28,6 +34,7 @@ export async function mount(element, store) {
           <input type="range" id="nv-time" min="0" step="1">
           <output for="nv-time" aria-live="off"></output>
         </div>
+        <p class="nv-echo" hidden></p>
         <p class="nv-caption"></p>
         <details class="nv-details">
           <summary>Signal at each node</summary>
@@ -40,7 +47,7 @@ export async function mount(element, store) {
   const ui = {
     root: $('.nv'), result: $('.nv-result'), outcome: $('.nv-outcome'), change: $('.nv-change'), live: $('.nv-live'),
     retry: $('.nv-retry'), body: $('.nv-body'), settings: $('.nv-settings'), figure: $('.nv-figure'), svg: $('svg'),
-    play: $('.nv-play'), time: $('#nv-time'), clock: $('output'), caption: $('.nv-caption'), rows: $('tbody'),
+    play: $('.nv-play'), time: $('#nv-time'), clock: $('output'), caption: $('.nv-caption'), echo: $('.nv-echo'), rows: $('tbody'),
     bar: $('.nv-bar'),
   };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -62,7 +69,8 @@ export async function mount(element, store) {
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 
   function setOutcome(outcome, change = '') {
-    ui.outcome.textContent = ui.bar.textContent = outcome;
+    ui.outcome.textContent = outcome;
+    ui.bar.textContent = `Model nerve: ${outcome}`; // the primer above has a verdict of its own
     ui.change.textContent = change;
   }
 
@@ -162,7 +170,7 @@ export async function mount(element, store) {
       rest: starts[starts.length >> 1],
       peakSoFar: run.v_mv.map((row) => { let m = -Infinity; return row.map((v) => (m = Math.max(m, v))); }),
       outcome: outcomeText(run),
-      change: changeText(previous, at, run),
+      change: changeText(previous, at, run, file.runs),
     };
     const { state, loss, k, temp } = at;
     const shown = [
@@ -177,7 +185,11 @@ export async function mount(element, store) {
     const exact = loss === state.lossPct && k === state.kBlockPct && Math.abs(temp - state.tempC) < 1e-9;
     ui.settings.textContent = `${exact ? 'Shown' : 'Nearest computed result'}: ${shown.join(', ')}.`;
 
-    const span = times.at(-1) - times[0];
+    // Play only while something happens: the stored window is as long as the file's longest run.
+    let lastActive = 0;
+    run.v_mv.forEach((row) => { for (let i = row.length - 1; i > lastActive; i--) if (Math.abs(row[i] - view.rest) > ACTIVE_MV) { lastActive = i; break; } });
+    view.playEnd = Math.min(times.at(-1), times[lastActive] + TAIL_MS);
+    const span = view.playEnd - times[0];
     view.msPerSecond = Math.max(1000 / SLOWDOWN, span / MAX_PLAY_S);
     const slowed = Number((1000 / view.msPerSecond).toPrecision(2)).toLocaleString('en');
     const outside = run.v_mv.some((row) => row.some((v) => v < SCALE_MV[0] || v > SCALE_MV[1]));
@@ -188,6 +200,10 @@ export async function mount(element, store) {
       outside ? 'Some voltages go past the ends of the scale.' : '',
       file.meta?.fixture ? 'Sample data, not model results.' : 'Computed in advance for one simplified fiber.',
     ].filter(Boolean).join(' ');
+    // Echoes: read from this run's voltages only. The outcome above never uses them.
+    const echo = echoText(repeatNodes(run.v_mv, view.rest).map((i) => file.nodes[i]));
+    ui.echo.textContent = echo;
+    ui.echo.hidden = !echo;
 
     ui.rows.replaceChildren(...file.nodes.map((n, i) => {
       const tr = document.createElement('tr');
@@ -228,6 +244,7 @@ export async function mount(element, store) {
 
   function reveal() {
     revealed = true;
+    previous = { at: view.at, run: view.run }; // the reader has now seen this result
     setOutcome(view.outcome, view.change);
     ui.figure.classList.add('is-revealed');
   }
@@ -244,7 +261,7 @@ export async function mount(element, store) {
       const dt = last === null ? 0 : Math.min(now - last, 100) / 1000;
       last = now;
       const next = t + dt * view.msPerSecond;
-      if (next >= view.times.at(-1)) { settle(); return; }
+      if (next >= view.playEnd) { settle(); return; }
       seek(next);
       frame = requestAnimationFrame(step);
     };
@@ -290,7 +307,7 @@ export async function mount(element, store) {
     const u = parseFloat(getComputedStyle(ui.svg).fontSize) / 12; // 1 at the default text size
     const small = w < 560 * u;
     const plotTop = 22 * u;
-    const plotBottom = plotTop + (small ? 100 : 140);
+    const plotBottom = plotTop + (small ? 100 : 140) * Math.max(1, u); // taller with enlarged text, so tick labels stay apart
     const fiberY = plotBottom + 18;
     const h = fiberY + 62 * u;
     const left = 46 * u;
@@ -396,12 +413,14 @@ export async function mount(element, store) {
   const controls = document.getElementById('controls');
   if (controls) {
     const inView = new Map();
-    const observer = new IntersectionObserver((entries) => {
+    const update = (entries) => {
       for (const e of entries) inView.set(e.target, e.target === controls ? e.isIntersecting : e.intersectionRatio > 0.6);
       ui.bar.hidden = !inView.get(controls) || inView.get(ui.result);
-    }, { threshold: [0, 0.6, 0.7] });
-    observer.observe(controls);
-    observer.observe(ui.result);
+    };
+    // The controls count as in use only once they are a third of the way up the screen, so the bar
+    // does not sit under the primer while the top of the controls peeks in below it.
+    new IntersectionObserver(update, { rootMargin: '0px 0px -33% 0px' }).observe(controls);
+    new IntersectionObserver(update, { threshold: [0, 0.6, 0.7] }).observe(ui.result);
   }
   store.subscribe(() => { touched = true; refresh(); });
   refresh();
@@ -414,13 +433,39 @@ function outcomeText(run) {
 }
 
 // Only when temperature is the single thing that changed and it flipped the outcome.
-function changeText(before, at, run) {
+function changeText(before, at, run, runs) {
   if (!before || before.run.arrives === run.arrives) return '';
   const a = before.at;
   if (a.loss !== at.loss || a.k !== at.k || a.state.mechanism !== at.state.mechanism) return '';
   const d = Number((at.temp - a.temp).toFixed(3));
   const lead = `${Math.abs(d)} °C ${d > 0 ? 'warmer' : 'cooler'} than before, and the signal`;
-  return run.arrives ? `${lead} gets through. Heat injures nothing in this model.` : `${lead} no longer gets through.`;
+  if (!run.arrives) return `${lead} no longer gets through.`;
+  if (d < 0) return `${lead} gets through. Heat injures nothing in this model.`;
+  // Warming brought it back: say so plainly, and say if the stored results show it failing again further up.
+  const failsAbove = runs.some((r) => r.temp_c > at.temp && !r.arrives);
+  return `${lead} gets through again.${failsAbove ? ' Warmer still, it stops again.' : ''}`;
+}
+
+// Indexes of the nodes whose voltage makes a second clear rise in this run.
+function repeatNodes(rows, rest) {
+  return rows.map((row, n) => {
+    let rises = 0;
+    let up = false;
+    for (const v of row) {
+      if (!up && v - rest > REPEAT_RISE_MV) { up = true; rises++; } else if (up && v - rest < REPEAT_REARM_MV) up = false;
+    }
+    return rises > 1 ? n : -1;
+  }).filter((n) => n >= 0);
+}
+
+// One stimulus is given at the first node (the model's set-up), so a later rise is not a second signal.
+function echoText(nodes) {
+  if (!nodes.length) return '';
+  const run = nodes.every((n, i) => i === 0 || n === nodes[i - 1] + 1);
+  const names = nodes.length === 1 ? `Node\u00a0${nodes[0]} rises`
+    : run ? `Nodes ${nodes[0]} to ${nodes.at(-1)} rise`
+      : `Nodes ${nodes.slice(0, -1).join(', ')} and ${nodes.at(-1)} rise`;
+  return `${names} a second time in this run. Only one signal was sent: the later rise is an echo of it in this model, not a new signal, and it does not change the result above.`;
 }
 
 function checkTrace(file, path) {

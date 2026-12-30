@@ -10,7 +10,7 @@ main > section :is(.story-heading, .primer-heading, .ctl h2, .map-title, .panel-
 }
 
 /* Clear breaks between sections, except the controls and the nerve they drive. */
-main > section:not([hidden]) ~ section:not(#nerve) { padding-top: 2rem; border-top: 1px solid var(--line); }
+main > section:not([hidden]) ~ section:not(#nerve):not(:empty) { padding-top: 2rem; border-top: 1px solid var(--line); }
 
 /* The story is a story: frame it, so it does not run into the primer's own steps below. */
 #story .story { padding: 1rem 1.25rem 1.25rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; }

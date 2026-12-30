@@ -42,6 +42,20 @@
 .sens-ref { stroke: #9aa3ab; stroke-width: 1; stroke-dasharray: 4 3; }
 .sens-you { stroke: var(--p-slate); stroke-width: 1; stroke-dasharray: 2 2; }
 .sens-case polyline { fill: none; stroke: #9aa3ab; stroke-width: 1.3; transition: opacity .15s; }
+.sens-case circle { fill: #9aa3ab; transition: opacity .15s; }
+.sens-case.is-baseline circle { fill: var(--p-red); }
+.sens-svg.has-highlight .sens-case:not(.is-highlight):not(.is-baseline) circle { opacity: .25; }
+.sens-case.is-highlight:not(.is-baseline) circle { fill: var(--p-slate); }
+.sens-key { margin: .3rem 0 0; font-size: .85rem; line-height: 1.4; }
+.sens-key[hidden] { display: none; }
+.sens-scope { margin: 0 0 .6rem; }
+.sens-details { margin-top: .6rem; }
+.sens-details > summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.sens-details > summary::before { content: '\25B8'; margin-right: .4rem; }
+.sens-details[open] > summary::before { content: '\25BE'; }
+.sens-details > summary::-webkit-details-marker { display: none; }
+.sens-details > summary:focus-visible { outline: 3px solid var(--p-slate); outline-offset: 2px; }
+.sens-table th[scope="row"]:focus-visible { outline: 3px solid var(--p-slate); outline-offset: -3px; }
 .sens-case.is-baseline polyline { stroke: var(--p-red); stroke-width: 2.4; }
 .sens-svg.has-highlight .sens-case:not(.is-highlight):not(.is-baseline) polyline { opacity: .25; }
 .sens-case.is-highlight:not(.is-baseline) polyline { stroke: var(--p-slate); stroke-width: 2.2; }
@@ -53,13 +67,17 @@
 .sens-table thead th { font-size: .8rem; }
 .sens-table tbody th { font-weight: 600; }
 .sens-table tr.is-baseline th { color: var(--p-red); }
-.sens-table tbody tr { cursor: default; }
+.sens-table tbody tr { cursor: pointer; }
 .sens-table tbody tr.is-highlight { background: #eef0f2; }
-.sens-table tbody tr:focus-visible { outline: 3px solid var(--p-slate); outline-offset: -3px; }
+/* "What changed": its own column on wide screens, a second line under the case name on narrow ones. */
+.sens-change-inline { display: none; font-weight: 400; font-size: .85em; line-height: 1.35; color: var(--p-slate); margin-top: .15rem; }
+@media (max-width: 559px) {
+  .sens-table .sens-change-col { display: none; }
+  .sens-change-inline { display: block; }
+}
 @media (max-width: 420px) {
   .sens-table { font-size: .82rem; }
-  .sens-table td:nth-child(2) { font-size: .78rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sens-case polyline { transition: none; }
+  .sens-case polyline, .sens-case circle { transition: none; }
 }

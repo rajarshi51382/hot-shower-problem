@@ -1,9 +1,15 @@
 /* layout.css (T12 assembly): one reading column for the whole page.
    40rem matches the map, panels and challenges (640px at the default text size), so every section,
    the header and the footer share the same left and right edges at every screen width. */
-header, #sample-banner, main > section, footer { max-width: 40rem; margin-inline: auto; }
+header, #sample-banner, #data-notice, #loading, main > noscript, main > section, footer { max-width: 40rem; margin-inline: auto; }
+main > noscript { display: block; }
+.page-scope { color: var(--muted); font-size: .875rem; }
+.page-nav { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .9375rem; }
+.page-nav a { color: var(--slate); font-weight: 600; padding-block: .25rem; }
+main > section { scroll-margin-top: 1rem; }
+#loading { color: var(--muted); }
 main > section { margin-block: 2.5rem; }
-main > section:first-child { margin-top: 1rem; }
+main > section:first-of-type { margin-top: 1rem; }
 /* The controls drive the nerve drawing right below them: keep the two together. */
 main > #controls + #nerve { margin-top: 0; }
 footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .875rem; }

@@ -24,8 +24,21 @@ export function textFor(id) {
   return MECHANISM_TEXT[id] || { label: id.replace(/_/g, ' '), detail: '' };
 }
 
+/** The mechanism to show: the current one if the data offers it, else "all", else the first offered. */
+export function pickMechanism(cur, ids) {
+  if (ids.includes(cur)) return cur;
+  return ids.includes('all') ? 'all' : ids[0];
+}
+
+/** Note under the switch; empty for "all". */
+export function noteFor(cur, ids) {
+  return cur === 'all' || !ids.includes(cur) ? ''
+    : `Showing heat acting on ${textFor(cur).label.toLowerCase()}. In a real nerve, warming changes all of these together.`;
+}
+
 export async function mount(element, store) {
   element.classList.add('panel', 'mechanism-switch');
+  element.textContent = 'Loading the heat-effect switch…';
   let index;
   try {
     const r = await fetch(INDEX_URL);
@@ -36,14 +49,17 @@ export async function mount(element, store) {
     console.error('mechanism.js: data load failed', err);
     return;
   }
-  const ids = index.mechanisms;
+  const ids = Array.isArray(index.mechanisms) ? index.mechanisms : [];
+  // A value the data does not offer (an old link, say) would leave no option selected.
+  if (ids.length && !ids.includes(store.get().mechanism)) store.set({ mechanism: pickMechanism(store.get().mechanism, ids) });
   const name = `mech-${Math.random().toString(36).slice(2, 8)}`;
 
   element.innerHTML = `
     <fieldset class="panel-fieldset">
       <legend class="panel-title"><h2 class="panel-heading">Which heat effect?</h2></legend>
       <p class="panel-intro">Warming changes several parts of a nerve at once.
-        Let heat act on one part at a time to see how much each contributes in this model.</p>
+        Let heat act on one part at a time to see how much each contributes in this model.
+        The other parts are then held at their 37 °C values.</p>
       <div class="mech-options"></div>
     </fieldset>
     <p class="panel-note" aria-live="polite"></p>`;
@@ -70,8 +86,7 @@ export async function mount(element, store) {
       input.checked = input.value === cur;
       input.closest('.mech-option').classList.toggle('is-selected', input.checked);
     }
-    note.textContent = cur === 'all' || !ids.includes(cur) ? ''
-      : `Showing heat acting on ${textFor(cur).label.toLowerCase()}. In a real nerve, warming changes all of these together.`;
+    note.textContent = noteFor(cur, ids);
   };
   render();
   return store.subscribe(render);
