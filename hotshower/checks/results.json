@@ -2,7 +2,7 @@
  "meta": {
   "fixture": false,
   "model_version": "model-11d197d4",
-  "generated_utc": "2026-12-29T21:05:36Z",
+  "generated_utc": "2026-12-29T21:53:49Z",
   "command": "python -m hotshower.checks",
   "counts": {
    "pass": 3,
@@ -11,14 +11,14 @@
   },
   "crashed": [],
   "seconds": {
-   "speed": 0.8,
-   "cooling": 2.9,
-   "kblock": 76.7,
-   "even": 50.1,
-   "thin": 44.5,
-   "converge": 100.2
+   "speed": 0.5,
+   "cooling": 1.9,
+   "kblock": 66.2,
+   "even": 51.3,
+   "thin": 37.9,
+   "converge": 90.1
   },
-  "total_seconds": 103.3
+  "total_seconds": 92.3
  },
  "checks": [
   {
@@ -48,8 +48,8 @@
   {
    "id": "even",
    "title": "Evenly spread damage: does warming help or hurt?",
-   "expectation": "None is judged: either direction is reported. Warming hurts if the loss that first blocks is lower at 45 C than at 21 C by more than 0.1 points and never rises by more than that between neighboring temperatures; helps is the reverse; otherwise mixed or no effect. The status is reported if the three controls hold and fail if one does not.",
-   "result": "Equal amount, 20-45 C. Paranodal fails at 8% 41.48 C, 12% 38.21 C, 16% 36.06 C, 20% 34.63 C. Even damage in the same three segments: 8% conducts to max, 12% conducts to max, 16% conducts to max, 20% conducts to max. Loss that first blocks (%), at 21 to 45 C in steps of 3: paranodal >99, >99, 63.15, 43.54, 29.34, 16.14, 10.85, 7.50, 5.23 (warming hurts); even, three segments 98.07, 97.70, 97.24, 96.66, 95.93, 95.01, 93.83, 92.32, 90.36 (warming hurts); even, all 14 segments 78.99, 81.92, 84.30, 86.25, 87.83, 89.13, 90.19, 91.04, 89.07 (warming mixed). All controls held.",
+   "expectation": "None is judged: either direction is reported. Warming hurts if the loss that first blocks is lower at 45 C than at 21 C by more than 0.1 points and never rises by more than that between neighboring temperatures; helps is the reverse; otherwise mixed or no effect. The status is reported if the 4 controls hold and fail if one does not. A curve whose blocked runs include one where no node fired is not judged.",
+   "result": "Equal amount, 20-45 C. Paranodal fails at 8% 41.48 C, 12% 38.21 C, 16% 36.06 C, 20% 34.63 C. Even damage in the same three segments: 8% conducts to max, 12% conducts to max, 16% conducts to max, 20% conducts to max. Loss that first blocks (%), at 21 to 45 C in steps of 3: paranodal >99, >99, 63.15, 43.54, 29.34, 16.14, 10.85, 7.50, 5.23 (warming hurts); even, three segments 98.07, 97.70, 97.24, 96.66, 95.93, 95.01, 93.83, 92.32, 90.36 (warming hurts); even, segments 2-14 97.64, 97.22, 96.71, 96.07, 95.26, 94.24, 92.93, 91.26, 89.09 (warming hurts); even, all 14 segments 78.99, 81.92, 84.30, 86.25, 87.83, 89.13, 90.19, 91.04, 89.07 (warming not judged). In the blocked runs of even, all 14 segments at 21, 24, 27, 30, 33, 36, 39, 42 C no node fired: the stimulus did not start a signal, so those numbers are not conduction block and no direction is drawn. All controls held.",
    "status": "reported",
    "evidence": "python -m hotshower.checks.even",
    "temps_c": [
@@ -85,6 +85,17 @@
      93.83,
      92.32,
      90.36
+    ],
+    "even_rest": [
+     97.64,
+     97.22,
+     96.71,
+     96.07,
+     95.26,
+     94.24,
+     92.93,
+     91.26,
+     89.09
     ],
     "even_all": [
      78.99,
@@ -135,6 +146,24 @@
       "conducts_to_max"
      ]
     },
+    "even_rest": {
+     "8": [
+      null,
+      "conducts_to_max"
+     ],
+     "12": [
+      null,
+      "conducts_to_max"
+     ],
+     "16": [
+      null,
+      "conducts_to_max"
+     ],
+     "20": [
+      null,
+      "conducts_to_max"
+     ]
+    },
     "even_all": {
      "8": [
       null,
@@ -154,15 +183,63 @@
      ]
     }
    },
+   "furthest_node_fired": {
+    "paranodal": [
+     null,
+     null,
+     6,
+     6,
+     8,
+     7,
+     7,
+     7,
+     7
+    ],
+    "even_three": [
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8
+    ],
+    "even_rest": [
+     10,
+     10,
+     10,
+     10,
+     11,
+     11,
+     11,
+     11,
+     11
+    ],
+    "even_all": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     11
+    ]
+   },
    "directions": {
     "paranodal": "hurts",
     "even_three": "hurts",
-    "even_all": "mixed"
+    "even_rest": "hurts",
+    "even_all": "not judged"
    },
    "controls": {
     "healthy fiber conducts": true,
     "paranodal damage fails with heat": true,
-    "arrival window long enough": true
+    "arrival window long enough": true,
+    "a signal starts in every blocked run that is judged": true
    }
   },
   {

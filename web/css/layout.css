@@ -12,11 +12,11 @@ main > #story { max-width: 64rem; }
 main > #controls, main > #nerve { max-width: 52rem; }
 main > #map { max-width: 56rem; }               /* the largest figure below the plate */
 main > #challenges { max-width: 44rem; }
-main > #mechanism, main > #sensitivity, main > #evidence { max-width: 52rem; }
+main > #mechanism, main > #sensitivity, main > #evidence, main > #closing { max-width: 52rem; }
 /* Spacing follows the beat. The controls drive the nerve drawing right below them: keep the two together. */
 main > #primer { margin-top: var(--sp-7); }
 main > #nerve { margin-top: var(--sp-5); }
-main > #map, main > #evidence { margin-top: var(--sp-9); }
+main > #map, main > #evidence, main > #closing { margin-top: var(--sp-9); }
 main p, footer p { max-width: 62ch; }
 footer {
   margin-top: var(--sp-9); padding-block: var(--sp-4) var(--sp-7);

@@ -6,6 +6,8 @@
 import { findCurve, outcome, snap, gridArrives } from './map.js';
 import { textFor } from './mechanism.js';
 import { getJSON } from './data.js';
+import { createFiberStrip } from './fiberstrip.js';
+import { icon } from './icons.js';
 
 // Switch labels come from mechanism.js so the instructions always match the buttons.
 const ALL = textFor('all').label, NA = textFor('na_inactivation').label, K = textFor('k_channels').label;
@@ -16,6 +18,8 @@ const INDEX_URL = new URL('../data/traces/index.json', import.meta.url);
 
 const fmt = (x, d = 1) => (Math.round(x * 10 ** d) / 10 ** d).toFixed(d);
 const MECH_NAME = { na_inactivation: 'sodium channels shutting off', k_channels: 'potassium channels' };
+/** Body temperature, °C: the single-effect runs hold the other parts at their 37 °C values. */
+const COOL = 37;
 
 // ---------- pure helpers (exported for tests) ----------
 
@@ -63,7 +67,9 @@ export function oneDegreeLosses(map, index, mechanism, kBlockPct, lowC = 37, hig
   const lo = snap(lowC, index.temps_c), hi = snap(highC, index.temps_c);
   return index.loss_pct.filter(l =>
     arrivesAt(map, mechanism, kBlockPct, l, lo) === true &&
-    arrivesAt(map, mechanism, kBlockPct, l, hi) === false);
+    arrivesAt(map, mechanism, kBlockPct, l, hi) === false &&
+    // A nerve that already fails somewhere cooler and recovers is not a clean one-degree nerve.
+    !index.temps_c.some(t => t < lo && arrivesAt(map, mechanism, kBlockPct, l, t) === false));
 }
 
 /** Split the loss range into three labelled bins for a prediction. */
@@ -129,15 +135,41 @@ export function effectiveFailure(map, mechanism, kBlockPct, lossPct) {
   return { tempC: curve.failure_temp_c[i], bound: null };
 }
 
+/**
+ * The two single heat effects side by side for one nerve: the first tested temperature where
+ * their outcomes differ (so the picture shows the difference), else fallbackC.
+ */
+export function effectsContrast(map, index, kBlockPct, lossPct, fallbackC) {
+  const temps = [...index.temps_c].sort((a, b) => a - b);
+  const at = t => ({ na: arrivesAt(map, 'na_inactivation', kBlockPct, lossPct, t), k: arrivesAt(map, 'k_channels', kBlockPct, lossPct, t) });
+  const t = temps.find(x => { const r = at(x); return r.na != null && r.k != null && r.na !== r.k; }) ?? snap(fallbackC, temps);
+  return { tempC: t, ...at(t) };
+}
+
 /** Which single heat effect makes the nerve fail at a lower temperature? */
 export function compareMechanisms(map, kBlockPct, lossPct, tie = 0.2) {
   const na = effectiveFailure(map, 'na_inactivation', kBlockPct, lossPct);
   const k = effectiveFailure(map, 'k_channels', kBlockPct, lossPct);
-  if (!na || !k) return null;
+  if (!na || !k || na.tempC == null || k.tempC == null) return null;
   const diff = k.tempC - na.tempC;
-  const winner = Math.abs(diff) < tie || (na.bound && na.bound === k.bound) ? 'same'
+  // Both past the same end of the tested range: the model cannot say which is worse.
+  if (na.bound && na.bound === k.bound) return { winner: null, undecided: true, na, k, diff };
+  // A tie needs two exact failure temperatures; a bound only says "at least this far".
+  const winner = !na.bound && !k.bound && Math.abs(diff) < tie ? 'same'
     : diff > 0 ? 'na_inactivation' : 'k_channels';
-  return { winner, na, k, diff };
+  return { winner, undecided: false, na, k, diff };
+}
+
+/** The tested loss nearest lossPct where the two heat effects can be compared (both failures above aboveC, if given). */
+export function answerableLoss(map, index, kBlockPct, lossPct, aboveC = null) {
+  const byDistance = [...index.loss_pct].sort((a, b) => Math.abs(a - lossPct) - Math.abs(b - lossPct) || a - b);
+  // The single-effect runs hold the other parts at their 37 °C values, so below 37 °C
+  // "fails at a lower temperature" would describe cooling, not heating.
+  const hit = byDistance.find(l => {
+    const r = compareMechanisms(map, kBlockPct, l);
+    return r && !r.undecided && (aboveC == null || (r.na.tempC > aboveC && r.k.tempC > aboveC));
+  });
+  return hit ?? null;
 }
 
 // ---------- DOM helpers ----------
@@ -178,12 +210,32 @@ function predictionStep(question, options, onLock) {
 function card(title, goal) {
   const body = h('div', { class: 'ch-body' });
   const status = h('p', { class: 'ch-status', 'aria-live': 'polite' });
-  const node = h('section', { class: 'ch-card' },
-    h('h3', { class: 'ch-title' }, title), h('p', { class: 'ch-goal' }, goal), body, status);
-  return { node, body, status };
+  const heading = h('h3', { class: 'ch-title' }, title);
+  const node = h('section', { class: 'ch-card' }, heading, h('p', { class: 'ch-goal' }, goal), body, status);
+  const c = { node, body, status, heading };
+  allCards.add(c);
+  return c;
 }
 
 let onSolved = () => {};
+
+// ---------- cross-talk guard ----------
+// Every card listens to the same store. While a card sets up its own nerve (settingUp), no card
+// checks, so a setup can never solve or answer for another card. Only the most recently locked card
+// (active) may speak or be solved by the reader's changes.
+let settingUp = false;
+let active = null;
+const allCards = new Set();
+function setUp(store, values) {
+  settingUp = true;
+  try { store.set(values); } finally { settingUp = false; }
+}
+function activate(c) {
+  active = c;
+  for (const other of allCards) if (other !== c) cancelSay(other);
+}
+/** True when this card may react to a store change now. */
+const listening = c => !settingUp && active === c;
 
 // ---------- announcements ----------
 // Status lines are aria-live, and sliders fire one store update per step. say() waits until the
@@ -248,21 +300,47 @@ const byId = id => () => document.getElementById(id);
 const mechRadio = () => document.querySelector('#mechanism input[type="radio"]:checked')
   || document.querySelector('#mechanism input[type="radio"]');
 
-/** Show the next instruction (with optional go-to buttons) and move focus to it. */
+/**
+ * Show the next instruction (with optional go-to buttons) and move focus to it.
+ * text: one paragraph, or a list of paragraphs read in order (empty ones are skipped).
+ */
 function tryNext(c, text, ...buttons) {
-  const p = h('div', { class: 'ch-try', tabindex: '-1' }, h('p', {}, text));
+  hold(); // the nerve view stays quiet while focus moves, so this block is heard
+  const p = h('div', { class: 'ch-try', tabindex: '-1' }, ...[].concat(text).filter(Boolean).map(t => h('p', {}, t)));
   if (buttons.length) p.append(h('div', { class: 'ch-goto-row' }, ...buttons));
   c.body.append(p);
   p.focus({ preventScroll: false });
   return p;
 }
-function solved(c, html) {
-  if (!c.node.classList.contains('is-solved')) queueMicrotask(() => onSolved());
+/**
+ * Mark a card solved. content: text or nodes. found: up to two end states,
+ * [{ arrives, caption }], drawn as small fiber strips with a plain-text caption each.
+ */
+function solved(c, content, found = []) {
+  if (!c.node.classList.contains('is-solved')) {
+    queueMicrotask(() => onSolved());
+    c.heading.append(' ', h('span', { class: 'ch-badge' }, icon('check'), 'Solved'));
+  }
   c.node.classList.add('is-solved');
   cancelSay(c);
   hold();
-  c.status.replaceChildren(h('strong', {}, 'Solved. '), html);
+  c.status.replaceChildren(h('strong', {}, 'Solved. '), ...[].concat(content));
+  const shown = found.filter(f => typeof f.arrives === 'boolean');
+  if (!shown.length) return;
+  const strips = h('div', { class: 'ch-found-strips' });
+  for (const f of shown) {
+    const fig = h('figure', { class: 'ch-found-item' });
+    strips.append(fig);
+    createFiberStrip(fig).update({ arrives: f.arrives, animate: false });
+    fig.append(h('figcaption', {}, f.caption));
+  }
+  c.node.querySelector('.ch-found')?.remove();
+  c.node.append(h('div', { class: 'ch-found' }, h('p', { class: 'ch-found-title' }, 'What you found'), strips));
 }
+const word = a => (a ? 'arrives' : 'stops');
+
+/** "a", "a and b", "a, b and c". */
+export const andList = xs => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
 // ---------- challenges ----------
 
@@ -286,61 +364,110 @@ export function healthyHot(map, index) {
 }
 
 function oneDegree(map, index, store) {
-  const c = card('One degree', 'Start from an undamaged nerve and add damage until one degree of warming is enough to stop the signal.');
+  const c = card('One degree', 'First, a baseline: what does heat do to a nerve with no damage? Then add damage until one degree of warming is enough to stop the signal.');
   const hh = healthyHot(map, index);
-  const hotText = `${fmtT(hh.hotC)}\u00a0°C${hh.hotC >= 42 ? ', hotter than any fever' : ''}`;
+  const k0 = Math.min(...index.k_block_pct);
+  const lo = snap(37, index.temps_c), hi = snap(38, index.temps_c);
+  const hotText = `${fmtT(hh.hotC)}\u00a0°C${hh.hotC >= 42 ? ', hotter than a living body can safely reach; only a model can test this' : ''}`;
   const choices = [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }, { id: 'just', label: 'Only just' }];
-  let guess = null, done = false;
-  c.body.append(predictionStep(`A healthy nerve (${hh.lossPct}% stripped) is warmed to ${hotText}. Does its signal get through?`, choices, async id => {
-    await ensureTraces(map, index.loss_pct.map(l => traceKey('all', Math.min(...index.k_block_pct), l)));
-    guess = id;
-    // Start from an undamaged nerve at 37 °C, so the answer has to be found, not handed over by the story.
-    store.set({ lossPct: Math.min(...index.loss_pct), tempC: snap(37, index.temps_c), kBlockPct: Math.min(...index.k_block_pct), mechanism: 'all' });
-    tryNext(c,
-      `The nerve is now undamaged, at 37\u00a0°C. Add damage with the "Myelin stripped" slider or the map until the signal still arrives at 37\u00a0°C but fails at 38\u00a0°C. Keep the heat effect on "${ALL}" and potassium block at "None".`,
-      goTo('Go to the myelin slider', byId('ctl-loss')));
-    check();
-  }));
+  let guess = null, hunting = false, done = false;
+  // What the reader has actually seen, per loss: arriving at 37 °C and failing at 38 °C.
+  const seen = new Map();
   /** The reveal for the guess, computed from the same data. */
   const reveal = () => {
-    const h0 = healthyHot(map, index);
-    if (!h0.answer) return '';
-    const right = guess === h0.answer;
-    if (h0.answer === 'yes') {
-      const lead = right ? 'Right' : guess === 'just' ? 'Close: it does get through' : 'Not quite';
-      return `You guessed "${choices.find(x => x.id === guess).label}". ${lead}: an undamaged nerve still conducts at ${fmtT(h0.hotC)}\u00a0°C, ` +
-        'the hottest we tested, and at every tested temperature from 37\u00a0°C up. Its safety margin is that big. ';
+    const hh = healthyHot(map, index); // recomputed: traces are loaded by now
+    if (!hh.answer) return '';
+    const said = choices.find(x => x.id === guess).label;
+    if (hh.answer === 'yes') {
+      const lead = guess === 'yes' ? 'Right' : guess === 'just' ? 'Close: it does get through' : 'Not quite';
+      return `You guessed "${said}". ${lead}: an undamaged nerve still conducts at ${fmtT(hh.hotC)}\u00a0°C, ` +
+        'the hottest we tested, and at every tested temperature from 37\u00a0°C up. Its safety margin is that big. ' +
+        'That is the nerve on its own: a whole body that hot would be in serious danger.';
     }
-    return `You guessed "${choices.find(x => x.id === guess).label}". In this data an undamaged nerve already fails at ${fmtT(h0.failC)}\u00a0°C, so the answer is no${right ? ', as you said' : ''}. `;
+    return `You guessed "${said}". In this data an undamaged nerve already fails at ${fmtT(hh.failC)}\u00a0°C, so the answer is no${guess === 'no' ? ', as you said' : ''}.`;
   };
+  c.body.append(predictionStep(`A healthy nerve (${hh.lossPct}% stripped) is warmed to ${hotText}. Does its signal get through?`, choices, async id => {
+    await ensureTraces(map, index.loss_pct.map(l => traceKey('all', k0, l)));
+    guess = id;
+    activate(c);
+    // Part 1: show the baseline right away, at the hottest tested temperature.
+    setUp(store, { lossPct: hh.lossPct, tempC: hh.hotC, kBlockPct: k0, mechanism: 'all' });
+    // The verdict comes first, in the focused block, so it is read before the next step.
+    let part2, first;
+    part2 = h('button', {
+      type: 'button', class: 'ch-button',
+      onclick: () => {
+        activate(c);
+        part2.disabled = true;
+        // Part 2: back to an undamaged nerve at 37 °C, so the tipping point has to be found.
+        setUp(store, { lossPct: hh.lossPct, tempC: lo, kBlockPct: k0, mechanism: 'all' });
+        hunting = true;
+        // Keep the verdict; drop the 45 °C setup line and the used button, so nothing stale stays.
+        first.querySelector('.ch-try-setup')?.remove();
+        first.querySelector('.ch-goto-row')?.remove();
+        tryNext(c,
+          `The nerve is undamaged again, at 37\u00a0°C. Add damage with the "Myelin stripped" slider or the map until the signal still arrives at 37\u00a0°C but fails at 38\u00a0°C. Check both temperatures. Keep the heat effect on "${ALL}" and potassium block at "None".`,
+          goTo('Go to the myelin slider', byId('ctl-loss')),
+          goTo('Go to the temperature slider', byId('ctl-temp')));
+      },
+    }, 'Now part 2: find the tipping point');
+    first = tryNext(c, reveal(), part2);
+    first.querySelector('.ch-goto-row').before(h('p', { class: 'ch-try-setup' }, `We set the simulator above to a nerve with no damage at ${fmtT(hh.hotC)}\u00a0°C.`));
+  }));
   const check = () => {
-    if (!guess || done) return;
+    if (!guess || !hunting || done || !listening(c)) return;
     const st = store.get();
-    const mech = 'all', k = Math.min(...index.k_block_pct);
-    const loss = snap(st.lossPct, index.loss_pct);
-    const good = oneDegreeLosses(map, index, mech, k);
+    const loss = snap(st.lossPct, index.loss_pct), t = snap(st.tempC, index.temps_c);
+    const good = oneDegreeLosses(map, index, 'all', k0);
     if (!good.length) {
       say(c, 'None of the myelin-loss values we tested arrives at 37\u00a0°C and fails at 38\u00a0°C. That is a result too: the switch from arriving to failing happens between the values we tested.');
       done = true; return;
     }
-    if (st.mechanism !== mech || st.kBlockPct !== k) {
+    if (st.mechanism !== 'all' || st.kBlockPct !== k0) {
       say(c, `Set the heat effect to "${ALL}" and potassium block to its lowest to test this one.`);
       return;
     }
     if (good.includes(loss)) {
-      done = true;
-      solved(c, document.createTextNode(
-        `With ${loss}% of the myelin stripped from each damaged segment, the signal arrives at 37\u00a0°C and fails at 38\u00a0°C. ` +
-        `In this data that happens at ${good.join('%, ')}%. ${reveal()}` +
-        'Why: losing myelin uses up the nerve\'s safety margin, so in this model, one degree of warming can be enough to stop the signal.'));
+      const s = seen.get(loss) || { a37: false, f38: false };
+      if (t === lo) s.a37 = true;
+      if (t === hi) s.f38 = true;
+      seen.set(loss, s);
+      if (s.a37 && s.f38) {
+        done = true;
+        solved(c,
+          `With ${loss}% of the myelin stripped from each damaged segment, the signal arrives at 37\u00a0°C and fails at 38\u00a0°C. ` +
+          `In the steps we tested, that happens at ${andList(good.map(l => `${l}%`))}. ` +
+          'Why: losing myelin uses up the nerve\'s safety margin, so in this model, one degree of warming can be enough to stop the signal.',
+          [{ arrives: arrivesAt(map, 'all', k0, loss, lo), caption: `${loss}% at 37\u00a0°C: ${word(arrivesAt(map, 'all', k0, loss, lo))}` },
+            { arrives: arrivesAt(map, 'all', k0, loss, hi), caption: `${loss}% at 38\u00a0°C: ${word(arrivesAt(map, 'all', k0, loss, hi))}` }]);
+        return;
+      }
+      say(c, s.a37
+        ? `At ${loss}% stripped the signal arrives at 37\u00a0°C. Now warm it to 38\u00a0°C.`
+        : s.f38 ? `At ${loss}% stripped the signal fails at 38\u00a0°C. Now cool it to 37\u00a0°C.`
+          : `${loss}% stripped is worth testing. Check it at 37\u00a0°C and at 38\u00a0°C.`);
       return;
     }
-    const at37 = arrivesAt(map, mech, k, loss, snap(37, index.temps_c));
+    const at37 = arrivesAt(map, 'all', k0, loss, lo);
     say(c, at37
       ? `At ${loss}% stripped the signal still arrives at 38\u00a0°C. Try more damage.`
       : `At ${loss}% stripped the signal already fails at 37\u00a0°C. Try less damage.`);
   };
   return { node: c.node, update: check };
+}
+
+/** Challenge 2's prompt after the guess: neutral, whatever the data's answer is. */
+export const RESCUE_PROMPT = 'We have set up that nerve for you in the simulator above. Try lowering the temperature, ' +
+  'and separately try keeping the temperature and raising the potassium block.';
+
+/**
+ * Challenge 2's running status: does the signal arrive, and which ways the reader has found.
+ * Never names a way not yet found. mixed: the signal arrives with both changed at once.
+ */
+export function rescueProgress(ok, got, mixed = false) {
+  const found = [got.cooling && 'cooling', got.block && 'potassium block'].filter(Boolean);
+  return `${ok ? 'The signal arrives.' : 'The signal fails.'}${mixed ? ' You changed both at once; try one at a time.' : ''} ` +
+    `Found so far: ${found.length ? found.join(' and ') : 'nothing yet'}.`;
 }
 
 function rescue(map, index, store) {
@@ -352,14 +479,19 @@ function rescue(map, index, store) {
     { id: 'neither', label: 'Neither works' },
   ];
   const label = id => choices.find(x => x.id === id).label;
-  const WHY = { cooling: 'Cooling makes each signal last longer, which helps it cross the damaged stretch.',
-    block: 'Blocking some potassium channels also makes the signal last longer. This is a share of channels, not a drug dose.' };
+  const WHY = {
+    cooling: () => ['Cooling makes each signal last longer, which helps it cross the damaged stretch.'],
+    block: () => ['Blocking some potassium channels also makes the signal last longer. This is a share of channels, ' +
+      'not a drug dose: in rat fibers, a potassium-channel blocker at clinical doses did not consistently do this (see ',
+    h('a', { href: '#evidence' }, 'Published work that limits our story'), ').'],
+  };
   let start = null, opts = null, truth = null, guess = null, done = false;
   const got = { cooling: false, block: false };
+  let lastFix = null; // the reader's setting that brought the signal back most recently
 
   const begin = async () => {
     btn.disabled = true;
-    say(c, 'Finding a nerve that fails…');
+    say(c, 'Loading the nerve\u2019s results…');
     // Load the traces for the likely starting nerve at every potassium block, then pick for real.
     const cand = rescueCandidates(map, index)[0];
     if (cand != null) await ensureTraces(map, index.k_block_pct.map(k => traceKey('all', k, cand)));
@@ -374,17 +506,20 @@ function rescue(map, index, store) {
       `A nerve with ${start.lossPct}% of the myelin stripped from each damaged segment fails at ${fmt(start.tempC)}\u00a0°C. What will bring the signal back?`,
       choices, id => {
         guess = id;
-        store.set({ lossPct: start.lossPct, tempC: start.tempC, kBlockPct: start.kBlockPct, mechanism: start.mechanism });
+        activate(c);
+        setUp(store, { lossPct: start.lossPct, tempC: start.tempC, kBlockPct: start.kBlockPct, mechanism: start.mechanism });
         if (truth === 'neither') {
           done = true;
-          solved(c, document.createTextNode(
-            `You guessed "${label(guess)}". In this data neither works: the signal still fails when cooled to ${fmt(Math.min(...index.temps_c))}\u00a0°C, ` +
-            `and with every potassium block we tested at ${fmt(start.tempC)}\u00a0°C. Some nerves are too damaged for either rescue in this model.`));
+          const coolest = Math.min(...index.temps_c);
+          const cooled = arrivesAt(map, start.mechanism, start.kBlockPct, start.lossPct, coolest);
+          solved(c,
+            `You guessed "${label(guess)}". In this data neither works: the signal still fails when cooled to ${fmt(coolest)}\u00a0°C, ` +
+            `and with every potassium block we tested at ${fmt(start.tempC)}\u00a0°C. Some nerves are too damaged for either rescue in this model.`,
+            [startStrip(), { arrives: cooled, caption: `Cooled to ${fmt(coolest)}\u00a0°C: ${word(cooled)}` }]);
           return;
         }
-        tryNext(c, truth === 'both'
-          ? 'We have set up that nerve for you in the simulator above. Now find both ways: lower the temperature, and separately keep the temperature and raise the potassium block.'
-          : 'We have set up that nerve for you in the simulator above. Now try lowering the temperature, and try keeping the temperature and raising the potassium block.',
+        // The same words whatever the answer, so the prompt does not give it away.
+        tryNext(c, RESCUE_PROMPT,
           goTo('Go to the temperature slider', byId('ctl-temp')),
           goTo('Go to the potassium slider', byId('ctl-k')));
         check();
@@ -395,8 +530,13 @@ function rescue(map, index, store) {
   const btn = h('button', { type: 'button', class: 'ch-button', onclick: begin }, 'Show me a failing nerve');
   c.body.append(btn);
 
+  /** The failing start, as a "What you found" strip. */
+  const startStrip = () => {
+    const a = arrivesAt(map, start.mechanism, start.kBlockPct, start.lossPct, start.tempC);
+    return { arrives: a, caption: `Failing: ${start.lossPct}% at ${fmt(start.tempC)}\u00a0°C, no potassium block: ${word(a)}` };
+  };
   const check = () => {
-    if (!guess || done) return;
+    if (!guess || done || !listening(c)) return;
     const st = store.get();
     const loss = snap(st.lossPct, index.loss_pct), t = snap(st.tempC, index.temps_c);
     if (loss !== start.lossPct || st.mechanism !== start.mechanism) {
@@ -404,20 +544,22 @@ function rescue(map, index, store) {
       return;
     }
     const ok = arrivesAt(map, st.mechanism, st.kBlockPct, loss, t);
-    if (ok && st.kBlockPct === start.kBlockPct && t < start.tempC) got.cooling = true;
-    if (ok && st.kBlockPct > start.kBlockPct && t >= start.tempC) got.block = true;
+    if (ok && st.kBlockPct === start.kBlockPct && t < start.tempC) { got.cooling = true; lastFix = { t, k: st.kBlockPct }; }
+    if (ok && st.kBlockPct > start.kBlockPct && t >= start.tempC) { got.block = true; lastFix = { t, k: st.kBlockPct }; }
     const need = ['cooling', 'block'].filter(k => opts[k]);
     if (need.every(k => got[k])) {
       done = true;
       const ways = need.map(k => (k === 'cooling' ? 'cooling' : 'blocking potassium channels')).join(' and ');
       const only = need.length === 1 ? ` In this data that is the only way that works; ${need[0] === 'cooling' ? 'potassium block' : 'cooling'} alone does not.` : '';
-      solved(c, document.createTextNode(
-        `You brought the signal back by ${ways}.${only} You guessed "${label(guess)}"; the data says "${label(truth)}". ` +
-        `Why: ${need.map(k => WHY[k]).join(' ')}`));
+      const back = arrivesAt(map, start.mechanism, lastFix.k, start.lossPct, lastFix.t);
+      const why = need.flatMap((k, i) => (i ? [' ', ...WHY[k]()] : WHY[k]()));
+      solved(c,
+        [`You brought the signal back by ${ways}.${only} You guessed "${label(guess)}"; the data says "${label(truth)}". Why: `, ...why],
+        [startStrip(),
+          { arrives: back, caption: `Brought back: ${start.lossPct}% at ${fmt(lastFix.t)}\u00a0°C, ${lastFix.k > start.kBlockPct ? `${lastFix.k}% potassium block` : 'no potassium block'}: ${word(back)}` }]);
       return;
     }
-    const left = need.filter(k => !got[k]).map(k => (k === 'cooling' ? 'cooling (lower the temperature)' : `potassium block (keep at least ${fmt(start.tempC)}\u00a0°C)`));
-    say(c, `${ok ? 'The signal arrives.' : 'The signal fails.'} Still to find: ${left.join(' and ')}.`);
+    say(c, rescueProgress(ok, got, ok && st.kBlockPct > start.kBlockPct && t < start.tempC));
   };
   return { node: c.node, update: check };
 }
@@ -439,12 +581,13 @@ function whichEffect(map, index, store) {
   const seen = new Set();
   c.body.append(predictionStep('For your current nerve, which single heat effect makes it fail at a lower temperature?', choices, id => {
     guess = id;
+    activate(c);
     tryNext(c, `Now try both "${NA}" and "${K}" on the switch, and watch where the map line moves.`,
       goTo('Go to the switch', mechRadio));
     check();
   }));
   const check = () => {
-    if (!guess || done) return;
+    if (!guess || done || !listening(c)) return;
     const st = store.get();
     if (mechs.includes(st.mechanism)) seen.add(st.mechanism);
     if (seen.size < 2) {
@@ -454,15 +597,26 @@ function whichEffect(map, index, store) {
     const loss = snap(st.lossPct, index.loss_pct);
     const r = compareMechanisms(map, st.kBlockPct, loss);
     if (!r) { say(c, 'The map has no result for this exact setting. Try another amount of damage.'); return; }
+    if (r.undecided || r.na.tempC <= COOL || r.k.tempC <= COOL) {
+      const alt = answerableLoss(map, index, st.kBlockPct, loss, COOL);
+      say(c, (r.undecided
+        ? `At ${loss}% stripped, the model can\u2019t tell the two apart: both ${r.na.bound === 'above' ? 'still arrive at the hottest' : 'already fail at the coolest'} temperature we tested.`
+        : `At ${loss}% stripped, the nerve already fails at or below ${COOL}\u00a0°C with one of the effects, so this compares cooling, not heating.`) +
+        (alt != null ? ` Try ${alt}% stripped.` : ' Try another amount of damage.'));
+      return;
+    }
     done = true;
     const desc = e => (e.bound === 'above' ? `still arrives at ${fmt(e.tempC)}\u00a0°C, the hottest tested`
       : e.bound === 'below' ? `already fails at ${fmt(e.tempC)}\u00a0°C, the coolest tested` : `fails at ${fmt(e.tempC)}\u00a0°C`);
     const verdict = r.winner === 'same' ? 'in this version of the model, the two are about the same'
       : `in this version of the model, heat on ${MECH_NAME[r.winner]} is worse`;
-    solved(c, document.createTextNode(
+    const vs = effectsContrast(map, index, st.kBlockPct, loss, st.tempC);
+    solved(c, (
       `At ${loss}% stripped, with heat on sodium channels shutting off the nerve ${desc(r.na)}; with heat on potassium channels it ${desc(r.k)}. So ${verdict}. ` +
       `You guessed "${choices.find(x => x.id === guess).label}", which was ${guess === r.winner ? 'right' : 'not what this model shows'}. ` +
-      'This is not a settled fact: scientists still disagree, and other settings could give a different answer. Try other amounts of damage: the answer can change.'));
+      'This is not a settled fact: scientists still disagree, and other settings could give a different answer. Try other amounts of damage: the answer can change.'),
+    [{ arrives: vs.na, caption: `Heat on sodium channels only, ${loss}% at ${fmtT(vs.tempC)}\u00a0°C: ${word(vs.na)}` },
+      { arrives: vs.k, caption: `Heat on potassium channels only, ${loss}% at ${fmtT(vs.tempC)}\u00a0°C: ${word(vs.k)}` }]);
   };
   return { node: c.node, update: check };
 }
@@ -476,7 +630,7 @@ export async function mount(element, store) {
   try {
     [map, index] = await Promise.all([MAP_URL, INDEX_URL].map(u => getJSON(u)));
   } catch (err) {
-    element.append(h('p', {}, 'We couldn\u2019t load the challenges. Check your connection, then refresh the page.'));
+    element.append(h('p', {}, 'We couldn\u2019t load the challenges. Try refreshing the page. If that doesn\u2019t help, check your connection.'));
     console.error('challenges.js: data load failed', err);
     return () => {};
   }
@@ -484,20 +638,26 @@ export async function mount(element, store) {
     element.append(h('p', { class: 'ch-sample' }, 'Sample data: these answers come from made-up numbers, not model results.'));
   }
   element.append(h('p', { class: 'ch-intro' }, 'Make a guess first. Then use the controls to find out. The answers come from the model results, so they may surprise you.'));
-  const progress = h('p', { class: 'ch-progress', 'aria-live': 'polite' }, '0 of 3 solved');
+  const pips = h('span', { class: 'ch-pips', 'aria-hidden': 'true' });
+  const progressText = h('span', { class: 'ch-progress-text' }, '0 of 3 solved');
+  const progress = h('p', { class: 'ch-progress', 'aria-live': 'polite' }, pips, progressText);
   element.append(progress);
   const list = h('div', { class: 'ch-list' });
   element.append(list);
   map = withTraces(map);
   const items = [oneDegree, rescue, whichEffect].map(f => f(map, index, store));
   for (const it of items) list.append(it.node);
+  const drawPips = n => pips.replaceChildren(...items.map((_, i) => h('span', { class: i < n ? 'ch-pip is-on' : 'ch-pip' })));
+  drawPips(0);
+  progressText.textContent = `0 of ${items.length} solved`;
   onSolved = () => {
     const n = list.querySelectorAll('.ch-card.is-solved').length, total = items.length;
-    progress.textContent = n < total ? `${n} of ${total} solved`
+    drawPips(n);
+    progressText.textContent = n < total ? `${n} of ${total} solved`
       : `All ${total} solved. You have tested the same idea three ways: losing myelin uses up a nerve's spare push, and warmth can use up the rest. Cooling, or a longer pulse, gives some back.`;
     progress.classList.toggle('is-complete', n === total);
   };
   const update = () => items.forEach(it => it.update());
   const unsubscribe = store.subscribe(update);
-  return () => { unsubscribe?.(); stopSpeaking(); };
+  return () => { unsubscribe?.(); stopSpeaking(); allCards.clear(); active = null; settingUp = false; };
 }

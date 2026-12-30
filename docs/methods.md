@@ -1,6 +1,6 @@
 # Methods report: The Hot Shower Problem
 
-Status: DRAFT. Results come from the model at commit 0079072 (branch `t2-model`) and a second agent reran the main ones. The checks and the 50-case sensitivity set come from the `data-preview` branch (commit 5280f7e, same model). They need one last comparison with the data that is published.
+Status: awaiting human review. All results come from model version `model-11d197d4`. The data files published in `web/data/` have the same model version and the same results as the ones this report was written from.
 
 Reference numbers match `docs/references.md`.
 
@@ -54,7 +54,7 @@ Three checks passed, two failed and one was reported without a pass or fail rule
 | Normal conduction speed when healthy | **Failed** | 57.7 m/s. Published cat-nerve values imply 69.0 to 85.5 m/s for a 15 µm fiber, so the model is 16% too slow |
 | Cooling restores the signal | Passed | At 8 to 20% stripped, a fiber blocked at 42 °C conducts at 30 °C. Exception outside the rule: with exposed capacitance at 2 µF/cm², 16% and above stay blocked at 30 °C |
 | Potassium block raises the failure temperature | Passed | 25% block: +0.82 to +0.94 °C. 50% block: +1.98 to +2.83 °C. This holds for the main settings only; see section 7 |
-| Evenly spread damage | Reported | At up to 20% loss, the signal got through at every temperature tested, up to 45 °C. In the same three segments, blocking took about 90 to 98% loss, and warming lowered that amount slightly. Spread over all 14 segments, the result was mixed |
+| Evenly spread damage | Reported | At up to 20% loss, the signal got through at every temperature tested, up to 45 °C. In the same three segments, blocking took about 90 to 98% loss, and warming lowered that amount slightly. The same held with segments 2 to 14 damaged evenly (about 89 to 98%), so the model does not reproduce the opposite result in [11]. The case with all 14 segments damaged is not judged: from 21 to 42 °C the starting pulse was too weak to start a signal in the blocked runs |
 | Thinner fiber | **Failed** | The curve kept its shape down to 2 µm but not at 1 µm (1.25 °C off; the limit was 1 °C). At 5 µm and thinner, no loss up to 20% blocked the signal at or below 42 °C |
 | Numerical convergence | Passed | Finer time steps and spatial detail moved the failure temperature by at most 0.0025 °C |
 
@@ -85,7 +85,7 @@ The model notes (`hotshower/model/NOTES.md`) list more cases. The frog gating fa
 
 ## 8. Comparison with the proposal
 
-The proposal (`docs/proposal.pdf`) reported preliminary results from an earlier model, whose code we do not have. They are targets to test, not facts. Any disagreement will be reported here.
+The proposal (`docs/proposal.pdf`) reported preliminary results from an earlier model, whose code we do not have. They are targets to test, not facts. Disagreements are reported here.
 
 | Preliminary result | Proposal | Rebuilt model |
 |---|---|---|

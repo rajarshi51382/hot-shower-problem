@@ -61,3 +61,28 @@
 
 .skel-line { height: .9rem; }
 .skel-line.is-short { width: 55%; }
+
+/* ---------- quick controls bar (js/dock.js); base rules are in theme.css, these win by specificity ---------- */
+html body .dock { background: var(--surface, #fff); } /* solid, for low vision: nothing shows through */
+html:root:has(.dock:not([hidden])) { scroll-padding-bottom: calc(var(--dock-h, 104px) + 1rem); }
+html:root:has(.dock:not([hidden])) body { padding-bottom: calc(var(--dock-h, 104px) + 1rem); }
+html body .dock .dock-short { display: none; }
+/* Short screens (a phone on its side) and narrow phones: one compact strip. */
+@media (max-height: 32rem), (max-width: 400px) {
+  html body .dock { padding-block: .25rem; }
+  html body .dock .dock-long, html body .dock .dock-unit { display: none; }
+  html body .dock .dock-short { display: inline; }
+  html body .dock .dock-link-text {
+    position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  html body .dock .dock-link .icon-trail { margin-left: 0; width: 1.25em; height: 1.25em; }
+  html body .dock .dock-link { justify-content: center; min-width: 44px; }
+}
+@media (max-height: 32rem) {
+  html body .dock .dock-inner { grid-template-columns: auto 1fr auto; grid-template-areas: "status btns link"; }
+  html body .dock .dock-btns { justify-content: flex-end; }
+  html body .dock .dock-btn { flex: 0 0 auto; }
+}
+@media (max-width: 400px) {
+  html body .dock .dock-inner { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "status status" "btns link"; gap: .15rem .35rem; }
+}

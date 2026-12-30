@@ -9,7 +9,7 @@ Checked on 29 December 2026. Numbers 1 to 18 match the proposal's reference list
 ## Two findings that limit our story
 
 1. **4-AP at clinical doses.** Early experiments showed that potassium-channel blockers can restore conduction in demyelinated fibers [12, 19]. Smith and colleagues [13] later tested clinical doses, which they put at about 250 to 1000 times lower. They found no consistent effect on conduction in demyelinated axons, and proposed that the drug's benefit may come mostly from other actions. The site must not suggest that our potassium slider explains how 4-AP helps people.
-2. **Evenly spread damage.** In Zlochiver's simulations of uniformly myelinated fibers [11], *raising* the temperature let signals through in more severe demyelination. That is the opposite of the effect we show for local damage. The abstract says "uniformly myelinated" and contrasts these fibers with "focally demyelinated" ones, so we read it as damage spread evenly along the fiber. The full paper is needed to confirm that. Release check 4 tests this case, and its result must be reported either way.
+2. **Evenly spread damage.** In Zlochiver's simulations of uniformly myelinated fibers [11], *raising* the temperature let signals through in more severe demyelination. That is the opposite of the effect we show for local damage. The abstract says "uniformly myelinated" and contrasts these fibers with "focally demyelinated" ones, so we read it as damage spread evenly along the fiber. The full paper is needed to confirm that. Release check 4 tested this case. Our model did not reproduce the result: with evenly spread damage, warming made failure slightly easier.
 
 ## Proposal references
 

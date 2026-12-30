@@ -85,3 +85,27 @@
   .fs-pulse, .fs-cross-halo { stroke: Canvas; }
   .fs-sleeve.is-hurt { stroke-dasharray: 3 2; }
 }
+
+/* ---------- Hero demo (static markup in index.html, filled by story.js). Its look lives in plate.css;
+   only the loading hint's timing is here. The README hint shows if loading takes more than 8 s. ---------- */
+.hero-loading-hint { opacity: 0; animation: hint-in 0s 8s forwards; }
+@keyframes hint-in { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .hero-demo *, .closing * { transition: none !important; animation: none !important; }
+  .hero-loading-hint { opacity: 1; } /* no animation to reveal it, so show it at once */
+}
+
+/* ---------- Closing beat (#closing): the story's nerve at both temperatures, at rest.
+   Two small sheets side by side, like the plate: figure ground, ink top edge, no card. ---------- */
+.closing { max-width: none; margin: 0; }
+.closing-heading { margin: 0 0 var(--sp-4); }
+.closing-figs { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); margin: 0 0 var(--sp-4); }
+@media (min-width: 600px) { .closing-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); } }
+.closing-fig { min-width: 0; margin: 0; padding: var(--sp-3) var(--sp-4); border: 0; border-top: var(--rule-w) solid var(--ink); border-radius: 0; background: var(--sheet-2); box-shadow: none; }
+.closing-cap { margin: 0 0 var(--sp-2); color: var(--ink); font-family: var(--din); font-stretch: 85%; font-size: 1.375rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.closing-fig.is-stopped .closing-cap { color: var(--red); }
+.closing-fig .fs-label { display: none; }
+.closing-strip-box .fs-svg { display: block; width: 100%; height: auto; }
+.closing-text { margin: 0 0 var(--sp-4); font-size: var(--fs-lede); font-weight: 600; line-height: 1.4; }
+.closing-link { display: inline-flex; align-items: center; text-decoration: none; }
+@media (forced-colors: active) { .closing-fig { background: Canvas; border: 1px solid CanvasText; } .closing-fig.is-stopped .closing-cap { color: CanvasText; } }

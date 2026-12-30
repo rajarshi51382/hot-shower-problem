@@ -1,5 +1,6 @@
 /* plate.css: the opening sheet ("Plate 13"). One drawing of the story's nerve: the fiber down the left edge,
    one row per node, time to the right. js/plate.js fills it; js/plate-draw.js draws it; js/playhead.js pins it.
+   The words, the two temperature buttons and the eye chart beside it are the hero demo that js/story.js runs.
    Red belongs to the damaged stretch and to failed output only. Nothing that plate.js redraws has a CSS transition. */
 
 /* ---------- Frame ---------- */
@@ -34,14 +35,18 @@
   font-size: var(--fs-display); line-height: .86; color: var(--ink); overflow-wrap: break-word;
 }
 
-/* ---------- Body: the figure on the left, words and the one control on the right ---------- */
+/* ---------- Body: the figure on the left; words, the two temperature buttons and the readout on the right ---------- */
+.hero-eyebrow { margin: clamp(.5rem, 1.8vh, 1.1rem) 0 0; max-width: none; color: var(--ink-2); font-size: var(--fs-note); font-weight: 600; line-height: 1.3; }
+.hero-eyebrow + h1 { margin-top: .3rem; }
 .plate-body {
-  display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); grid-template-rows: auto auto auto 1fr;
-  grid-template-areas: "fig lede" "fig scope" "fig read" "cap read";
-  gap: .75rem 2.5rem; margin-top: 1.1rem;
+  display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); grid-template-rows: auto auto 1fr auto auto;
+  grid-template-areas: "fig lede" "fig qual" "fig demo" "cap demo" "scope demo";
+  gap: .6rem 2.5rem; margin-top: 1.1rem;
 }
 .plate-lede { grid-area: lede; margin: 0; max-width: none; font-size: var(--fs-lede); line-height: 1.3; font-weight: 600; }
-.page-scope { grid-area: scope; margin: 0; max-width: none; color: var(--ink-2); font-size: var(--fs-note); line-height: 1.45; }
+.hero-qualifier { grid-area: qual; margin: 0; max-width: none; color: var(--ink-2); font-size: var(--fs-note); line-height: 1.45; }
+.hero-qualifier a { color: var(--ink); font-weight: 600; white-space: nowrap; }
+.page-scope { grid-area: scope; margin: 0; max-width: 46rem; color: var(--ink-2); font-size: var(--fs-note); line-height: 1.45; }
 .plate { grid-area: fig; margin: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; overflow: clip; }
 .plate-label { margin: 0 0 .2rem; font-family: var(--din); font-stretch: 88%; font-size: .875rem; font-weight: 600; line-height: 1.4; color: var(--ink-2); }
 .plate-label b { color: var(--ink); font-weight: 700; }
@@ -49,27 +54,60 @@
 .plate-svg:empty { height: 17.5rem; }   /* the empty sheet before the data arrives */
 .plate-caption { grid-area: cap; align-self: start; margin: 0; max-width: 46rem; color: var(--ink-2); font-size: var(--fs-note); line-height: 1.45; }
 
+/* ---------- The demo (markup and behaviour: js/story.js): caption, the two buttons, readout, eye chart, note ---------- */
+.hero-fiber { grid-area: demo; align-self: end; min-width: 0; }
+.hero-demo {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem .9rem; align-items: end;
+  grid-template-areas: "caption caption" "toggle toggle" "read read" "picture picture" "after after" "strip strip" "key key";
+}
+.hero-caption { grid-area: caption; margin: 0; max-width: none; color: var(--ink); font-size: var(--fs-small); font-weight: 600; line-height: 1.4; }
+.hero-toggle { grid-area: toggle; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.hero-picture { grid-area: picture; width: 100%; max-width: 15rem; aspect-ratio: 320 / 130; }
+.hero-picture .story-svg { max-width: none; margin: 0; }
+.hero-strip-box { grid-area: strip; min-width: 0; }
+.hero-strip-box .fs-svg { width: 100%; height: auto; }
+.hero-after { grid-area: after; min-height: 1.45em; margin: 0; max-width: none; color: var(--ink); font-size: var(--fs-note); font-weight: 600; line-height: 1.45; }
+.hero-key { grid-area: key; margin: 0; max-width: none; color: var(--ink-2); font-size: var(--fs-note); line-height: 1.45; }
+.hero-loading { margin: 0; color: var(--ink-2); font-size: var(--fs-note); line-height: 1.4; }
+.hero-loading.is-message { color: var(--ink); font-weight: 600; }
+.hero-live { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Once js/plate.js has drawn the sheet from the stored voltages, that drawing is the figure: the demo's small
+   pulse strip and the key that explains it step aside. If the sheet cannot be drawn, they stay and the demo works alone. */
+.plate-on .hero-strip-box, .plate-on .hero-key { display: none; }
+
+/* The two temperature buttons: a pair of lifted keys; the pressed one is ink. The readout names the state in words. */
+.hero-temp {
+  min-height: 48px; padding: .5rem .6rem; border: 1px solid var(--rule); border-radius: var(--r-1);
+  background: var(--lift); color: var(--ink); font: 600 1rem/1.2 var(--text); font-variant-numeric: tabular-nums;
+  cursor: pointer; box-shadow: var(--shadow-l2); touch-action: manipulation;
+}
+.hero-temp:not(:disabled):hover { background: var(--sheet-2); }
+.hero-temp[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--on-ink); box-shadow: var(--shadow-l3); }
+.hero-temp[aria-pressed="true"]:not(:disabled):hover { background: var(--slate-deep, #0A151C); }
+.hero-temp:disabled { border-color: var(--grid); background: var(--sheet); color: var(--ink-2); box-shadow: none; cursor: default; }
+.hero-temp[aria-pressed="true"]:disabled { border-color: var(--ink-2); }
+.hero-temp:not(:disabled):active { transform: scale(.98); }
+.plate-run :is(.hero-temp, .hero-cta, .hero-qualifier a):focus-visible { outline: var(--focus); outline-offset: 3px; }
+
+/* The way down to the story: a secondary key under the demo. */
+.hero-cta {
+  display: inline-flex; align-items: center; min-height: 44px; margin-top: .75rem; padding: .5rem 1rem;
+  border: 1px solid var(--rule); border-radius: var(--r-1); background: var(--lift); color: var(--ink);
+  font-size: var(--fs-small); font-weight: 600; text-decoration: none; box-shadow: var(--shadow-l2);
+}
+.hero-cta:hover { background: var(--sheet-2); }
+.hero-cta:active { transform: scale(.98); }
+
 /* ---------- Readout ---------- */
-.plate-readout { grid-area: read; align-self: end; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+.plate-readout { grid-area: read; display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; min-width: 0; }
 .plate-temp { margin: 0; line-height: 1; }
 .plate-temp-label { display: block; margin-bottom: .2rem; font-family: var(--din); font-stretch: 88%; font-size: .875rem; font-weight: 600; line-height: 1.3; color: var(--ink-2); }
 .plate-temp-num, .plate-temp-unit { font-family: var(--din); font-stretch: 80%; font-weight: 700; font-variant-numeric: tabular-nums; }
 .plate-temp-num { display: inline-block; font-size: var(--fs-readout); }
 .plate-temp-unit { font-size: calc(var(--fs-readout) * .5); margin-left: .12em; }
-.plate-outcome { margin: 0; font-size: 1.125rem; font-weight: 700; line-height: 1.3; }
+.plate-outcome { margin: 0; max-width: none; font-size: 1.125rem; font-weight: 700; line-height: 1.3; }
 /* Failing: red, and always in words too (the sentence, the cross, flat rows). */
 .plate-readout.is-fail :is(.plate-temp-num, .plate-temp-unit, .plate-outcome) { color: var(--red); }
-
-/* The one control in the header: primary ink button, lifted. */
-.plate-go {
-  justify-self: start; min-height: 48px; margin: .35rem 0 0; padding: .55rem 1.15rem;
-  border: 1px solid var(--ink); border-radius: var(--r-1);
-  background: var(--ink); color: var(--on-ink); font: 600 1rem/1.2 var(--text);
-  cursor: pointer; box-shadow: var(--shadow-l3); touch-action: manipulation;
-}
-.plate-go:hover { background: var(--slate-deep, #0A151C); }
-.plate-go:focus-visible { outline: var(--focus); outline-offset: 3px; box-shadow: var(--shadow-l3); }
-.plate-go:active { transform: scale(.98); }
 
 /* ---------- Foot: page nav and the release-check count ---------- */
 .plate-foot {
@@ -113,16 +151,26 @@ html.reel-ready .plate-run { height: 200vh; height: calc(var(--length, 200) * 1s
 html.reel-ready .plate-frame { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 0; }
 .plate-probe { position: absolute; top: 0; left: 0; width: 0; height: 100vh; height: 100svh; visibility: hidden; pointer-events: none; }
 
-/* ---------- One column: under 900 px the words come first, then the figure, the readout and the button ---------- */
+/* ---------- One column: under 900 px the words come first, then the figure, the readout and the two buttons ---------- */
 @media (max-width: 899.98px) {
   .plate-body { display: flex; flex-direction: column; gap: .5rem; margin-top: .6rem; }
   .plate-body > * { flex: 0 0 auto; }
-  .plate-readout { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .3rem .75rem; align-self: stretch; }
+  .hero-fiber { align-self: stretch; }
+  /* The outcome sits right under the figure, then the question and its two buttons. No control is reordered. */
+  .hero-demo {
+    grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .45rem .75rem;
+    grid-template-areas: "read read" "caption caption" "toggle toggle" "picture after" "strip strip" "key key";
+  }
+  .plate-readout { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .3rem .75rem; }
   /* Not shown in one column (the sentence beside the number names it), but still read out as the number's label. */
   .plate-temp-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
-  .plate-go { grid-column: 1 / -1; justify-self: stretch; margin-top: .15rem; }
+  .hero-picture { width: 8rem; max-width: none; align-self: center; }
+  .hero-caption { font-size: var(--fs-note); }
+  .hero-after { min-height: 0; }
+  .hero-cta { justify-content: center; width: 100%; min-height: 48px; }
   .plate-foot { grid-template-columns: minmax(0, 1fr); }
   .page-nav a, .plate-colophon a { padding-block: .7rem; }   /* 44 px touch targets */
+  .hero-qualifier a { display: inline-block; padding-block: .7rem; margin-block: -.7rem; }
 }
 @media (pointer: coarse) {
   .page-nav a, .plate-colophon a { padding-block: .7rem; }
@@ -130,22 +178,26 @@ html.reel-ready .plate-frame { position: sticky; top: 0; height: 100vh; height: 
 /* Phone cut */
 @media (max-width: 719.98px) {
   html.reel-ready .plate-run { --length: 180; height: 180vh; height: calc(var(--length) * 1svh); }
+  .hero-eyebrow { margin-top: .3rem; }
   .plate-run h1 { margin-top: .5rem; font-size: var(--fs-display-phone); }
+  .hero-eyebrow + h1 { margin-top: .2rem; }
   .plate-run h1 span { display: block; }
   .plate-body { gap: .4rem; margin-top: .5rem; }
   .plate-lede { font-size: 1.0625rem; line-height: 1.25; }
-  .page-scope { line-height: 1.35; }
+  .hero-qualifier, .page-scope { line-height: 1.35; }
   .plate-label span { display: none; }
   .plate-temp-num { font-size: 2.25rem; }
   .plate-temp-unit { font-size: 1.1rem; }
-  .plate-outcome { display: flex; align-items: center; min-height: 2.5em; font-size: 1rem; line-height: 1.25; }   /* two lines held, so the button does not move between sheets */
+  .plate-outcome { display: flex; align-items: center; min-height: 2.5em; font-size: 1rem; line-height: 1.25; }   /* two lines held, so the buttons do not move between sheets */
+  .hero-temp { min-height: 44px; }
+  .hero-demo { gap: .35rem .75rem; }
   .notice { font-size: var(--fs-note); }
 }
 
 /* ---------- Motion: press and release, the numeral roll, the mark settling. Nothing else moves by CSS. ---------- */
 @media (prefers-reduced-motion: no-preference) {
-  .plate-go { transition: transform var(--dur-release) var(--ease-settle), background-color var(--dur-release) var(--ease-settle); }
-  .plate-go:active { transition-duration: var(--dur-press); }
+  .hero-temp, .hero-cta { transition: transform var(--dur-release) var(--ease-settle), background-color var(--dur-release) var(--ease-settle); }
+  .hero-temp:active, .hero-cta:active { transition-duration: var(--dur-press); }
   .plate-temp-num.is-roll-up { animation: plate-roll-up var(--dur-roll) var(--ease-roll); }
   .plate-temp-num.is-roll-down { animation: plate-roll-down var(--dur-roll) var(--ease-roll); }
   .plate-svg.is-landing :is(.plate-ring, .plate-cross, .plate-cross-halo) {
@@ -172,12 +224,13 @@ html.reel-ready .plate-frame { position: sticky; top: 0; height: 100vh; height: 
   .plate-trace, .plate-trace.is-fail, .plate-trace.is-ghost, .plate-ring, .plate-cross { stroke: CanvasText; }
   .notice, .notice-sample { background: Canvas; color: CanvasText; border: 2px dashed CanvasText; }
   .plate-readout.is-fail :is(.plate-temp-num, .plate-temp-unit, .plate-outcome) { color: CanvasText; }
-  .plate-go { border-color: ButtonText; }
+  .hero-temp, .hero-cta { border-color: ButtonText; }
+  .hero-temp[aria-pressed="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
 }
 
 /* ---------- Print: one still sheet ---------- */
 @media print {
   html.reel-ready .plate-run { height: auto; }
   html.reel-ready .plate-frame, .plate-frame { position: static; height: auto; min-height: 0; }
-  .plate-go { display: none; }
+  .hero-toggle, .hero-cta { display: none; }
 }

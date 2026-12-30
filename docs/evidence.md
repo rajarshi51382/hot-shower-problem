@@ -1,6 +1,6 @@
 # Evidence: what the model gets right, and what it does not
 
-Status: DRAFT. Results are from model version `model-11d197d4`, read from the `data-preview` branch. That data is marked provisional and is still being reviewed. Recheck every number against `web/data/` on main before publishing.
+Results are from model version `model-11d197d4`. The model results below were rechecked against `web/data/` on main at commit a0029e4 on 29 December 2026. The segments 2 to 14 result in row 5 comes from the updated `hotshower/checks/even.py` (commit 98215a6) and was rerun separately on the same model. An AI agent did these checks; no person has confirmed them yet.
 
 Reference numbers match `docs/references.md`. Papers were read as abstracts or in part, not in full, unless that file says otherwise.
 
@@ -23,9 +23,11 @@ Reference numbers match `docs/references.md`. Papers were read as abstracts or i
 | 2 | The blocking temperature depends steeply on the extent of myelin loss [8] | Simulation | Failure temperature falls from 41.48 °C at 8% loss to 34.63 °C at 20% | Agrees in direction. We did not compare the slopes |
 | 3 | 4-AP and TEA raised the blocking temperature in most demyelinated fibers [12] | Experiment, rat | Potassium block raises the failure temperature at every loss from 8 to 20% | Agrees in direction, but depends on uncertain settings: with a node leak of 0.130 S/cm², block made no difference at 12% loss |
 | 4 | Damage next to the nodes slowed conduction more than an equivalent uniform loss [7] | Simulation | At equal loss, damage at the segment ends blocks the signal, while evenly spread damage does not | Consistent, but indirect: the paper measured speed and we measured failure |
-| 5 | In uniformly myelinated fibers, warming let signals through in more severe demyelination [11] | Simulation | With all 14 segments thinned, the loss needed to block rises from 78.99% at 21 °C to 91.04% at 42 °C, then falls to 89.07% at 45 °C | Mostly agrees. With only three segments thinned, warming hurts instead |
+| 5 | In uniformly myelinated fibers, warming let signals through in more severe demyelination [11] | Simulation | Warming hurts. With segments 2 to 14 thinned evenly, the loss needed to block falls from 97.64% at 21 °C to 89.09% at 45 °C. With only three segments thinned, it falls from 98.07% to 90.36% | **Disagrees.** We read only the abstract, so we cannot say why |
 
-Agreement with rows 2, 4 and 5 is agreement between models, not with a measurement.
+Agreement with rows 2 and 4 is agreement between models, not with a measurement.
+
+**Correction to row 5.** An earlier version said our model mostly agreed, based on runs with all 14 segments thinned. In the blocked runs from 21 to 42 °C, no node fired: the starting pulse was too weak to start a signal, so those runs did not measure conduction block. With a pulse four times stronger, the result matches the segments 2 to 14 case, and warming hurts.
 
 ## Known mismatches and limits
 

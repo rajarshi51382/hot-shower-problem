@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { snap, step, outcome, describe, findCurve, stackLabels, crossLoss, bandRange, takeaway, gapLabel, fmt, segHitsBox, segBoxDist, cost } from '../../web/js/map.js';
+import { snap, step, outcome, describe, findCurve, stackLabels, crossLoss, bandRange, takeaway, gapLabel, fmt, segHitsBox, segBoxDist, cost, curveLabel, statusRuns, edgeRunText, MAP_ERROR_TEXT } from '../../web/js/map.js';
 import { readFile } from 'node:fs/promises';
 const map = { meta:{t_min_c:35,t_max_c:41}, loss_pct:[0,10,20],
   curves:[{mechanism:'all',k_block_pct:0,failure_temp_c:[null,37.5,null],status:['conducts_to_max','ok','fails_at_min']}] };
@@ -138,3 +138,34 @@ test('label collision helpers', () => {
   assert.ok(Math.abs(segBoxDist({ x0: 20, y0: 20, x1: 30, y1: 20 }, box) - Math.hypot(10, 10)) < 1e-9);
   assert.equal(cost({ x0: 25, y0: 0, x1: 35, y1: 5 }, obs, 0), 10);
 });
+
+test('curve labels name potassium channels, never a bare "% block"', () => {
+  assert.deepEqual(curveLabel(0), ['no K\u207a block']);
+  assert.deepEqual(curveLabel(25), ['K\u207a 25% blocked']);
+  assert.deepEqual(curveLabel(50, true), ['K\u207a 50%', 'blocked']);
+  assert.deepEqual(curveLabel(0, true), ['no K\u207a', 'block']);
+});
+
+test('edge-mark runs: two or more adjacent columns, worded from the tested range', () => {
+  const c = { status: ['conducts_to_max', 'conducts_to_max', 'ok', 'conducts_to_max', 'ok', 'fails_at_min', 'fails_at_min', 'fails_at_min'] };
+  assert.deepEqual(statusRuns(c, 'conducts_to_max'), [{ from: 0, to: 1 }]);
+  assert.deepEqual(statusRuns(c, 'fails_at_min'), [{ from: 5, to: 7 }]);
+  assert.deepEqual(statusRuns({ status: ['ok', 'ok'] }, 'fails_at_min'), []);
+  assert.equal(edgeRunText('conducts_to_max', { t_min_c: 33, t_max_c: 45 }), 'Arrives even at 45\u00a0°C');
+  assert.equal(edgeRunText('fails_at_min', { t_min_c: 33, t_max_c: 45 }), 'Fails even at 33\u00a0°C');
+});
+
+test('map wording: "model nerve", not "you", and the agreed error text', async () => {
+  const src = await readFile(new URL('../../web/js/map.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /You are here|your nerve/);
+  assert.match(src, /Model nerve/);
+  assert.match(src, /move the model nerve/);
+  assert.equal(MAP_ERROR_TEXT, 'We couldn\u2019t load the failure map. Try refreshing the page. If that doesn\u2019t help, check your connection.');
+});
+
+test('mechanism: potassium label matches challenge 3, error text agreed', async () => {
+  const { textFor, MECH_ERROR_TEXT } = await import('../../web/js/mechanism.js');
+  assert.equal(textFor('k_channels').label, 'Potassium channels opening faster (n gate)');
+  assert.match(MECH_ERROR_TEXT, /^We couldn\u2019t load the heat-effect switch\. Try refreshing the page\. If that doesn\u2019t help, check your connection\.$/);
+});
+

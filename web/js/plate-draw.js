@@ -20,7 +20,7 @@ const EPS = 1e-9;
 const NB = '\u00a0';
 
 const DESKTOP = { top: 26, bottom: 30, pad: 6, fx: 74, half: 9, ax: 3, x0: 128, right: 20, r: 3, ring: 9, cross: 7.5 };
-const PHONE = { top: 22, bottom: 22, pad: 4, fx: 30, half: 6, ax: 2.2, x0: 58, right: 8, r: 2.2, ring: 6.5, cross: 5 };
+const PHONE = { top: 28, bottom: 22, pad: 4, fx: 30, half: 6, ax: 2.2, x0: 58, right: 8, r: 2.2, ring: 6.5, cross: 5 };
 
 /** The story's sentence form (story.js), with the same no-break space. */
 export function outcomeSentence(run) {
@@ -224,7 +224,7 @@ export function drawPlate(trace, runs, opts = {}) {
   // Voltage scale: 100 mV, at the top right against row 1.
   const bar = BAR_MV / SPAN_MV * S.amp, xb = x1 - (phone ? 4 : 8), yb = Y(0);
   o.push(line('plate-dim-ink', xb, yb, xb, yb - bar), line('plate-dim-ink', xb - 3, yb, xb + 3, yb), line('plate-dim-ink', xb - 3, yb - bar, xb + 3, yb - bar));
-  o.push(text('halo', xb - 7, yb - (phone ? 7 : 6), 'voltage ↑ 100 mV', 'end'));   // clear of row 1's line
+  o.push(text('halo', xb - 7, yb - (phone ? 10 : 6), 'voltage ↑ 100 mV', 'end'));   // clear of row 1's line and of its dashed ghost
 
   return { width: S.width, height: S.height, svg: o.join('') };
 }

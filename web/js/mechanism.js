@@ -18,10 +18,12 @@ export const MECHANISM_TEXT = {
     detail: 'Sodium channels drive the signal. Heat makes them shut off sooner.',
   },
   k_channels: {
-    label: 'Potassium channels (n gate opening and closing)',
+    label: 'Potassium channels opening faster (n gate)',
     detail: 'Potassium channels help end the signal. Heat makes them respond faster.',
   },
 };
+
+export const MECH_ERROR_TEXT = 'We couldn\u2019t load the heat-effect switch. Try refreshing the page. If that doesn\u2019t help, check your connection.';
 
 export function textFor(id) {
   return MECHANISM_TEXT[id] || { label: id.replace(/_/g, ' '), detail: '' };
@@ -44,7 +46,7 @@ export function compareText(map, state) {
   if (!one || !all) return null;
   const block = state.kBlockPct ? `${state.kBlockPct}% potassium block` : 'no block';
   const a = fate(one, map), b = fate(all, map);
-  const lead = `In this model, your nerve (${loss}% stripped, ${block})`;
+  const lead = `In this model, the nerve (${loss}% stripped, ${block})`;
   if (a === b) return `${lead} ${a}, both with this effect alone and with Everything.`;
   if (one.status === 'ok' && all.status === 'ok') {
     return `${lead} ${a} with this effect alone, versus ${fmt(all.failureTempC)}\u00a0°C with Everything.`;
@@ -58,7 +60,7 @@ export async function mount(element, store) {
   try {
     index = await getJSON(INDEX_URL);
   } catch (err) {
-    element.textContent = 'We couldn\u2019t load the heat-effect switch. Check your connection, then refresh the page.';
+    element.textContent = MECH_ERROR_TEXT;
     console.error('mechanism.js: data load failed', err);
     return () => {};
   }
@@ -86,8 +88,9 @@ export async function mount(element, store) {
     const t = textFor(id);
     const lab = document.createElement('label');
     lab.className = 'mech-option';
-    lab.innerHTML = `<input type="radio" name="${name}" value="${id}">
-      <span class="mech-label"></span><span class="mech-detail"></span>`;
+    // Name = the short label, description = the detail, so a screen reader pauses between them.
+    lab.innerHTML = `<input type="radio" name="${name}" value="${id}" aria-labelledby="${name}-${id}-l" aria-describedby="${name}-${id}-d">
+      <span class="mech-label" id="${name}-${id}-l"></span><span class="mech-detail" id="${name}-${id}-d"></span>`;
     lab.querySelector('.mech-label').textContent = t.label;
     lab.querySelector('.mech-detail').textContent = t.detail;
     lab.querySelector('input').addEventListener('change', e => {

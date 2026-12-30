@@ -3,9 +3,12 @@
 //   showing  'cool' | 'warm'   which stored run the sheet states (sentence, numerals, drawing)
 //   until    0..1              how much of that run's time window has been written
 //   override boolean           the button, not the scroll position, chose `showing`
-// Three drivers change the state: the entry sweep (clock), the playhead (scroll, js/playhead.js) and the button.
+// Three drivers change the state: the entry sweep (clock), the playhead (scroll, js/playhead.js) and the two
+// temperature buttons. The buttons (.hero-temp) belong to the hero demo that js/story.js runs: story.js labels
+// them, keeps aria-pressed, the eye chart, the note and the live sentence. This file only listens to them and
+// draws the matching sheet, and presses the matching one when the scroll crosses the cut, so the two never disagree.
 // Everything shown is read from the data files; if they do not agree, the sheet makes no claim.
-import { pickLoss, COOL_C, WARM_C, resultAt, heroSentence } from './story.js';
+import { pickLoss, COOL_C, WARM_C, resultAt } from './story.js';
 import { getJSON } from './data.js';
 import { pickRuns, drawPlate, outcomeSentence, summary } from './plate-draw.js';
 import { startPlayhead, motionAllowed } from './playhead.js';
@@ -67,10 +70,11 @@ async function mount() {
   const el = {
     run: document.querySelector('.plate-run'), frame: document.querySelector('.plate-frame'),
     svg: byId('plate-svg'), summary: byId('plate-summary'), readout: byId('plate-readout'), temp: byId('plate-temp'),
-    outcome: byId('plate-outcome'), go: byId('plate-go'), live: byId('plate-live'), caption: byId('plate-caption'),
-    checks: byId('plate-checks'),
+    outcome: byId('plate-outcome'), caption: byId('plate-caption'), checks: byId('plate-checks'),
+    demo: document.querySelector('.plate-run .hero-demo'),
   };
   if (Object.values(el).some((node) => !node)) return;
+  const buttons = [...el.demo.querySelectorAll('.hero-temp')];
 
   // The release-check count stands on its own: it is shown (or left empty) whatever happens to the figure.
   load('data/checks.json').then((checks) => { el.checks.textContent = checksLine(checks); }, () => {});
@@ -131,7 +135,6 @@ async function mount() {
     el.temp.textContent = run.temp_c.toFixed(1);
     el.outcome.textContent = outcomeSentence(run);
     el.readout.classList.toggle('is-fail', !run.arrives);
-    el.go.textContent = state.showing === 'cool' ? 'Warm the nerve by one degree' : 'Cool it by one degree';
     el.caption.textContent = captionText(nerve, state.showing);
     el.temp.classList.remove('is-roll-up', 'is-roll-down');
     if (roll && motionAllowed()) {
@@ -176,8 +179,19 @@ async function mount() {
     stopClock();
     state.until = (state.showing === 'warm' && side === 'warm' && !state.override)
       ? clamp((p - CUT) / (SCRUB_END - CUT), 0, 1) : 1;
-    if (cut) renderText(true);
+    if (cut) { renderText(true); syncButtons(); }
     render(!cut);   // across the cut nothing tweens but the digits: the mark does not settle in
+  }
+
+  // The demo's buttons and the sheet say the same temperature. When the scroll (not a button) changed the sheet,
+  // press the matching button so story.js updates its pressed state, eye chart, note and live sentence.
+  const sideOf = (button) => (Number(button.dataset.temp) === WARM_C ? 'warm' : 'cool');
+  let syncing = false;
+  function syncButtons() {
+    const want = buttons.find((b) => sideOf(b) === state.showing);
+    if (!want || want.disabled || want.getAttribute('aria-pressed') === 'true') return;
+    syncing = true;
+    try { want.click(); } finally { syncing = false; }
   }
 
   // The pin was switched off (fit rule, reduced motion): rest on the complete sheet of whatever is showing.
@@ -187,13 +201,14 @@ async function mount() {
     if (!raf) { state.until = 1; render(); }
   }
 
-  // Button driver.
-  function toggle() {
-    state.showing = state.showing === 'cool' ? 'warm' : 'cool';
+  // Button driver: one of the demo's two temperature buttons was pressed. story.js speaks the live sentence.
+  function choose(event) {
+    if (syncing) return;   // our own press from syncButtons(): the sheet already shows this side
+    const side = sideOf(event.currentTarget);
+    if (side === state.showing) return;
+    state.showing = side;
     state.override = true;
     renderText(true);
-    const run = runOf(state.showing);
-    el.live.textContent = heroSentence(run.temp_c, run.arrives);   // spoken on activation only, never on scroll
     if (motionAllowed()) sweep(BUTTON_MS);
     else { stopClock(); state.until = 1; render(); }
   }
@@ -215,8 +230,10 @@ async function mount() {
   el.summary.textContent = summary(trace, runs, loss);
   renderText(false);
   el.readout.hidden = false;
-  el.go.hidden = false;
-  el.go.addEventListener('click', toggle);
+  el.run.classList.add('plate-on');   // the drawn sheet is now the figure: css/plate.css retires the demo's small strip
+  for (const b of buttons) b.addEventListener('click', choose);
+  // story.js may enable the buttons after this point: bring them in line with the sheet once it has.
+  if (typeof MutationObserver === 'function') new MutationObserver(syncButtons).observe(el.demo, { attributes: true, attributeFilter: ['class'] });
   const atTop = window.scrollY <= 4;
   if (motionAllowed() && atTop && document.visibilityState !== 'hidden') {
     sweep(ENTRY_MS);

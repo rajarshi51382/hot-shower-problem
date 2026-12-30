@@ -5,7 +5,7 @@
    It adds no behaviour. All motion sits inside prefers-reduced-motion: no-preference. */
 
 /* ---------- Section titles: one style, the lettering of the drawing ---------- */
-main > section :is(.story-heading, .primer-heading, .ctl h2, .nv h2, .map-title, .panel-title, .ch-heading, .evidence__title) {
+main > section :is(.story-heading, .primer-heading, .ctl h2, .nv h2, .map-title, .panel-title, .ch-heading, .evidence__title, .closing-heading) {
   margin: 0 0 var(--sp-3); color: var(--ink);
   font-family: var(--din); font-stretch: 78%; font-weight: 700; font-size: var(--fs-h2); line-height: .95;
   letter-spacing: -.008em; text-transform: uppercase; overflow-wrap: break-word;
@@ -132,11 +132,23 @@ main :is(.story-button-main, .primer-button-main, .primer-button[aria-pressed="t
 }
 .dock-btns { grid-area: btns; display: flex; gap: .35rem; min-width: 0; }
 .dock-btn { flex: 1 1 auto; min-width: 44px; padding: .25rem .35rem; font-size: var(--fs-s); line-height: 1.15; }
-html:has(.dock:not([hidden])) { scroll-padding-bottom: 7rem; } /* focused controls stay clear of the bar */
 @media (min-width: 720px) {
   .dock-inner { grid-template-columns: auto 1fr auto; grid-template-areas: "status btns link"; }
   .dock-btns { justify-content: flex-end; }
   .dock-btn { flex: 0 0 auto; }
 }
 @media print { .dock { display: none; } }
-@media (forced-colors: active) { .dock { border-top-color: CanvasText; } }
+@media (forced-colors: active) { .dock { border-top-color: CanvasText; } .dock-btn { border-color: ButtonText; } }
+
+/* ---------- Forced colours: the sensitivity chart (js/sensitivity.js) takes the system palette ---------- */
+@media (forced-colors: active) {
+  .sens-svg { forced-color-adjust: none; background: Canvas; }
+  .sens-svg text, .sens-tick, .sens-axis, .sens-you-label, .sens-bracket-label, .sens-ref-label { fill: CanvasText; }
+  .sens-bracket-label { stroke: Canvas; }
+  .sens-frame, .sens-ref, .sens-you, .sens-bracket, .sens-grid { stroke: CanvasText; }
+  .sens-grid { opacity: .3; }
+  .sens-band { fill: Highlight; opacity: .35; }
+  .sens-case polyline { stroke: GrayText; opacity: .6; }
+  .sens-case.is-baseline polyline, .sens-case.is-highlight:not(.is-baseline) polyline { stroke: CanvasText; opacity: 1; }
+  .sens-svg.has-highlight .sens-case:not(.is-highlight):not(.is-baseline) polyline { opacity: .35; }
+}

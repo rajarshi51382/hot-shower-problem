@@ -2,6 +2,8 @@
 // Every model result shown here comes from web/data/checks.json.
 // Published findings and their numbers come from docs/references.md.
 
+import { getJSON } from "./data.js";
+
 const CHECKS_URL = new URL("../data/checks.json", import.meta.url);
 
 const GROUPS = [
@@ -30,8 +32,8 @@ const GROUPS = [
 const MEANING = {
   speed: { fail: "Healthy signals travel more slowly here than in the published measurements, so do not rely on this model for timing." },
   rescue_by_cooling: { pass: "Every damaged nerve we tested that failed when hot worked again when cool. With one uncertain setting changed, the most damaged nerves stayed blocked." },
-  kblock: { pass: "Blocking potassium channels let the damaged nerve get hotter before it failed. The size of the gain depends on uncertain settings." },
-  even: { reported: "Where the myelin is lost matters. The same loss spread evenly did not stop the signal in the range of the map. With very severe loss along the whole fiber, warming mostly helped signals through. With only three segments damaged, it hurt." },
+  kblock: { pass: "Blocking potassium channels let the damaged nerve get hotter before it failed with our main settings. How much it helps, and with some node settings whether it helps at all, depends on uncertain inputs." },
+  even: { reported: "Where the myelin is lost matters. The same loss spread evenly did not stop the signal in the range of the map. Only very severe even loss stopped it, and warming then made failure slightly easier, not harder." },
   thin: { fail: "The pattern held for most fiber sizes but not the thinnest one. Thinner fibers also failed at much higher temperatures, so our main result applies to a thick fiber." },
   converge: { pass: "Calculating in finer steps barely changed the answer." },
 };
@@ -82,7 +84,7 @@ const PUBLISHED = [
       },
       {
         text: "In another computer model, with myelin spread evenly, warming helped signals get through when myelin loss was more severe.",
-        limit: "That is the opposite of what we set out to show for local damage.",
+        limit: "Our model did not reproduce this: with evenly spread damage, warming made failure slightly easier.",
         ref: 11,
         source: "Zlochiver 2010",
         url: "https://doi.org/10.1007/s00422-009-0361-2",
@@ -98,8 +100,11 @@ const PUBLISHED = [
   },
 ];
 
+// The document to build in: the mounted element's own, so tests can pass a stand-in element.
+let doc = typeof document === "undefined" ? null : document;
+
 function el(tag, className, text) {
-  const node = document.createElement(tag);
+  const node = doc.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
@@ -150,7 +155,11 @@ function renderCheck(check, group) {
   }
   if (meaning) {
     const details = el("details", "evidence-check__details");
-    details.append(el("summary", "", "Technical details"), facts);
+    // Each disclosure gets its own name ("Technical details: <check title>"); the title part is for
+    // screen readers only, since the card's heading already shows it.
+    const summary = el("summary", "", "Technical details");
+    summary.append(el("span", "evidence-check__details-name", `: ${check.title}`));
+    details.append(summary, facts);
     item.append(details);
   } else {
     item.append(facts);
@@ -201,9 +210,10 @@ function renderLimits() {
 // The checks are fixed results, so this panel does not depend on the sliders
 // and leaves the store alone.
 export async function mount(element, _store) {
+  doc = element.ownerDocument || doc;
   const body = el("div", "evidence__body");
+  // No live region: this text is set once at load and never changes.
   const status = el("p", "evidence__summary", "Loading results…");
-  status.setAttribute("role", "status");
   body.append(status);
   element.classList.add("evidence");
   element.replaceChildren(
@@ -212,9 +222,7 @@ export async function mount(element, _store) {
   );
 
   try {
-    const response = await fetch(CHECKS_URL);
-    if (!response.ok) throw new Error(`checks.json returned ${response.status}`);
-    const data = await response.json();
+    const data = await getJSON(CHECKS_URL);
     const checks = readChecks(data);
     const groups = checks.length ? GROUPS.map((group) => renderGroup(group, checks)) : [];
 
