@@ -185,3 +185,42 @@ main > section:is(#challenges, #sensitivity, #evidence)::before {
 .nv-sleeve { fill: var(--slate); }
 .nv-sleeve.is-hurt { fill: var(--band); }
 @media (min-width: 900px) { header.hero .hero-picture { align-self: center; margin: 0; } }
+
+/* =====================================================================
+   Round 7
+   ===================================================================== */
+
+/* ---------- Status as a word, not a chip. Same size and weight for every status; colour + word carry it ---------- */
+.evidence .evidence-check__status,
+.evidence .evidence-check--pass .evidence-check__status,
+.evidence .evidence-check--fail .evidence-check__status {
+  background: none; border: 0; border-radius: 0; padding: 0;
+  font: italic 600 1.0625rem/1.2 var(--font-display); letter-spacing: 0;
+}
+
+/* ---------- Title on two lines beside the picture, not a three-word stack ---------- */
+@media (min-width: 900px) {
+  .hero h1 { max-width: none; font-size: clamp(3.25rem, 1.5rem + 4.4vw, 5rem); line-height: .98; }
+}
+
+/* ---------- Clearer levels: section heads > group titles (italic) > entry titles ---------- */
+main > section :is(.story-heading, .map-title, .panel-title, .ch-heading), .evidence h2:not(.evidence-group__title), .closing h2 {
+  font-size: clamp(2rem, 1.3rem + 2.2vw, 2.75rem);
+}
+.evidence .evidence-group__title { font: italic 400 1.5rem/1.2 var(--font-display); margin-top: 3rem; }
+.story-title, .primer-title, .ch-title, .evidence .evidence-check__title { letter-spacing: 0; }
+
+/* ---------- One reading measure ---------- */
+.ch-predict legend { max-width: 62ch; font: 500 1.125rem/1.4 var(--font-display); }
+#nerve p { max-width: 62ch; }
+
+/* ---------- Captions read as captions ---------- */
+.nv-caption, .hero-key { font: italic 400 .9375rem/1.45 var(--font-display); color: var(--muted); max-width: 58ch; }
+
+/* ---------- The last boxes: story picture, eye-chart corners, closing pair ---------- */
+#story .story-scene, .story-scene { background: none; border: 0; border-block: 1px solid var(--line); border-radius: 0; }
+.story-card { rx: 0; }
+.closing-fig { background: none; border: 0; border-top: 2px solid var(--ink); border-radius: 0; box-shadow: none; padding: .75rem 0 0; }
+.closing-fig.is-stopped { border-top-color: var(--red); }
+@media (min-width: 900px) { .hero h1 { font-size: clamp(3rem, .75rem + 4vw, 4.25rem); } }
+.evidence .evidence-check__status { font-size: 1.125rem; font-weight: 700; }
