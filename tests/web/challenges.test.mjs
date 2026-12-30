@@ -89,16 +89,20 @@ test('rescue start is null when nothing ever fails', () => {
   assert.deepEqual(C.oneDegreeLosses(map, index, 'all', k0), []);
 });
 
-test('mechanism comparison uses bounds and ties', () => {
+test('mechanism comparison uses bounds, and both past the same end is undecided, not a tie', () => {
   // Settings come from the data, so the final grid cannot break this for the wrong reason.
   const damaged = index.loss_pct.filter((l) => l > 0);
   const mid = damaged[damaged.length >> 1] ?? index.loss_pct[0];
   const r = C.compareMechanisms(baseMap, k0, mid);
-  assert.ok(['na_inactivation', 'k_channels', 'same'].includes(r.winner));
-  // A loss where both single heat effects conduct to the top of the range must be a tie.
+  assert.ok(r.undecided || ['na_inactivation', 'k_channels', 'same'].includes(r.winner));
+  // A loss where both single heat effects conduct to the top of the range cannot be decided.
   const status = (m, l) => baseMap.curves.find((c) => c.mechanism === m && c.k_block_pct === k0)?.status[baseMap.loss_pct.indexOf(l)];
   const bothConduct = index.loss_pct.find((l) => status('na_inactivation', l) === 'conducts_to_max' && status('k_channels', l) === 'conducts_to_max');
-  if (bothConduct !== undefined) assert.equal(C.compareMechanisms(baseMap, k0, bothConduct).winner, 'same');
+  if (bothConduct !== undefined) {
+    const b = C.compareMechanisms(baseMap, k0, bothConduct);
+    assert.equal(b.undecided, true);
+    assert.equal(b.winner, null);
+  }
 });
 
 test('the heat-effect verdict never ranks the two effects without "in this version of the model"', async () => {
