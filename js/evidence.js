@@ -33,7 +33,7 @@ const MEANING = {
   speed: { fail: "Healthy signals travel more slowly here than in the published measurements, so do not rely on this model for timing." },
   rescue_by_cooling: { pass: "Every damaged nerve we tested that failed when hot worked again when cool. With one uncertain setting changed, the most damaged nerves stayed blocked." },
   kblock: { pass: "Blocking potassium channels let the damaged nerve get hotter before it failed with our main settings. How much it helps, and with some node settings whether it helps at all, depends on uncertain inputs." },
-  even: { reported: "Where the myelin is lost matters. The same loss spread evenly did not stop the signal in the range of the map. With very severe loss along the whole fiber, warming mostly helped signals through. With only three segments damaged, it hurt." },
+  even: { reported: "Where the myelin is lost matters. The same loss spread evenly did not stop the signal in the range of the map. Only very severe even loss stopped it, and warming then made failure slightly easier, not harder." },
   thin: { fail: "The pattern held for most fiber sizes but not the thinnest one. Thinner fibers also failed at much higher temperatures, so our main result applies to a thick fiber." },
   converge: { pass: "Calculating in finer steps barely changed the answer." },
 };
@@ -84,7 +84,7 @@ const PUBLISHED = [
       },
       {
         text: "In another computer model, with myelin spread evenly, warming helped signals get through when myelin loss was more severe.",
-        limit: "That is the opposite of what we set out to show for local damage.",
+        limit: "Our model did not reproduce this: with evenly spread damage, warming made failure slightly easier.",
         ref: 11,
         source: "Zlochiver 2010",
         url: "https://doi.org/10.1007/s00422-009-0361-2",
