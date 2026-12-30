@@ -12,8 +12,7 @@ files, or is a difference or count worked out from them. Proposal numbers are fr
 
 - **Version.** The map, checks and sensitivity files all carry `fixture: false` and
   `model_version: "model-11d197d4"`. Checks were generated 2026-12-29 21:53 UTC (rerun after the even-damage check was corrected; the other five results did not change), sensitivity 21:09 UTC.
-- **The map is still marked provisional.** `meta.provisional` is `true`, with the reason "A separate
-  check of the model's parameters against their sources is not finished."
+- **The map is final.** `meta.provisional` is `false`.
 - **Commands.** Run from the project folder with the project's Python (`.venv/Scripts/python.exe`, or
   `uv run python`). `python -m hotshower.export --results-only` copies the checks and sensitivity
   results into `web/data` without re-running the model.
@@ -341,8 +340,8 @@ NOTES lists every parameter with its origin ("Parameters and origin") and eleven
 
 ## 7. What was not checked
 
-- **Parameters against their sources:** the separate check is not finished, which is why the map is
-  marked provisional.
+- **Parameters against their sources:** checked by AI agents, not by a person. Some sources were
+  read only as abstracts, copies or not opened; `docs/parameters.csv` says how each was checked.
 - **Papers not read:** Hodgkin & Huxley 1952, Frankenhaeuser & Huxley 1964, Koles & Rasminsky 1972
   (NOTES). Boyd & Kalu 1979 was read as an abstract only (checks file). Howells 2013 was read only for
   the passages on its model, which is a single patch and does not simulate a traveling signal: it
