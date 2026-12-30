@@ -1,6 +1,6 @@
 # Evidence: what the model gets right, and what it does not
 
-Status: DRAFT. Results are from model version `model-11d197d4`, read from the `data-preview` branch. That data is marked provisional and is still being reviewed. Recheck every number against `web/data/` on main before publishing.
+Results are from model version `model-11d197d4`. The model results below were rechecked against `web/data/` on main at commit a0029e4 on 29 December 2026. An AI agent did this check; no person has confirmed it yet.
 
 Reference numbers match `docs/references.md`. Papers were read as abstracts or in part, not in full, unless that file says otherwise.
 
