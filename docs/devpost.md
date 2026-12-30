@@ -16,7 +16,9 @@ For Raj to review, edit and paste. Every model number comes from `web/data/` or 
 
 **Photos:** [TO ADD from the final live site]
 
-Paste everything below this line into the description. Replace or delete anything in [square brackets] that says TO ADD or IF.
+**If the scroll version is live when you submit,** replace the "A short story" bullet under "What we built" with: "**A scroll story** that follows one signal along a damaged nerve as it warms and cools."
+
+Paste everything below this line into the description. It can be pasted as it is.
 
 ---
 
@@ -40,7 +42,7 @@ So the basic effect is not our discovery. What we add is an interactive map of t
 
 ## What we built
 
-- **A short story** about Maya, a made-up person with MS, whose sight blurs in the shower and clears as she cools. [IF THE SCROLL VERSION IS LIVE, USE INSTEAD: **A scroll story** that follows one signal along a damaged nerve as it warms and cools.]
+- **A short story** about Maya, a made-up person with MS, whose sight blurs in the shower and clears as she cools.
 - **A simulator** where you set the damage, the temperature and the share of potassium channels blocked, and watch whether the signal arrives.
 - **A failure map** showing the temperature at which each nerve first fails.
 - **Three challenges** where you guess first, then test your guess.
@@ -61,7 +63,7 @@ All of these are results from our model, not measurements from people.
 - **More damage leaves less room for warmth.** The failure temperature falls from 41.5 °C at 8% stripped to 34.6 °C at 20%.
 - **The pattern is steadier than the number.** Changing uncertain settings across 50 versions moved the failure temperature at 12% stripped anywhere from 31.7 to 44.4 °C. But in all 50, more damage meant failure at a lower temperature, at the damage levels we tested. The exact temperature is therefore not a finding.
 - **Where the damage sits matters.** The same loss, 8 to 20%, spread evenly over the same three segments did not stop the signal at any temperature tested, up to 45 °C.
-- **Blocking potassium channels raised the failure temperature** in our main settings, by 0.8 to 0.9 °C with a quarter of them blocked. With some other plausible settings, that benefit nearly or completely disappeared. This is a model setting, not a drug dose or treatment advice. At clinical doses, the potassium-channel blocker 4-AP did not consistently restore signals in damaged nerve fibers [13].
+- **Blocking potassium channels raised the failure temperature** in our main settings, by 0.8 to 0.9 °C with a quarter of them blocked. With some other plausible settings, that benefit nearly or completely disappeared. This is a model setting, not a drug dose or treatment advice. At clinical doses, the potassium-channel blocker 4-AP did not consistently restore signals in rats' damaged nerve fibers [13].
 
 ## What the model gets wrong
 
