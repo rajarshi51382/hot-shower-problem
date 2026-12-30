@@ -1,32 +1,113 @@
-/* Humanized craft tokens. Variable names are shared with every component: change values, never names. */
+/* Plate 13 design tokens. Variable names are shared with every component: change values, never names. */
 :root {
-  /* one accent (slate) for primary actions, selection and focus; red is reserved for damage and failure */
-  --slate: #3f5466; --slate-deep: #2c3d4c; --slate-tint: #e9edf0;
-  --red: #a8432f; --red-tint: #fbede8;
-  --sage: #3f6b4e; --sage-tint: #eef4ef;
-  --band: #dfdcd4;
-  --bg: #faf9f6; --canvas: #faf9f6; --canvas-alt: #f5f4f0; --surface: #ffffff;
-  --ink: #27272a; --muted: #52525b; --line: #e2ded6;
-  --hairline: rgba(0, 0, 0, .06);
-  --shadow-1: 0 8px 30px rgba(0, 0, 0, .04), 0 1px 2px rgba(0, 0, 0, .04);
-  --shadow-2: 0 12px 36px rgba(0, 0, 0, .07), 0 2px 4px rgba(0, 0, 0, .05);
-  --radius: 14px; --radius-s: 10px;
-  --font-display: ui-serif, "Iowan Old Style", "Charter", "Palatino Linotype", Georgia, serif;
-  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-num: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --ease: cubic-bezier(.2, .7, .2, 1);
+  /* Ground and surfaces (L0-L3). Elevation is lightness first; shadow only on things the visitor operates. */
+  --sheet: #EEF2F1;        /* L0 page ground */
+  --sheet-2: #F8FAF9;      /* L1 figure grounds, quiet panels, story picture */
+  --lift: #FFFFFF;         /* L2 inputs and secondary buttons; L3 controls pane */
+  /* Ink */
+  --ink: #13232D;          /* text, geometry, arriving traces, primary button, focus ring. 14.2:1 on sheet, 15.3 on sheet-2, 16.1 on lift, 13.1 on red-tint */
+  --ink-2: #3F525C;        /* secondary text, SVG labels. 7.2:1 on sheet, 7.8 on sheet-2, 8.2 on lift, 6.6 on red-tint */
+  --rule: #5F7680;         /* control borders, leaders (non-text, 4.2:1 on sheet, 4.8 on lift) */
+  --ghost: #6F868E;        /* previous-run trace, dashed (non-text, 3.4:1 on sheet). Never text. */
+  --grid: #C3D0D3;         /* time grid, hairlines, disabled borders (decorative-structural) */
+  --hair: #DCE4E5;         /* table row rules */
+  /* The one colour: the lesion and what it does */
+  --red: #A62F1F;          /* 6.1:1 on sheet, 6.6 on sheet-2, 6.9 on lift, 5.6 on red-tint */
+  --red-tint: #F6E4DF;     /* damaged-stretch band, safety note ground */
+  --on-ink: #EEF2F1;       /* text on ink bands and the primary button. 14.2:1 */
+  --on-ink-red: #FFB4A6;   /* fail wording on an ink ground, if ever needed. 9.4:1 */
+
+  /* Legacy and current names: KEEP. Component CSS, about.html and the test pages read these. Values only were changed. */
+  --slate: var(--ink); --slate-deep: #0A151C; --slate-tint: var(--band);
+  --sage: var(--ink); --sage-tint: var(--sheet-2);          /* one colour only: "arrives" is ink */
+  --band: #DCE5E6; --bg: var(--sheet); --canvas: var(--sheet); --canvas-alt: var(--sheet-2); --surface: var(--lift);
+  --muted: var(--ink-2); --line: var(--grid); --hairline: var(--hair);
+  --shadow-1: none; --shadow-2: none; --radius: 0; --radius-s: var(--r-1);
+  --font-display: var(--din); --font-body: var(--text); --font-num: var(--din); --ease: var(--ease-settle);
+  --fs-s: .8125rem; --fs-m: .9375rem; --fs-l: 1.125rem;
+
+  /* Type: two voices. DIN is the lettering of technical drawings; the text face disappears. */
+  --din: Bahnschrift, "DIN Alternate", "DIN Condensed", "Roboto Condensed", "Arial Narrow", sans-serif-condensed, system-ui, sans-serif;
+  --text: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Roboto, "Noto Sans", system-ui, sans-serif;
+  --fs-display: clamp(3.1rem, 7.45vw, 7.4rem);        /* h1, one line at 1280 (95 px) */
+  --fs-display-phone: clamp(2.75rem, 14vw, 4.2rem);   /* h1 under 720 px, three lines (50 px at 360) */
+  --fs-h2: clamp(1.75rem, 3.4vw, 2.75rem);            /* section titles: DIN 700, stretch 78%, uppercase, line-height .95 */
+  --fs-readout: clamp(2.5rem, 4.4vw, 3.75rem);        /* temperature numerals: DIN 700, stretch 80%, tabular */
+  --fs-outcome: clamp(1.375rem, 2.2vw, 1.75rem);      /* .nv-outcome: DIN 700, stretch 85%, sentence case */
+  --fs-lede: clamp(1.0625rem, 1.55vw, 1.3125rem);
+  --fs-h3: 1.125rem;
+  --fs-body: 1.0625rem;    /* line-height 1.6, measure 40rem */
+  --fs-small: .9375rem;    /* nav, notices, control notes */
+  --fs-note: .875rem;      /* captions, scope line. No HTML text below this */
+  --fs-svg: 12px;          /* SVG annotation, at every width */
+  --measure: 40rem;
+
+  /* Space (4 px base) and page frame */
+  --sp-1: .25rem; --sp-2: .5rem; --sp-3: .75rem; --sp-4: 1rem; --sp-5: 1.5rem; --sp-6: 2rem; --sp-7: 3rem; --sp-8: 4rem; --sp-9: 6rem;
+  --pad: clamp(1rem, 3.75vw, 3rem);   /* page gutter = the plate's left edge */
+  --sheet-max: 74rem;
+
+  /* Shape: the sheet is square; only operable things are rounded */
+  --r-0: 0; --r-1: 4px; --r-2: 8px;   /* r-1 buttons and inputs, r-2 the controls pane only */
+  --rule-w: 1.5px;                    /* the ink rule above each section and the plate foot */
+
+  /* Elevation. L0 and L1 have no shadow. */
+  --shadow-l2: inset 0 1px 0 rgb(255 255 255 / .8), 0 0 0 1px rgb(19 35 45 / .16), 0 1px 2px rgb(19 35 45 / .08);          /* inputs, secondary buttons */
+  --shadow-l3: inset 0 1px 0 rgb(255 255 255 / .18), 0 1px 0 rgb(19 35 45 / .5), 0 10px 22px -10px rgb(19 35 45 / .55);   /* primary ink button */
+  --shadow-pane: inset 0 1px 0 #fff, 0 0 0 1px rgb(19 35 45 / .12), 0 16px 32px -20px rgb(19 35 45 / .5);                /* controls pane */
+
+  /* Motion. Every use sits inside @media (prefers-reduced-motion: no-preference). */
+  --dur-press: 120ms; --dur-release: 180ms; --dur-settle: 240ms; --dur-roll: 420ms; --dur-sweep: 900ms;
+  --ease-settle: cubic-bezier(.22, 1, .36, 1);
+  --ease-roll: cubic-bezier(.32, .72, 0, 1);
+  --ease-arrive: cubic-bezier(.25, .8, .25, 1);
+  --ease-leave: cubic-bezier(.4, 0, 1, 1);
+  --focus: 3px solid var(--ink);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+html { overflow-x: clip; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
-  margin: 0 auto; max-width: 70rem; padding: 1rem 1.25rem; background: var(--canvas); color: var(--ink);
-  font: 1rem/1.6 var(--font-body); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  margin: 0; padding: 0 var(--pad); background: var(--sheet); color: var(--ink);
+  font: var(--fs-body)/1.6 var(--text); overflow-x: clip;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 }
-h1, h2, h3 { color: var(--ink); font-family: var(--font-display); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; }
-h1 { letter-spacing: -.03em; }
-a { color: var(--slate); text-decoration-thickness: 1px; text-underline-offset: .2em; }
+h1, h2, h3 { color: var(--ink); line-height: 1.2; }
+h3 { font-size: var(--fs-h3); }
+a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: .2em; }
 a:hover { text-decoration-thickness: 2px; }
-:focus-visible { outline: 3px solid var(--slate); outline-offset: 2px; }
-::selection { background: var(--slate-tint); color: var(--ink); }
-.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-.sample-label { border: 1px dashed var(--red); border-radius: var(--radius-s); padding: .5rem .75rem; color: var(--red); font-weight: 600; }
+:focus-visible { outline: var(--focus); outline-offset: 3px; }
+::selection { background: var(--band); color: var(--ink); }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+/* Made-up or draft content: dashed red, in words. Never used for anything else. */
+.sample-label { border: 2px dashed var(--red); border-radius: var(--r-0); padding: .5rem .75rem; color: var(--red); font-size: var(--fs-body); font-weight: 600; }
+
+/* ---------- Shell utilities ---------- */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.defs { position: absolute; }
+/* Skip link: first Tab stop, off screen until focused, then an ink plate at the top left. */
+.skip-link:not(:focus) {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.skip-link:focus {
+  position: absolute; left: var(--sp-4); top: var(--sp-3); z-index: 30;
+  display: inline-flex; align-items: center; min-height: 44px; padding: .55rem 1.1rem;
+  border-radius: var(--r-1); background: var(--ink); color: var(--on-ink); font-weight: 600; text-decoration: none;
+  outline: 2px solid var(--on-ink); outline-offset: -6px;
+}
+
+/* ---------- Opening title: zero-specificity fallback, so the page reads before css/plate.css arrives. plate.css overrides all of it. ---------- */
+:where(.plate-run) :where(h1) {
+  margin: var(--sp-4) 0 var(--sp-3); font-family: var(--din); font-stretch: 75%; font-weight: 700;
+  font-size: var(--fs-display); line-height: .9; text-transform: uppercase; overflow-wrap: break-word;
+}
+@media (max-width: 719.98px) { :where(.plate-run) :where(h1) { font-size: var(--fs-display-phone); } }
+
+/* ---------- Reduced motion: a global backstop. Every transition and animation is also written inside no-preference. ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}

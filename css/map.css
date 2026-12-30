@@ -1,53 +1,62 @@
-/* T8 — Failure map. Colors come from base.css variables; fallbacks match the master prompt. */
+/* Failure map (Plate 13). One ink on the sheet; red only for the failing region, the failure line and a failing point.
+   Colours come from base.css tokens; the fallbacks are the same values, for pages that load this file alone. */
 .failure-map {
-  --map-slate: var(--slate, #34495e);
-  --map-red: var(--red, #b03a2e);
-  --map-band: var(--band, #e6e6e6);
-  --map-bg: var(--bg, #fdfcfa);
-  max-width: 640px;
-  margin: 0 auto;
+  --map-slate: var(--ink, #13232D);
+  --map-ink-2: var(--ink-2, #3F525C);
+  --map-red: var(--red, #A62F1F);
+  --map-band: var(--band, #DCE5E6);
+  --map-bg: var(--sheet-2, #F8FAF9);
+  max-width: none;
+  margin: 0;
   color: var(--map-slate);
 }
-.map-title { font-size: var(--fs-l, 1.125rem); margin: 0 0 .4rem; }
-.map-takeaway { font-size: var(--fs-m, .9375rem); font-weight: 700; margin: 0 0 .4rem; }
+.map-title { font-size: var(--fs-h3, 1.125rem); margin: 0 0 .5rem; }
+.map-takeaway { font-size: var(--fs-h3, 1.125rem); font-weight: 700; line-height: 1.35; margin: 0 0 .5rem; }
 .map-takeaway[hidden] { display: none; }
-.map-hint { font-size: var(--fs-s, .8125rem); margin: 0 0 .5rem; color: var(--muted, #5b6470); }
+.map-hint { font-size: var(--fs-note, .875rem); margin: 0 0 .5rem; color: var(--map-ink-2); }
+/* Made-up data: dashed red, square. Not a pill. */
 .map-sample {
   display: inline-block;
   margin: 0 0 .5rem;
-  padding: .15rem .5rem;
-  border: 1px dashed var(--map-red);
+  padding: .2rem .6rem;
+  border: 2px dashed var(--map-red);
+  border-radius: 0;
+  background: none;
   color: var(--map-red);
-  font-size: var(--fs-s, .8125rem);
+  font-size: var(--fs-note, .875rem);
   font-weight: 600;
 }
 .map-sample[hidden] { display: none; }
-.map-plot { width: 100%; }
+.map-plot { width: 100%; min-width: 0; }
 .map-svg {
   display: block;
   width: 100%;
   height: auto;
   background: var(--map-bg);
+  border-top: var(--rule-w, 1.5px) solid var(--map-slate); /* the same sheet edge as the plate */
+  border-radius: 0;
   touch-action: pan-y pinch-zoom; /* vertical swipes still scroll the page; taps and sideways drags move the point */
   cursor: crosshair;
-  font-family: inherit;
+  font-family: var(--din, inherit);
+  font-stretch: 88%;
 }
 .map-svg:focus { outline: none; }
 .map-svg:focus-visible { outline: 3px solid var(--map-slate); outline-offset: 2px; }
 
 .map-frame { fill: none; stroke: var(--map-slate); stroke-width: 1; }
 .map-tick { stroke: var(--map-slate); stroke-width: 1; }
-.map-tick-label { fill: var(--map-slate); font-size: 12px; }
-.map-axis-label { fill: var(--map-slate); font-size: 12px; font-weight: 600; }
+.map-tick-label { fill: var(--map-ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.map-axis-label { fill: var(--map-ink-2); font-size: 12px; font-weight: 600; }
 .map-band { fill: var(--map-band); opacity: .8; }
+.map-band-label { fill: var(--map-slate); font-size: 12px; font-weight: 600; }
 
 .map-fail-region { fill: var(--map-red); opacity: .14; }
 .map-curve { fill: none; stroke: var(--map-red); stroke-width: 2; stroke-linejoin: round; }
 .map-curve-dot { fill: var(--map-red); }
-.map-curve-label { fill: var(--map-red); font-size: 10.5px; font-weight: 700; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; }
+.map-curve-label { fill: var(--map-red); font-size: 12px; font-weight: 700; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; stroke-linejoin: round; }
 .map-other polyline { fill: none; stroke: var(--map-slate); stroke-width: 1.2; stroke-dasharray: 4 3; opacity: .7; }
-.map-other-label { fill: var(--map-slate); font-size: 10.5px; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; }
-.map-region-label { font-size: 12px; font-weight: 600; }
+.map-other-label { fill: var(--map-ink-2); font-size: 12px; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; stroke-linejoin: round; }
+.map-region-label { font-size: 12px; font-weight: 700; }
 .map-region-fail { fill: var(--map-red); }
 .map-region-ok { fill: var(--map-slate); }
 
@@ -56,30 +65,47 @@
 .map-edge-down { stroke: var(--map-red); }
 .map-return { fill: var(--map-bg); stroke: var(--map-slate); stroke-width: 1.3; }
 .map-margin { stroke: var(--map-slate); stroke-width: 1; stroke-dasharray: 3 2; }
-.map-you circle { stroke: #fff; stroke-width: 2; transition: cx .2s ease, cy .2s ease; }
+.map-you circle { stroke: var(--map-bg); stroke-width: 2; }
 .map-you.is-arriving circle { fill: var(--map-slate); }
 .map-you.is-failing circle { fill: var(--map-red); }
-.map-you-mark { stroke: #fff; stroke-width: 1.6; stroke-linecap: round; }
-.map-you-label { fill: var(--map-slate); font-size: 12px; font-weight: 700; paint-order: stroke; stroke: var(--bg, #fff); stroke-width: 3px; stroke-linejoin: round; }
-.map-margin-label { fill: var(--map-slate); font-size: 12px; font-weight: 600; paint-order: stroke; stroke: var(--bg, #fff); stroke-width: 3px; stroke-linejoin: round; }
+.map-you-mark { stroke: var(--map-bg); stroke-width: 1.6; stroke-linecap: round; }
+.map-you-label { fill: var(--map-slate); font-size: 12px; font-weight: 700; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; stroke-linejoin: round; }
+.map-margin-label { fill: var(--map-slate); font-size: 12px; font-weight: 600; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; stroke-linejoin: round; }
 .map-bracket-line { fill: none; stroke: var(--map-slate); stroke-width: 1.5; }
-.map-bracket-label { fill: var(--map-slate); font-size: 12px; font-weight: 700; paint-order: stroke; stroke: var(--bg, #fff); stroke-width: 3px; stroke-linejoin: round; }
+.map-bracket-label { fill: var(--map-slate); font-size: 12px; font-weight: 700; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; stroke-linejoin: round; }
+.map-label-leader, .map-bracket-leader { stroke: var(--rule, #5F7680); stroke-width: .8; }
 
-.map-status { margin: .6rem 0 0; font-size: var(--fs-m, .9375rem); line-height: 1.4; }
-.map-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
-.map-return-note { margin: .4rem 0 0; font-size: var(--fs-s, .8125rem); color: var(--map-slate); }
-.map-return-note[hidden] { display: none; }
+.map-status { margin: .75rem 0 0; font-size: var(--fs-body, 1.0625rem); line-height: 1.4; }
 .map-status.is-failing { color: var(--map-red); }
+.map-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+.map-return-note { margin: .5rem 0 0; font-size: var(--fs-note, .875rem); color: var(--map-ink-2); }
+.map-return-note[hidden] { display: none; }
 
+/* The summary's look (44 px, chevron) is the shared rule in theme.css. */
+.map-howto { font-size: var(--fs-note, .875rem); margin: 0 0 .5rem; }
+.map-howto ul { margin: .3rem 0 .5rem; padding-left: 1.2rem; line-height: 1.5; }
+.map-howto li + li { margin-top: .25rem; }
+.map-caveat { margin: .5rem 0 0; font-size: var(--fs-note, .875rem); color: var(--map-slate); }
+.map-caveat a { color: inherit; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .map-you circle { transition: cx .2s var(--ease-settle, ease), cy .2s var(--ease-settle, ease); }
+}
 @media (prefers-reduced-motion: reduce) {
   .map-you circle { transition: none; }
 }
 
-.map-band-label { fill: #2c3e50; font-size: 11px; font-weight: 600; }
-.map-howto { font-size: var(--fs-s, .8125rem); margin: 0 0 .5rem; }
-.map-howto summary { cursor: pointer; font-weight: 600; min-height: 24px; }
-.map-howto ul { margin: .3rem 0 0; padding-left: 1.2rem; line-height: 1.4; }
-.map-howto li + li { margin-top: .2rem; }
-.map-caveat { margin: .35rem 0 0; font-size: var(--fs-s, .8125rem); }
-.map-caveat a { color: inherit; }
-.map-label-leader, .map-bracket-leader { stroke: var(--map-slate); stroke-width: .8; opacity: .6; }
+/* Forced colours: the sheet becomes Canvas, so every drawn mark takes a system colour.
+   Failing and arriving stay apart by the cross on the point, the dashed other curves and the words. */
+@media (forced-colors: active) {
+  .failure-map { --map-slate: CanvasText; --map-ink-2: CanvasText; --map-red: CanvasText; --map-bg: Canvas; --map-band: Canvas; }
+  .map-svg { forced-color-adjust: none; background: Canvas; border-top-color: CanvasText; }
+  .map-svg:focus-visible { outline-color: Highlight; }
+  .map-band { fill: none; stroke: CanvasText; stroke-width: 1; stroke-dasharray: 2 3; opacity: 1; }
+  .map-fail-region { fill: CanvasText; opacity: .22; }
+  .map-curve { stroke-width: 3; }
+  .map-other polyline { opacity: 1; }
+  .map-label-leader, .map-bracket-leader { stroke: CanvasText; }
+  .map-sample { border-color: CanvasText; color: CanvasText; }
+  .map-status.is-failing { color: CanvasText; }
+}

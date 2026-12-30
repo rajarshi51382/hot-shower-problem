@@ -20,22 +20,64 @@
 <link rel="stylesheet" href="css/primer.css">
 <link rel="stylesheet" href="css/challenges.css">
 <link rel="stylesheet" href="css/evidence.css">
+<link rel="stylesheet" href="css/plate.css">
 <link rel="stylesheet" href="css/layout.css">
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/motion.css">
+<style>
+  /* Section hatching for myelin. Inline so url(#hatch) points at this document. Flat fills in the component CSS are the fallback. */
+  @media screen and (forced-colors: none) {
+    .plate-sleeve, .nv-sleeve, .primer-myelin, .fs-sleeve { fill: url(#hatch); }
+  }
+</style>
 </head>
 <body>
 <a class="skip-link" href="#controls">Skip to the simulator</a>
-<header class="hero">
-  <p class="hero-eyebrow">Interactive model · Multiple sclerosis</p>
-  <h1>The Hot Shower Problem</h1>
-  <p class="hero-hook">In this model, one degree warmer and a damaged nerve goes silent; one degree cooler and it speaks again.</p>
-  <div class="hero-fiber">
-    <div class="hero-demo"></div>
-    <a class="hero-cta" href="#story">Step into the shower ↓</a>
+<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+  <pattern id="hatch" width="4.5" height="4.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="4.5" height="4.5" style="fill:var(--sheet-2)"/>
+    <line x1="0" y1="0" x2="0" y2="4.5" style="stroke:var(--ink)" stroke-width="1.1" opacity=".62"/>
+  </pattern>
+</defs></svg>
+<!-- PLATE HERO MOUNT POINT (owner C): css/plate.css styles every .plate*, .notice, .page-scope and .page-nav class here;
+     js/plate.js fills #plate-svg, #plate-summary, #plate-temp, #plate-outcome, #plate-go, #plate-live, #plate-caption and #plate-checks.
+     Ids, classes and DOM order are fixed; main.js only reads #sample-banner. -->
+<header class="plate-run" data-scene="plate">
+  <div class="frame plate-frame">
+    <p id="sample-banner" class="sample-label notice notice-sample" role="status" hidden>Sample data: these numbers are made up and are not model results.</p>
+    <div class="plate-inner">
+      <h1><span>The Hot </span><span>Shower </span><span>Problem</span></h1>
+      <div class="plate-body">
+        <p class="plate-lede">In this model, one degree warmer and a damaged nerve goes silent; one degree cooler and it speaks again.</p>
+        <p class="page-scope">Educational model of one simplified nerve fiber. It cannot predict anyone's safe temperature or response to treatment.</p>
+        <figure class="plate" id="plate">
+          <p class="plate-label"><b>Model output, not a measurement.</b><span> Voltage at each node of one model nerve fiber.</span></p>
+          <svg class="plate-svg" id="plate-svg" aria-hidden="true" focusable="false"></svg>
+          <p class="plate-summary visually-hidden" id="plate-summary"></p>
+        </figure>
+        <div class="plate-readout" id="plate-readout" hidden>
+          <p class="plate-temp"><span class="plate-temp-label">Nerve temperature</span><span class="plate-temp-num" id="plate-temp"></span><span class="plate-temp-unit">°C</span></p>
+          <p class="plate-outcome" id="plate-outcome"></p>
+          <button class="plate-go" id="plate-go" type="button" hidden></button>
+          <p class="plate-live visually-hidden" id="plate-live" aria-live="polite"></p>
+        </div>
+        <p class="plate-caption" id="plate-caption"></p>
+      </div>
+      <div class="plate-foot">
+        <nav class="page-nav" aria-label="On this page">
+          <a href="#story">Story</a>
+          <a href="#primer">How a signal travels</a>
+          <a href="#controls">Try it</a>
+          <a href="#map">Failure map</a>
+          <a href="#challenges">Challenges</a>
+          <a href="#sensitivity">How sure are we?</a>
+        </nav>
+        <p class="plate-colophon"><span id="plate-checks"></span> <a href="about.html">About this model</a></p>
+      </div>
+    </div>
   </div>
 </header>
-<p id="sample-banner" class="sample-label" hidden>Sample data: these numbers are made up and are not model results.</p>
+<!-- END PLATE HERO MOUNT POINT -->
 <main>
   <section id="story" aria-label="Step into the shower"></section>
   <section id="primer" aria-label="How a nerve signal travels"></section>
@@ -52,5 +94,6 @@
   <p><a href="about.html">About this model: safety, limits, sources and how it was made</a></p>
 </footer>
 <script type="module" src="js/main.js"></script>
+<script type="module" src="js/plate.js"></script>
 </body>
 </html>

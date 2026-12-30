@@ -1,50 +1,128 @@
-/* Evidence panel. Matches and mismatches get the same size and weight. */
+/* Evidence panel: a ruled list on the sheet, not cards.
+   Pass, Fail and Reported rows share one size, weight and spacing; a failing check is never smaller,
+   greyer or collapsed. The status is always a word (written by evidence.js). The drawn ring, cross and
+   bar only repeat that word; red is used on the Fail status alone. DOM order is the visual order.
+   The "Technical details" summary look (44 px, chevron) comes from theme.css. */
 
 .evidence {
-  color: var(--ink);
+  color: var(--ink, #13232D);
 }
 
 .evidence__summary {
+  margin: 0 0 var(--sp-2, .5rem);
+  font-size: var(--fs-body, 1.0625rem);
   font-weight: 600;
 }
 
 .evidence-group {
-  margin-top: 1.5rem;
+  margin-top: var(--sp-6, 2rem);
 }
 
 .evidence-group__title {
-  margin: 0 0 0.75rem;
-  font-size: 1.15rem;
+  margin: 0 0 var(--sp-3, .75rem);
+  font-size: var(--fs-h3, 1.125rem);
+  line-height: 1.3;
+  color: var(--ink, #13232D);
+}
+
+.evidence-group__empty {
+  margin: 0;
+  padding: var(--sp-3, .75rem) 0;
+  border-top: 1px solid var(--rule, #5F7680);
+  color: var(--ink-2, #3F525C);
 }
 
 .evidence-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
+  border-bottom: 1px solid var(--rule, #5F7680);
 }
 
-.evidence-check {
+/* One row per check. Every variant gets exactly this box. */
+.evidence-check,
+.evidence-check--pass,
+.evidence-check--fail,
+.evidence-check--reported,
+.evidence-check--published {
   min-width: 0;
-  padding: 1rem;
-  border: 1px solid var(--hairline);
-  border-top: 4px solid var(--slate);
-  background: var(--surface);
+  padding: var(--sp-5, 1.5rem) 0;
+  border: 0;
+  border-top: 1px solid var(--rule, #5F7680);
+  border-radius: 0;
+  background: none;
   overflow-wrap: anywhere;
 }
 
-.evidence-check--fail {
-  border-top-color: var(--red);
+.evidence-check > :first-child { margin-top: 0; }
+.evidence-check > :last-child { margin-bottom: 0; }
+
+/* Status word: same size and weight for every status. */
+.evidence-check__status {
+  display: flex;
+  align-items: center;
+  gap: .5em;
+  margin: 0;
+  color: var(--ink, #13232D);
+  font-size: var(--fs-body, 1.0625rem);
+  font-weight: 700;
+  line-height: 1.3;
 }
 
-.evidence-check--reported {
-  border-top-style: dashed;
+.evidence-check--fail .evidence-check__status {
+  color: var(--red, #A62F1F);
 }
 
-.evidence-check--published {
-  border-top: 1px solid var(--hairline);
+/* Marks beside the word, all in one .85em box: ring = pass, cross = fail, bar = reported (no pass mark). */
+.evidence-check__status::before,
+.evidence-check--fail .evidence-check__status::after {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+}
+
+.evidence-check--pass .evidence-check__status::before {
+  width: .85em;
+  height: .85em;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.evidence-check--reported .evidence-check__status::before {
+  width: .85em;
+  height: 0;
+  border-top: 2px solid currentColor;
+}
+
+.evidence-check--fail .evidence-check__status {
+  position: relative;
+  padding-left: calc(.85em + .5em);
+}
+
+.evidence-check--fail .evidence-check__status::before,
+.evidence-check--fail .evidence-check__status::after {
+  position: absolute;
+  left: -.125em;
+  top: 50%;
+  width: 1.1em;
+  height: 0;
+  margin-top: -1px;
+  border-top: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.evidence-check--fail .evidence-check__status::after {
+  transform: rotate(-45deg);
+}
+
+.evidence-check__title {
+  margin: var(--sp-1, .25rem) 0 var(--sp-3, .75rem);
+  font-size: var(--fs-h3, 1.125rem);
+  line-height: 1.3;
+  color: var(--ink, #13232D);
 }
 
 .evidence-check__finding {
@@ -54,25 +132,21 @@
 
 .evidence-check__source {
   margin-bottom: 0;
+  color: var(--ink-2, #3F525C);
+  font-size: var(--fs-small, .9375rem);
 }
 
-.evidence-check__status {
-  margin: 0;
-  font-size: 0.9rem;
-  font-weight: 700;
+.evidence-check__source a {
+  color: var(--ink, #13232D);
 }
 
-.evidence-check--fail .evidence-check__status {
-  color: var(--red);
-}
-
-.evidence-check__title {
-  margin: 0.25rem 0 0.75rem;
-  font-size: 1rem;
+.evidence-check__details {
+  margin-top: var(--sp-2, .5rem);
 }
 
 .evidence-check__details summary {
-  padding: 0.4rem 0;
+  min-height: 44px;
+  color: var(--ink, #13232D);
   cursor: pointer;
 }
 
@@ -80,13 +154,22 @@
   margin: 0;
 }
 
+.evidence-check__details > .evidence-check__facts {
+  padding-top: var(--sp-2, .5rem);
+}
+
 .evidence-check__facts dt {
-  font-size: 0.875rem;
+  color: var(--ink-2, #3F525C);
+  font-size: var(--fs-note, .875rem);
   font-weight: 600;
 }
 
 .evidence-check__facts dd {
-  margin: 0 0 0.6rem;
+  margin: 0 0 var(--sp-3, .75rem);
+}
+
+.evidence-check__facts dd:last-child {
+  margin-bottom: 0;
 }
 
 .evidence-limits {
@@ -95,5 +178,52 @@
 }
 
 .evidence-limits li + li {
-  margin-top: 0.4rem;
+  margin-top: var(--sp-2, .5rem);
+}
+
+/* From 720 px the status word sits in its own left column, so Pass and Fail line up down the list. */
+@media (min-width: 720px) {
+  .evidence-check:not(.evidence-check--published) {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    column-gap: var(--sp-5, 1.5rem);
+    align-items: start;
+  }
+
+  .evidence-check:not(.evidence-check--published) > * {
+    grid-column: 2;
+    min-width: 0;
+  }
+
+  .evidence-check:not(.evidence-check--published) > .evidence-check__status {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+  }
+
+  .evidence-check:not(.evidence-check--published) > .evidence-check__title {
+    margin-top: 0;
+  }
+
+  .evidence-check__facts {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr);
+    column-gap: var(--sp-4, 1rem);
+  }
+
+  .evidence-check__facts dt {
+    padding-top: .15em;
+  }
+}
+
+@media (forced-colors: active) {
+  .evidence-list,
+  .evidence-check,
+  .evidence-group__empty {
+    border-color: CanvasText;
+  }
+
+  .evidence-check__status,
+  .evidence-check--fail .evidence-check__status {
+    color: CanvasText;
+  }
 }

@@ -1,10 +1,25 @@
-/* layout.css (T12 assembly): one reading column for the whole page.
-   40rem matches the map, panels and challenges (640px at the default text size), so every section,
-   the header and the footer share the same left and right edges at every screen width. */
-header, #sample-banner, main > section, footer { max-width: 40rem; margin-inline: auto; }
-main > section { margin-block: 2.5rem; }
-main > section:first-child { margin-top: 1rem; }
-/* The controls drive the nerve drawing right below them: keep the two together. */
-main > #controls + #nerve { margin-top: 0; }
-footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .875rem; }
-footer a { color: var(--slate); font-weight: 600; }
+/* layout.css: the page frame. Every section is anchored to the plate's left margin, never centred.
+   Component roots are widened by their own files; the instrument grid and the section rules are in theme.css. */
+main, footer { max-width: var(--sheet-max); margin-inline: auto; }
+main { display: grid; grid-template-columns: minmax(0, 1fr); }
+main > * { grid-column: 1 / -1; min-width: 0; }
+main > section {
+  width: 100%; max-width: var(--measure); justify-self: start;
+  margin-top: var(--sp-8); margin-bottom: 0; scroll-margin-top: var(--sp-4);
+}
+/* Reading sections keep the 40rem measure; figures and instruments are wider. */
+main > #story { max-width: 64rem; }
+main > #controls, main > #nerve { max-width: 52rem; }
+main > #map { max-width: 56rem; }               /* the largest figure below the plate */
+main > #challenges { max-width: 44rem; }
+main > #mechanism, main > #sensitivity, main > #evidence { max-width: 52rem; }
+/* Spacing follows the beat. The controls drive the nerve drawing right below them: keep the two together. */
+main > #primer { margin-top: var(--sp-7); }
+main > #nerve { margin-top: var(--sp-5); }
+main > #map, main > #evidence { margin-top: var(--sp-9); }
+main p, footer p { max-width: 62ch; }
+footer {
+  margin-top: var(--sp-9); padding-block: var(--sp-4) var(--sp-7);
+  border-top: var(--rule-w) solid var(--ink); color: var(--ink-2); font-size: var(--fs-note);
+}
+footer a { color: var(--ink); font-weight: 600; }

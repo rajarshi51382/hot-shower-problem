@@ -1,59 +1,73 @@
-/* Primer (T20). Colors come from base.css. All rules are scoped under .primer so they cannot affect other components. */
-.primer {
-  max-width: 44rem;
-  margin: 0 auto;
-  line-height: 1.5;
-}
-.primer-heading { margin: 0 0 0.75rem; font-size: 1.5rem; line-height: 1.2; }
-.primer-count { margin: 0; font-size: 0.875rem; }
-.primer-title { margin: 0.125rem 0 0.375rem; font-size: 1.125rem; }
+/* Primer (T20), Plate 13 look. Tokens come from base.css. Every rule is scoped to .primer* so it cannot affect other components.
+   Shared rules live in theme.css and are not restyled here: the section title (.primer-heading), the button system
+   (.primer-button colours, border, shadow, press), the disclosure summary with its drawn chevron (.primer-summary) and the focus ring.
+   This file has no motion. */
+
+/* The primer sits in a closed disclosure. No card: it is part of the sheet. */
+.primer-wrap { max-width: none; margin: 0; border: 0; border-radius: 0; background: none; }
+.primer-summary { box-sizing: border-box; }
+.primer-summary:focus-visible { outline: var(--focus); outline-offset: 3px; }
+.primer-wrap > .primer { padding: var(--sp-3) 0 0; }
+
+.primer { max-width: none; margin: 0; line-height: 1.6; }
+.primer-heading { margin: 0 0 var(--sp-3); }
+/* A real step count, so it stays; plain sentence case, no tracking. */
+.primer-count { margin: 0; color: var(--ink-2); font-size: var(--fs-note); letter-spacing: 0; text-transform: none; }
+.primer-title { margin: var(--sp-1) 0 var(--sp-2); color: var(--ink); font-family: var(--text); font-size: var(--fs-h3); font-weight: 700; line-height: 1.3; }
 .primer-body { margin: 0; }
 /* On wide screens, room for the longest step keeps the buttons steadier. Phones have no space to spare. */
 @media (min-width: 40rem) { .primer-text { min-height: 9rem; } }
 
-.primer-figure { margin: 0.75rem 0; padding: 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
-.primer-svg { display: block; width: 100%; height: auto; }
-.primer-key, .primer-note { margin: 0.25rem 0 0; font-size: 0.875rem; }
-.primer-note { font-style: italic; }
+/* The figure is the same sheet as the plate: quiet ground, ink top edge, square, no box. */
+.primer-figure {
+  margin: var(--sp-3) 0 var(--sp-4); padding: var(--sp-3) var(--sp-2) var(--sp-2);
+  border: 0; border-top: var(--rule-w) solid var(--ink); border-radius: 0; background: var(--sheet-2); box-shadow: none;
+}
+.primer-svg { display: block; width: 100%; height: auto; overflow: visible; }
+/* The caption and the "simplified drawing" note stay directly under the figure, upright. */
+.primer-key, .primer-note { max-width: none; margin: var(--sp-2) 0 0; color: var(--ink-2); font-size: var(--fs-note); font-style: normal; line-height: 1.5; }
 
-.primer-axon { fill: #dfe4e8; stroke: var(--slate); stroke-width: 1; }
-.primer-myelin { fill: var(--slate); }
-.primer-myelin-damaged { fill: #fff; stroke: var(--red); stroke-width: 1.5; stroke-dasharray: 3 2; }
-.primer-gap { fill: #fff; stroke: var(--slate); stroke-width: 1.5; }
-.primer-gap-lit { fill: var(--slate); }
-.primer-slot { fill: #f1f3f4; }
-.primer-bar { fill: var(--slate); }
-.primer-bar-short { fill: #fff; stroke: var(--red); stroke-width: 2; }
+/* Fiber vocabulary, matching the plate. Ink is geometry and a signal that arrives; red is the damage and what it does. */
+.primer-axon { fill: var(--sheet-2); stroke: var(--ink); stroke-width: 1; }
+/* Flat fill is the fallback; the inline rule in index.html upgrades it to section hatching. */
+.primer-myelin { fill: var(--band); stroke: var(--ink); stroke-width: 1; }
+/* Stripped myelin: an empty, red dash-dot outline (shape and line style, not colour alone). */
+.primer-myelin.primer-myelin-damaged { fill: none; stroke: var(--red); stroke-width: 1.5; stroke-dasharray: 5 2 1 2; }
+.primer-gap { fill: var(--sheet-2); stroke: var(--ink); stroke-width: 1.5; }
+.primer-gap.primer-gap-lit { fill: var(--ink); }
+.primer-slot { fill: var(--hair); }
+.primer-bar { fill: var(--ink); }
+.primer-bar.primer-bar-short { fill: var(--sheet-2); stroke: var(--red); stroke-width: 2; }
 .primer-needed { stroke: var(--red); stroke-width: 1.5; stroke-dasharray: 5 4; }
-.primer-mark { fill: var(--red); font-size: 12px; font-weight: 700; }
+/* The drawing is 360 units wide. Under about 400 px of figure it is scaled down, so the label is set larger to stay 12 px or more on screen. */
+.primer-mark { fill: var(--red); font-family: var(--din); font-size: 12px; font-weight: 700; }
+@media (max-width: 480px) { .primer-mark { font-size: 17px; } }
 
-.primer-status { min-height: 1.5em; margin: 0 0 0.75rem; font-weight: 700; }
+.primer-status { min-height: 1.6em; margin: 0 0 var(--sp-3); color: var(--ink); font-weight: 700; }
 .primer-status-fail { color: var(--red); }
 
-.primer-safety { margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; border-left: 4px solid var(--red); background: var(--red-tint); color: var(--ink); }
-
-.primer-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem; }
-.primer-button {
-  min-height: 44px;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--slate);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--slate);
-  font: inherit;
-  cursor: pointer;
+/* The safety note is a true box: full width, tinted plate, ink border, no side stripe. Never collapsed. */
+.primer-safety {
+  box-sizing: border-box; max-width: none; margin: 0 0 var(--sp-4); padding: var(--sp-3) var(--sp-4);
+  border: var(--rule-w) solid var(--ink); border-radius: 0; background: var(--red-tint); color: var(--ink); font-size: var(--fs-body);
 }
-.primer-button-main, .primer-button[aria-pressed="true"] { background: var(--slate); color: #fff; }
-.primer-button[aria-pressed="true"] { text-decoration: underline; }
-.primer-button[aria-disabled="true"] { background: var(--surface); border-color: var(--line); color: var(--muted); cursor: default; }
 
-.primer-wrap { max-width: 44rem; margin: 0 auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
-.primer-summary {
-  display: block; position: relative; min-height: 44px; box-sizing: border-box; padding: 0.6rem 1rem 0.6rem 2.25rem;
-  color: var(--slate); font-weight: 600; cursor: pointer; list-style: none;
+/* Buttons: layout only. Their look is the shared system in theme.css. */
+.primer-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.primer-button { min-height: 44px; font: inherit; cursor: pointer; }
+/* The chosen temperature is also underlined, so the choice does not rest on the ink fill alone. */
+.primer-button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: .2em; }
+.primer-button[aria-disabled="true"] { cursor: not-allowed; }
+
+@media (forced-colors: active) {
+  .primer-figure { border-top-color: CanvasText; }
+  .primer-safety { border-color: CanvasText; }
+  .primer-axon, .primer-gap { fill: Canvas; stroke: CanvasText; }
+  .primer-myelin { fill: CanvasText; stroke: CanvasText; }
+  .primer-myelin.primer-myelin-damaged { fill: none; stroke: CanvasText; }
+  .primer-gap.primer-gap-lit, .primer-bar { fill: CanvasText; }
+  .primer-bar.primer-bar-short { fill: Canvas; stroke: CanvasText; }
+  .primer-slot { fill: Canvas; stroke: GrayText; stroke-width: 1; }
+  .primer-needed { stroke: CanvasText; }
+  .primer-mark { fill: CanvasText; }
 }
-.primer-summary::-webkit-details-marker { display: none; }
-.primer-summary::before { content: "▸"; position: absolute; left: 1rem; top: 0.6rem; }
-.primer-wrap[open] > .primer-summary::before { content: "▾"; }
-.primer-summary:focus-visible { outline: 3px solid var(--slate); outline-offset: 2px; border-radius: 8px; }
-.primer-wrap > .primer { padding: 0 1rem 1rem; }
