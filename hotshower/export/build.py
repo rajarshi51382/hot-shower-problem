@@ -245,7 +245,7 @@ def copy_results(out_dir=WEB_DATA, root=ROOT, log=print):
 
 
 def export(out_dir=WEB_DATA, coefficient_set="proposal", processes=8, loss_pct=LOSS_PCT, temps_c=TEMPS_C,
-           k_block_pct=K_BLOCK_PCT, mechanisms=MECHANISMS, provisional=True, log=print):  # fmt: skip
+           k_block_pct=K_BLOCK_PCT, mechanisms=MECHANISMS, provisional=False, log=print):  # fmt: skip
     """Compute and write failure_map.json and traces/**. Returns a summary dict."""
     out_dir = Path(out_dir)
     params = replace(Params(), coefficient_set=coefficient_set)

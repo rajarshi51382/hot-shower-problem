@@ -1,0 +1,30 @@
+parameter,unit,plan_or_recommended,source_value,source,how_checked,status,note
+alpha_m A; B; C,1/(ms mV); mV; mV,1.87; 25.41; 6.06,1.87; 25.41; 6.06,Schwarz & Eikhof 1987 Table 1 p.575; copies in Madzak 2010 and Tarnaud 2018,primary table read by rajarshi51382; copies read,confirmed,Woo: 1.872; 25.41; 6.06.
+beta_m A; B; C,1/(ms mV); mV; mV,3.97; 21; 9.41,3.97; 21; 9.41,Schwarz & Eikhof 1987 Table 1 p.575; copies in Madzak 2010 and Tarnaud 2018,primary table read by rajarshi51382; copies read,confirmed; Woo differs,Woo: 3.793; 21.001; 9.41. Likely swapped digits in Woo; run both
+alpha_h A; B; C,1/(ms mV); mV; mV,0.55; -27.74; 9.06,0.55; -27.74; 9.06,Schwarz & Eikhof 1987 Table 1 p.575; copies in Madzak 2010 and Tarnaud 2018,primary table read by rajarshi51382; copies read,confirmed,Woo: 0.549; -27.74; 9.06.
+beta_h A; B; C,1/ms; mV; mV,22.6; 56; 12.5,22.6; 56; 12.5,Schwarz & Eikhof 1987 Table 1 p.575; copies in Madzak 2010 and Tarnaud 2018,primary table read by rajarshi51382; copies read,confirmed,Woo: 22.57; 56; 12.5.
+alpha_n A; B; C,1/(ms mV); mV; mV,0.13; 35; 10,0.13; 35; 10,Schwarz & Eikhof 1987 Table 1 p.575; copies in Madzak 2010 and Tarnaud 2018,primary table read by rajarshi51382; copies read,confirmed,Woo: 0.129; 35; 10. Potassium rates are from Xenopus.
+beta_n A; B; C,1/(ms mV); mV; mV,0.32; 10; 10,0.32; 10; 10,Schwarz & Eikhof 1987 Table 1 p.575; copies in Madzak 2010 and Tarnaud 2018,primary table read by rajarshi51382; copies read,confirmed; Woo differs,Woo: 0.324; 35; 10. Run both Potassium rates are from Xenopus.
+Rate reference temperature,C,37,37,Schwarz & Eikhof 1987 as reproduced in Madzak 2010 sec 7.4 and Tarnaud 2018 app A.4,two secondary copies read; original paywalled,agree,Copies scale by Q10^((T-37)/10)
+Resting potential,mV,-78,-78,Schwarz & Eikhof 1987 as reproduced in Madzak 2010 sec 7.4 and Tarnaud 2018 app A.4; Woo 2010 Table 1 (PMC2862915),both read,agree,
+Q10 sodium activation,-,2.2,2.2,Schwarz & Eikhof 1987 abstract,abstract read,confirmed,Rat; 20-37 C. Xenopus 1.8 and 1.7 in Frankenhaeuser & Moore 1963 p.436 (PMC1368766)
+Q10 sodium inactivation,-,2.9,2.9,Schwarz & Eikhof 1987 abstract,abstract read,confirmed,Rat; fast phase. Xenopus 2.8 and 2.9 in Frankenhaeuser & Moore 1963 p.436 (PMC1368766)
+Q10 potassium,-,3,3,Madzak 2010 sec 7.4,read,supported,Hennings: 3.0. Xenopus 3.2 and 2.8 in Frankenhaeuser & Moore 1963 p.436 (PMC1368766)
+Q10 conductances,-,1.4,1.4,Howells 2013 (PMC3832120),Q10 passages read in full text,confirmed,Applied to all maximal conductances including leak and Barrett-Barrett pathways. Xenopus permeabilities: 1.3 Na and 1.2 K in Frankenhaeuser & Moore 1963 p.436 (PMC1368766). 1987 leak rise implies about 1.41 but its authors read it as deterioration. The model applies it to channels and leak and myelin; off in single-heat-effect runs
+Potassium gate power,-,n^4,n^2,Madzak 2010 and Tarnaud 2018 copies of the 1987 model,copies read,DIFFERS; named assumption,n^4 at node and on exposed membrane. With n^2 the 12% case fails at 34.74 C instead of 38.21 C; show both
+Sodium gate power,-,m^3 h,m^3 h,Madzak 2010 and Tarnaud 2018 copies of the 1987 model,copies read,agree,Confirmed in the model code
+Fiber diameter,um,15,15,Koles & Rasminsky 1972 p.354 (PMC1331199),page read,agree,Model takes it from Frijns 1995 Table II (read by rajarshi51382)
+Axon diameter,um,10.5,10.5,Koles & Rasminsky 1972 p.354 (PMC1331199),page read,agree,Model takes it from Frijns 1995 Table II (read by rajarshi51382). Node diameter is also 10.5. McIntyre: 11.5 for a 15 um fiber
+Segment length,um,1500,1380,Koles & Rasminsky 1972 p.354 (PMC1331199),page read,differs,Model takes it from Frijns 1995 Table II (read by rajarshi51382). With Koles lengths (1380 and node 2.5) 12% fails at 39.82 C. McIntyre: 1450
+Node length,um,1,1,McIntyre 2002 code (ModelDB 3810),code read,agree,Koles: 2.5
+Axial resistivity,ohm cm,70,70,McIntyre 2002 code (ModelDB 3810),code read,agree,
+Node capacitance,uF/cm2,2,2,McIntyre 2002 code (ModelDB 3810),code read,agree,Hennings: 2; Madzak: 2.8
+Node gNa,S/cm2,3.0,3.0,McIntyre 2002 code (ModelDB 3810),code read,mixed set,McIntyre pairs it with human-node sodium rates
+Node gK,S/cm2,0.08,0.08,McIntyre 2002 code (ModelDB 3810),code read,mixed set,McIntyre uses it for a slow channel with one gate
+Node gL,S/cm2,0.007,0.007,McIntyre 2002 code (ModelDB 3810),code read,agree,
+Myelin layers,-,145,145,McIntyre 2002 code (ModelDB 3810),code read,mixed set,McIntyre pairs 145 layers with an 11.5 um axon. Two membranes per layer; the model does the same
+Myelin capacitance per membrane,uF/cm2,1,0.1 per membrane,McIntyre 2002 code (ModelDB 3810),code read,DIFFERS; ASSUMPTION,Raj reports Frijns segment values imply about 1.17; McIntyre 0.1 belongs to a double-cable model
+Myelin conductance per membrane,S/cm2,0.001,0.001 per membrane,McIntyre 2002 code (ModelDB 3810),code read,agree; ASSUMPTION,Gives 488 Mohm per segment; Raj reports 139 in Frijns
+ENa; EK; rest,mV,66; -88; -78,66; -88; -78,Woo 2010 Table 1 (PMC2862915),table read,agree,
+Exposed membrane gNa; gK; gL,S/cm2,0.12; 0.036; 0.0003,standard squid values,Hodgkin & Huxley 1952,not opened in this check,ASSUMPTION,Squid values in a mammalian fiber
+Exposed membrane capacitance,uF/cm2,1,standard squid value,Hodgkin & Huxley 1952,not opened in this check,ASSUMPTION,Very influential: at 1.5 the 12% case fails at 34.58 C instead of 38.21 C
