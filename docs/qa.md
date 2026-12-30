@@ -27,6 +27,16 @@ Needs Node 22 or newer and Chrome or Edge on macOS, Windows or Linux (or set `CH
 | Section links | `index.html#sensitivity` opens at that section |
 | Reduced motion | with `prefers-reduced-motion: reduce`, no transition or animation over 0.01 s |
 | Touch scroll over the map | a vertical swipe on the map scrolls the page (phone) |
+| Nothing from other sites | no request leaves the site's own origin (fonts, CDNs, analytics) |
+| SVG only | no PNG, JPEG or WebP, loaded directly or as a CSS background |
+| No text left invisible | every piece of text is readable (opacity 0.2 or more) at some scroll position |
+| Text contrast | WCAG AA (4.5:1, or 3:1 for large text) against what is really under the text; text over a canvas, image or gradient is counted, not failed |
+| Text size | no visible text under 12 px, chart labels included |
+| 320 px reflow | no sideways scrolling at 320 px (phone) |
+| Outcomes in words | warming the nerve until it fails changes the nerve result and map status to "fails"/"stops"; the map legend names both outcomes |
+| Reduced motion, scrolling | no fixed or sticky box with text taller than 40% of the screen, no CSS or script smooth scrolling |
+
+Test another copy of the site with `node tests/e2e/run.mjs --web <folder>` (e.g. a revamp worktree) or `--url <url>`.
 
 Unit tests for components: `node --test "tests/web/*.test.mjs"`.
 
