@@ -31,23 +31,11 @@ def test_failure_map():
     assert set(found) == {(m, k) for m in d["mechanisms"] for k in d["k_block_pct"]}
     for c in found.values():
         assert len(c["failure_temp_c"]) == len(c["status"]) == len(d["loss_pct"])
+        if "arrives" in c:
+            assert len(c["arrives"]) == len(d["loss_pct"])
+            assert all(len(row) == len(d["temps_c"]) and all(isinstance(a, bool) for a in row) for row in c["arrives"])
         for t, s in zip(c["failure_temp_c"], c["status"]):
             assert s in STATUSES and (t is not None) == (s == "ok")
-    # Optional arrives grid (13:12 contract change). failure_temp_c is then the LOWEST failing
-    # temperature: everything below it arrives; above it the signal may come back briefly.
-    if "temps_c" in d:
-        assert d["temps_c"] == load("traces/index.json")["temps_c"]
-        for c in found.values():
-            grid = c["arrives"]
-            assert len(grid) == len(d["loss_pct"]) and all(len(row) == len(d["temps_c"]) for row in grid)
-            assert all(isinstance(v, bool) for row in grid for v in row)
-            for row, t, s in zip(grid, c["failure_temp_c"], c["status"]):
-                if s == "conducts_to_max":
-                    assert all(row)
-                if s == "fails_at_min":
-                    assert not row[0]
-                if s == "ok":
-                    assert all(a for a, temp in zip(row, d["temps_c"]) if temp < t)
 
 
 @pytest.mark.parametrize("mech,k,loss", COMBOS)
@@ -58,13 +46,17 @@ def test_trace_matches_map(mech, k, loss):
     i = fm["loss_pct"].index(loss)
     c = curves()[mech, k]
     ft, status = c["failure_temp_c"][i], c["status"][i]
-    grid, temps = c.get("arrives"), fm.get("temps_c")
     for r in d["runs"]:
         assert len(r["v_mv"]) == len(d["nodes"]) == 15
         assert all(len(row) == len(d["time_ms"]) for row in r["v_mv"])
         assert r["arrives"] == (r["last_node"] == 15)
-        if grid is not None and temps is not None and r["temp_c"] in temps:
-            expected = grid[i][temps.index(r["temp_c"])]  # the grid decides, return bands included
+        # The signal can get through again in a narrow range above failure_temp_c, so the simulated
+        # arrives grid is the outcome when the map has one; below failure_temp_c it must be true.
+        if "arrives" in c:
+            assert fm["temps_c"] == INDEX["temps_c"]
+            expected = c["arrives"][i][fm["temps_c"].index(r["temp_c"])]
+            assert expected is True or not (status == "conducts_to_max" or (status == "ok" and r["temp_c"] < ft))
+            assert expected is False or status != "fails_at_min" or r["temp_c"] > INDEX["temps_c"][0]
         else:
             expected = status == "conducts_to_max" or (status == "ok" and r["temp_c"] < ft)
         assert r["arrives"] == expected, f"{r['temp_c']} C disagrees with the map"

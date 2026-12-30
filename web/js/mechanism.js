@@ -52,6 +52,12 @@ export function compareText(map, state) {
   return `${lead} ${a}${one.status === 'ok' ? '' : ','} with this effect alone; with Everything it ${b}.`;
 }
 
+/** The mechanism to show: the current one if the data offers it, else "all", else the first offered. */
+export function pickMechanism(cur, ids) {
+  if (ids.includes(cur)) return cur;
+  return ids.includes('all') ? 'all' : ids[0];
+}
+
 export async function mount(element, store) {
   element.classList.add('panel', 'mechanism-switch');
   let index;
@@ -62,7 +68,9 @@ export async function mount(element, store) {
     console.error('mechanism.js: data load failed', err);
     return () => {};
   }
-  const ids = index.mechanisms;
+  const ids = Array.isArray(index.mechanisms) ? index.mechanisms : [];
+  // A value the data does not offer (an old link, say) would leave no option selected.
+  if (ids.length && !ids.includes(store.get().mechanism)) store.set({ mechanism: pickMechanism(store.get().mechanism, ids) });
   let map = null;
   getJSON(MAP_URL).then((m) => { map = m; render(); })
     .catch((err) => console.warn('mechanism.js: no comparison line', err));

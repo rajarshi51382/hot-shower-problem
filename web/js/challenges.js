@@ -58,12 +58,17 @@ export function arrivesAt(map, mechanism, kBlockPct, lossPct, tempC) {
   return o ? o.arrives : null;
 }
 
-/** Myelin-loss values whose nerve arrives at lowC but fails at highC. */
+/**
+ * Myelin-loss values whose nerve arrives at lowC but fails at highC. A nerve that has
+ * already failed at a cooler tested temperature and only briefly returns at lowC does not
+ * count: for that nerve, one degree of warming is not what stopped the signal.
+ */
 export function oneDegreeLosses(map, index, mechanism, kBlockPct, lowC = 37, highC = 38) {
   const lo = snap(lowC, index.temps_c), hi = snap(highC, index.temps_c);
   return index.loss_pct.filter(l =>
     arrivesAt(map, mechanism, kBlockPct, l, lo) === true &&
-    arrivesAt(map, mechanism, kBlockPct, l, hi) === false);
+    arrivesAt(map, mechanism, kBlockPct, l, hi) === false &&
+    !index.temps_c.some(t => t < lo && arrivesAt(map, mechanism, kBlockPct, l, t) === false));
 }
 
 /** Split the loss range into three labelled bins for a prediction. */
@@ -129,15 +134,35 @@ export function effectiveFailure(map, mechanism, kBlockPct, lossPct) {
   return { tempC: curve.failure_temp_c[i], bound: null };
 }
 
-/** Which single heat effect makes the nerve fail at a lower temperature? */
+/**
+ * Which single heat effect makes the nerve fail at a lower temperature?
+ * When both results are out of range on the same side (both still arrive at the hottest
+ * tested temperature, or both already fail at the coolest), the model cannot tell them
+ * apart: that is "undecided" (winner null), not "the same".
+ */
 export function compareMechanisms(map, kBlockPct, lossPct, tie = 0.2) {
   const na = effectiveFailure(map, 'na_inactivation', kBlockPct, lossPct);
   const k = effectiveFailure(map, 'k_channels', kBlockPct, lossPct);
-  if (!na || !k) return null;
+  if (!na || !k || na.tempC == null || k.tempC == null) return null;
   const diff = k.tempC - na.tempC;
-  const winner = Math.abs(diff) < tie || (na.bound && na.bound === k.bound) ? 'same'
+  if (na.bound && na.bound === k.bound) return { winner: null, undecided: true, na, k, diff };
+  // A tie needs two exact failure temperatures; a bound only says "at least this far".
+  const winner = !na.bound && !k.bound && Math.abs(diff) < tie ? 'same'
     : diff > 0 ? 'na_inactivation' : 'k_channels';
-  return { winner, na, k, diff };
+  return { winner, undecided: false, na, k, diff };
+}
+
+/** The tested loss nearest to lossPct where the two single heat effects can be compared, or null. */
+export const PIVOT_C = 37;
+export function answerableLoss(map, index, kBlockPct, lossPct, aboveC = null) {
+  const byDistance = [...index.loss_pct].sort((a, b) => Math.abs(a - lossPct) - Math.abs(b - lossPct) || a - b);
+  // aboveC: both single-effect failures must lie above it. The single-effect runs hold the other
+  // parts at their 37 °C values, so below 37 °C "fails at a lower temperature" would describe cooling.
+  const hit = byDistance.find(l => {
+    const r = compareMechanisms(map, kBlockPct, l);
+    return r && !r.undecided && (aboveC == null || (r.na.tempC > aboveC && r.k.tempC > aboveC));
+  });
+  return hit ?? null;
 }
 
 // ---------- DOM helpers ----------
@@ -285,20 +310,22 @@ export function healthyHot(map, index) {
   return { hotC: hot, lossPct: l0, answer: firstFail ? 'no' : 'yes', failC: firstFail ? firstFail[0] : null };
 }
 
-function oneDegree(map, index, store) {
+function oneDegree(map, index, store, auto) {
   const c = card('One degree', 'Start from an undamaged nerve and add damage until one degree of warming is enough to stop the signal.');
   const hh = healthyHot(map, index);
   const hotText = `${fmtT(hh.hotC)}\u00a0°C${hh.hotC >= 42 ? ', hotter than any fever' : ''}`;
   const choices = [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }, { id: 'just', label: 'Only just' }];
   let guess = null, done = false;
+  const seen = new Map(); // loss -> which of the two temperatures the visitor has looked at since the guess
   c.body.append(predictionStep(`A healthy nerve (${hh.lossPct}% stripped) is warmed to ${hotText}. Does its signal get through?`, choices, async id => {
     await ensureTraces(map, index.loss_pct.map(l => traceKey('all', Math.min(...index.k_block_pct), l)));
     guess = id;
     // Start from an undamaged nerve at 37 °C, so the answer has to be found, not handed over by the story.
-    store.set({ lossPct: Math.min(...index.loss_pct), tempC: snap(37, index.temps_c), kBlockPct: Math.min(...index.k_block_pct), mechanism: 'all' });
+    auto.set({ lossPct: Math.min(...index.loss_pct), tempC: snap(37, index.temps_c), kBlockPct: Math.min(...index.k_block_pct), mechanism: 'all' });
     tryNext(c,
-      `The nerve is now undamaged, at 37\u00a0°C. Add damage with the "Myelin stripped" slider or the map until the signal still arrives at 37\u00a0°C but fails at 38\u00a0°C. Keep the heat effect on "${ALL}" and potassium block at "None".`,
-      goTo('Go to the myelin slider', byId('ctl-loss')));
+      `The nerve is now undamaged, at 37\u00a0°C. Add damage with the "Myelin stripped" slider or the map until the signal still arrives at 37\u00a0°C but fails at 38\u00a0°C. Check each nerve at both temperatures. Keep the heat effect on "${ALL}" and potassium block at "None".`,
+      goTo('Go to the myelin slider', byId('ctl-loss')),
+      goTo('Go to the temperature slider', byId('ctl-temp')));
     check();
   }));
   /** The reveal for the guess, computed from the same data. */
@@ -317,7 +344,8 @@ function oneDegree(map, index, store) {
     if (!guess || done) return;
     const st = store.get();
     const mech = 'all', k = Math.min(...index.k_block_pct);
-    const loss = snap(st.lossPct, index.loss_pct);
+    const lo = snap(37, index.temps_c), hi = snap(38, index.temps_c);
+    const loss = snap(st.lossPct, index.loss_pct), t = snap(st.tempC, index.temps_c);
     const good = oneDegreeLosses(map, index, mech, k);
     if (!good.length) {
       say(c, 'None of the myelin-loss values we tested arrives at 37\u00a0°C and fails at 38\u00a0°C. That is a result too: the switch from arriving to failing happens between the values we tested.');
@@ -327,23 +355,35 @@ function oneDegree(map, index, store) {
       say(c, `Set the heat effect to "${ALL}" and potassium block to its lowest to test this one.`);
       return;
     }
+    if (!seen.has(loss)) seen.set(loss, new Set());
+    // A setting put there by a card's own "Lock in my guess" is not the visitor testing this one.
+    if (!auto.on && (t === lo || t === hi)) seen.get(loss).add(t);
     if (good.includes(loss)) {
-      done = true;
-      solved(c, document.createTextNode(
-        `With ${loss}% of the myelin stripped from each damaged segment, the signal arrives at 37\u00a0°C and fails at 38\u00a0°C. ` +
-        `In this data that happens at ${good.join('%, ')}%. ${reveal()}` +
-        'Why: losing myelin uses up the nerve\'s safety margin, so in this model, one degree of warming can be enough to stop the signal.'));
+      // Solved only once the visitor has looked at this nerve at both temperatures: finding the
+      // right amount of damage without warming it is not a test of "one degree".
+      if (seen.get(loss).has(lo) && seen.get(loss).has(hi)) {
+        done = true;
+        solved(c, document.createTextNode(
+          `With ${loss}% of the myelin stripped from each damaged segment, the signal arrives at 37\u00a0°C and fails at 38\u00a0°C. ` +
+          `In this data that happens at ${good.join('%, ')}%. ${reveal()}` +
+          'Why: losing myelin uses up the nerve\'s safety margin, so in this model, one degree of warming can be enough to stop the signal.'));
+        return;
+      }
+      say(c, t === lo ? `At ${loss}% stripped the signal arrives at 37\u00a0°C. Now warm this nerve to 38\u00a0°C.`
+        : t === hi ? `At ${loss}% stripped the signal fails at 38\u00a0°C. Now check this nerve at 37\u00a0°C.`
+          : `You are close at ${loss}% stripped. Check this nerve at 37\u00a0°C and at 38\u00a0°C.`);
       return;
     }
-    const at37 = arrivesAt(map, mech, k, loss, snap(37, index.temps_c));
-    say(c, at37
-      ? `At ${loss}% stripped the signal still arrives at 38\u00a0°C. Try more damage.`
-      : `At ${loss}% stripped the signal already fails at 37\u00a0°C. Try less damage.`);
+    const at37 = arrivesAt(map, mech, k, loss, lo), at38 = arrivesAt(map, mech, k, loss, hi);
+    say(c, at37 === false ? `At ${loss}% stripped the signal already fails at 37\u00a0°C. Try less damage.`
+      : at37 === true && at38 === true ? `At ${loss}% stripped the signal still arrives at 38\u00a0°C. Try more damage.`
+        : at37 === true && at38 === false ? `At ${loss}% stripped the signal already fails below 37\u00a0°C, before it briefly returns. Try less damage.`
+          : `The map has no result for ${loss}% stripped. Try another amount of damage.`);
   };
   return { node: c.node, update: check };
 }
 
-function rescue(map, index, store) {
+function rescue(map, index, store, auto) {
   const c = card('Bring a failing signal back', 'A damaged nerve has stopped carrying its signal in the warmth. Find out what lets it through again.');
   const choices = [
     { id: 'cooling', label: 'Cooling it down' },
@@ -374,7 +414,7 @@ function rescue(map, index, store) {
       `A nerve with ${start.lossPct}% of the myelin stripped from each damaged segment fails at ${fmt(start.tempC)}\u00a0°C. What will bring the signal back?`,
       choices, id => {
         guess = id;
-        store.set({ lossPct: start.lossPct, tempC: start.tempC, kBlockPct: start.kBlockPct, mechanism: start.mechanism });
+        auto.set({ lossPct: start.lossPct, tempC: start.tempC, kBlockPct: start.kBlockPct, mechanism: start.mechanism });
         if (truth === 'neither') {
           done = true;
           solved(c, document.createTextNode(
@@ -404,8 +444,12 @@ function rescue(map, index, store) {
       return;
     }
     const ok = arrivesAt(map, st.mechanism, st.kBlockPct, loss, t);
-    if (ok && st.kBlockPct === start.kBlockPct && t < start.tempC) got.cooling = true;
-    if (ok && st.kBlockPct > start.kBlockPct && t >= start.tempC) got.block = true;
+    // A rescue counts only when one thing changed: cooler with the same potassium block, or more block
+    // at the very temperature where the nerve failed (a warmer nerve is a different test). A setting put
+    // there by another card's "Lock in my guess" is not the visitor's rescue.
+    const sameTemp = Math.abs(t - start.tempC) < 1e-9;
+    if (!auto.on && ok && st.kBlockPct === start.kBlockPct && t < start.tempC) got.cooling = true;
+    if (!auto.on && ok && st.kBlockPct > start.kBlockPct && sameTemp) got.block = true;
     const need = ['cooling', 'block'].filter(k => opts[k]);
     if (need.every(k => got[k])) {
       done = true;
@@ -416,13 +460,13 @@ function rescue(map, index, store) {
         `Why: ${need.map(k => WHY[k]).join(' ')}`));
       return;
     }
-    const left = need.filter(k => !got[k]).map(k => (k === 'cooling' ? 'cooling (lower the temperature)' : `potassium block (keep at least ${fmt(start.tempC)}\u00a0°C)`));
+    const left = need.filter(k => !got[k]).map(k => (k === 'cooling' ? 'cooling (lower the temperature)' : `potassium block (keep the temperature at ${fmt(start.tempC)}\u00a0°C)`));
     say(c, `${ok ? 'The signal arrives.' : 'The signal fails.'} Still to find: ${left.join(' and ')}.`);
   };
   return { node: c.node, update: check };
 }
 
-function whichEffect(map, index, store) {
+function whichEffect(map, index, store, auto) {
   const c = card('Which heat effect matters more?',
     'Scientists disagree about this. Guess, then flip the "Which heat effect?" switch to check.');
   const mechs = index.mechanisms.filter(m => m === 'na_inactivation' || m === 'k_channels');
@@ -435,25 +479,46 @@ function whichEffect(map, index, store) {
     { id: 'k_channels', label: 'Potassium gates opening faster' },
     { id: 'same', label: 'About the same' },
   ];
-  let guess = null, done = false;
+  const { t_min_c: tMin, t_max_c: tMax } = map.meta;
+  let guess = null, nerve = null, done = false;
   const seen = new Set();
   c.body.append(predictionStep('For your current nerve, which single heat effect makes it fail at a lower temperature?', choices, id => {
-    guess = id;
-    tryNext(c, `Now try both "${NA}" and "${K}" on the switch, and watch where the map line moves.`,
+    // The guess is marked against one nerve, fixed here, whatever the sliders do afterwards.
+    const st = store.get(), k = st.kBlockPct, cur = snap(st.lossPct, index.loss_pct);
+    const loss = answerableLoss(map, index, k, cur, PIVOT_C);
+    if (loss == null) {
+      done = true;
+      say(c, `With ${k}% potassium block, these results have no tested nerve where the two heat effects can be compared inside the tested range (${fmtT(tMin)} to ${fmtT(tMax)}\u00a0°C) and that still conducts at ${PIVOT_C}\u00a0°C, so this challenge cannot be answered.`);
+      return;
+    }
+    guess = id; nerve = { loss, k };
+    const here = compareMechanisms(map, k, cur);
+    const moved = loss === cur ? ''
+      : here && !here.undecided
+        ? `With ${cur}% of the myelin stripped, the signal already fails at or below ${PIVOT_C}\u00a0°C with at least one heat effect on its own. The single-effect runs hold the other parts at their ${PIVOT_C}\u00a0°C values, so for that nerve "fails at a lower temperature" would describe cooling, not warming. We have moved the myelin stripped to ${loss}%, the nearest tested nerve that can answer the question. `
+        : `With ${cur}% of the myelin stripped, neither heat effect on its own gives a failure temperature inside the tested range (${fmtT(tMin)} to ${fmtT(tMax)}\u00a0°C), so that nerve cannot answer the question. We have moved the myelin stripped to ${loss}%, the nearest tested nerve that can. `;
+    if (loss !== cur) auto.set({ lossPct: loss });
+    tryNext(c, `${moved}Your guess is for the nerve with ${loss}% of the myelin stripped from each damaged segment and ${k}% potassium block. ` +
+      `Now try both "${NA}" and "${K}" on the switch for that nerve, and watch where the map line moves.`,
       goTo('Go to the switch', mechRadio));
     check();
   }));
   const check = () => {
     if (!guess || done) return;
     const st = store.get();
-    if (mechs.includes(st.mechanism)) seen.add(st.mechanism);
+    // Both looks must be at the nerve the guess was made for: a look with other damage or
+    // another potassium block compares two different nerves.
+    if (snap(st.lossPct, index.loss_pct) !== nerve.loss || st.kBlockPct !== nerve.k) {
+      say(c, `Set the myelin stripped back to ${nerve.loss}% and the potassium block to ${nerve.k}% to test this one.`);
+      return;
+    }
+    if (!auto.on && mechs.includes(st.mechanism)) seen.add(st.mechanism);
     if (seen.size < 2) {
       say(c, `Seen so far: ${[...seen].map(m => MECH_NAME[m]).join(', ') || 'none'}. Try both.`);
       return;
     }
-    const loss = snap(st.lossPct, index.loss_pct);
-    const r = compareMechanisms(map, st.kBlockPct, loss);
-    if (!r) { say(c, 'The map has no result for this exact setting. Try another amount of damage.'); return; }
+    const loss = nerve.loss;
+    const r = compareMechanisms(map, nerve.k, loss);
     done = true;
     const desc = e => (e.bound === 'above' ? `still arrives at ${fmt(e.tempC)}\u00a0°C, the hottest tested`
       : e.bound === 'below' ? `already fails at ${fmt(e.tempC)}\u00a0°C, the coolest tested` : `fails at ${fmt(e.tempC)}\u00a0°C`);
@@ -489,7 +554,9 @@ export async function mount(element, store) {
   const list = h('div', { class: 'ch-list' });
   element.append(list);
   map = withTraces(map);
-  const items = [oneDegree, rescue, whichEffect].map(f => f(map, index, store));
+  // Lock-time changes made by a card itself go through auto.set, so the cards can tell them from the visitor's own.
+  const auto = { on: false, set(patch) { auto.on = true; try { store.set(patch); } finally { auto.on = false; } } };
+  const items = [oneDegree, rescue, whichEffect].map(f => f(map, index, store, auto));
   for (const it of items) list.append(it.node);
   onSolved = () => {
     const n = list.querySelectorAll('.ch-card.is-solved').length, total = items.length;

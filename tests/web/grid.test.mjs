@@ -96,3 +96,61 @@ test('a fails_at_min row whose grid lets the signal through is described as arri
   assert.match(text, /^The signal arrives here, but only just/);
   assert.doesNotMatch(text, /^The signal fails/);
 });
+
+// ---------- from the site fix pass ----------
+// The grid (one run per tested temperature) and the status (a 0.02 °C search that can step over
+// a narrow range) may disagree. The sentence must then follow the grid, like the marker does.
+const T4 = [33, 34, 35, 36];
+const odd = rows => ({
+  meta: { t_min_c: 33, t_max_c: 36 }, loss_pct: [0, 10, 20], temps_c: T4, k_block_pct: [0],
+  curves: [{ mechanism: 'all', k_block_pct: 0, failure_temp_c: [null, 35.5, null],
+    status: ['conducts_to_max', 'ok', 'fails_at_min'], arrives: rows }],
+});
+
+test('fails_at_min column where the grid lets the signal through says it arrives', () => {
+  const g = odd([[true, true, true, true], [true, true, true, false], [false, true, true, false]]);
+  const o = M.outcome(g, g.curves[0], 20, 34);
+  assert.deepEqual([o.arrives, o.returnsAbove, o.failsBelow, o.failsAgainAtC], [true, true, false, 36]);
+  const text = M.describe(o, 34, g);
+  assert.match(text, /^The signal arrives here, but only just: this nerve first fails at 33\.0 °C, the coolest temperature tested/);
+  assert.doesNotMatch(text, /The signal fails/);
+  assert.match(M.describe(M.outcome(g, g.curves[0], 20, 33), 33, g), /^The signal fails\. It fails even at 33\.0/);
+});
+
+test('conducts_to_max column with a failing grid cell says it fails there', () => {
+  const g = odd([[true, false, true, true], [true, true, true, false], [false, false, false, false]]);
+  const o = M.outcome(g, g.curves[0], 0, 34);
+  assert.deepEqual([o.arrives, o.failsBelow], [false, true]);
+  const text = M.describe(o, 34, g);
+  assert.match(text, /^The signal fails at this tested temperature, although .* found none up to 36\.0 °C/);
+  assert.doesNotMatch(text, /The signal arrives/);
+  assert.match(M.describe(M.outcome(g, g.curves[0], 0, 35), 35, g), /^The signal arrives\. It still arrives at 36\.0/);
+});
+
+test('grid failure below failure_temp_c is not described as being above it', () => {
+  const g = odd([[true, true, true, true], [true, false, true, false], [false, false, false, false]]);
+  const o = M.outcome(g, g.curves[0], 10, 34);
+  assert.deepEqual([o.arrives, o.failsBelow], [false, true]);
+  const text = M.describe(o, 34, g);
+  assert.match(text, /^The signal fails at this tested temperature, although .* first found a failure at 35\.5 °C, 1\.5 °C warmer/);
+  assert.doesNotMatch(text, /above that|cooling/i);
+  // an ordinary failure above the failure temperature is not "failsBelow"
+  assert.equal(M.outcome(g, g.curves[0], 10, 36).failsBelow, false);
+});
+
+test('for every setting in the repo data the sentence agrees with the marker', async () => {
+  const map = await rj('failure_map.json');
+  const temps = Array.isArray(map.temps_c) ? map.temps_c : index.temps_c;
+  let n = 0;
+  for (const curve of map.curves) for (const l of map.loss_pct) for (const t of temps) {
+    const o = M.outcome(map, curve, l, t);
+    if (!o) continue;
+    const text = M.describe(o, t, map);
+    const where = JSON.stringify({ m: curve.mechanism, k: curve.k_block_pct, l, t, text });
+    assert.equal(/^The signal arrives/.test(text), o.arrives, where);
+    assert.equal(/^The signal fails/.test(text), !o.arrives, where);
+    assert.doesNotMatch(text, /-\d|NaN|undefined|null/, where);
+    n++;
+  }
+  assert.ok(n > 0);
+});

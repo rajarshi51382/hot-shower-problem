@@ -88,3 +88,51 @@ test('fiber strip: damaged sleeves are shortened at both ends, with bare axon at
   const first = g[Math.min(...HURT)];
   assert.ok(stop > first.x && stop < first.x + first.width, 'stops inside the first damaged segment');
 });
+
+// ---------- from the site fix pass: the story's nerve must be a reliable one ----------
+const TEMPS = Array.from({ length: 25 }, (_, i) => 33 + i * 0.5);
+// One curve with an arrives grid. rows: per loss, a function saying at which temperatures it fails.
+const gridMap = (rows, { fails = rows.map(() => null), status = rows.map(() => 'ok') } = {}) => ({
+  meta: { fixture: true, t_min_c: 33, t_max_c: 45 },
+  loss_pct: rows.map((_, i) => i), temps_c: TEMPS,
+  k_block_pct: [0], mechanisms: ['all'],
+  curves: [{ mechanism: 'all', k_block_pct: 0, failure_temp_c: fails, status,
+    arrives: rows.map((failing) => TEMPS.map((t) => !failing(t))) }],
+});
+const never = () => false;
+const from = (ft) => (t) => t >= ft;
+
+test('with an arrives grid, the grid decides, not failure_temp_c', () => {
+  // failure_temp_c says 1% fails from 40 and 2% from 37.5; the grid says the opposite.
+  const map = gridMap([never, from(37.5), from(40)], { fails: [null, 40, 37.5], status: ['conducts_to_max', 'ok', 'ok'] });
+  assert.equal(pickLoss(map), 1);
+  assert.equal(resultAt(map, 1, COOL_C), true);
+  assert.equal(resultAt(map, 1, WARM_C), false);
+  assert.equal(resultAt(map, 2, WARM_C), true);
+});
+
+test('a nerve that already failed at a cooler temperature is not Maya\'s nerve', () => {
+  // Fails 35.5-36.5, gets through again at 37-37.5, fails from 38.
+  const band = (t) => (t >= 35.5 && t <= 36.5) || t >= 38;
+  assert.equal(pickLoss(gridMap([never, band], { fails: [null, 35.5], status: ['conducts_to_max', 'ok'] })), null);
+  // A clean neighbor is used even when the middle of the candidates is a band nerve.
+  const mixed = gridMap([never, from(37.5), band, band], { fails: [null, 37.5, 35.5, 35.5], status: ['conducts_to_max', 'ok', 'ok', 'ok'] });
+  assert.equal(pickLoss(mixed), 1);
+  assert.equal(resultAt(mixed, 2, COOL_C), true); // the grid still reports what happens at 37
+});
+
+test('a nerve that fails at the coldest temperature tested is not Maya\'s nerve', () => {
+  const band = (t) => t < 37 || t >= 38; // arrives only at 37 and 37.5
+  assert.equal(pickLoss(gridMap([never, band], { fails: [null, null], status: ['conducts_to_max', 'fails_at_min'] })), null);
+});
+
+test('a file with the wrong shape throws in pickLoss (mount turns that into its error message)', () => {
+  assert.throws(() => pickLoss({}));
+  assert.throws(() => pickLoss(null));
+});
+
+test('in the current data, the story nerve has not failed at any cooler tested temperature', () => {
+  const loss = pickLoss(real);
+  if (loss === null || !Array.isArray(real.temps_c)) return;
+  for (const t of real.temps_c.filter((x) => x <= COOL_C)) assert.equal(resultAt(real, loss, t), true, `${loss}% at ${t}`);
+});

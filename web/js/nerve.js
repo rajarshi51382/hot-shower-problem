@@ -198,7 +198,7 @@ export async function mount(element, store) {
       rest: starts[starts.length >> 1],
       peakSoFar: run.v_mv.map((row) => { let m = -Infinity; return row.map((v) => (m = Math.max(m, v))); }),
       outcome: outcomeText(run),
-      change: changeText(previous, at, run),
+      change: changeText(previous, at, run, file.runs),
       before: compare ? { temp: b.at.temp, peaks: b.run.v_mv.map((row) => Math.max(...row)) } : null,
     };
     ui.keyPrev.hidden = !compare;
@@ -472,13 +472,18 @@ function outcomeText(run) {
 }
 
 // Only when temperature is the single thing that changed and it flipped the outcome.
-function changeText(before, at, run) {
+export function changeText(before, at, run, runs = []) {
   if (!before || before.run.arrives === run.arrives) return '';
   const a = before.at;
   if (a.loss !== at.loss || a.k !== at.k || a.state.mechanism !== at.state.mechanism) return '';
   const d = Number((at.temp - a.temp).toFixed(3));
   const lead = `${Math.abs(d)}\u00a0°C ${d > 0 ? 'warmer' : 'cooler'} than before, and the signal`;
-  return run.arrives ? `${lead} gets through. Heat injures nothing in this model.` : `${lead} no longer gets through.`;
+  if (!run.arrives) return `${lead} no longer gets through.`;
+  if (d < 0) return `${lead} gets through. Heat injures nothing in this model.`;
+  // Warming brought it back (a band where the model lets the signal through again): say so plainly,
+  // and say if the stored results show it failing again further up.
+  const failsAbove = runs.some((r) => r.temp_c > at.temp && !r.arrives);
+  return `${lead} gets through again.${failsAbove ? ' Warmer still, it stops again.' : ''}`;
 }
 
 function checkTrace(file, path) {

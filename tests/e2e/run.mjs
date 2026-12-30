@@ -131,12 +131,12 @@ const results = [];
 const check = (viewport, name, pass, detail = '') => results.push({ viewport, name, pass, detail });
 const skip = (viewport, name, detail) => results.push({ viewport, name, pass: true, skipped: true, detail });
 
-async function load(vp, { reducedMotion = false } = {}) {
+async function load(vp, { reducedMotion = false, page = '' } = {}) {
   consoleErrors = []; requests = [];
   await send('Emulation.setDeviceMetricsOverride', { width: vp.width, height: vp.height, deviceScaleFactor: vp.scale, mobile: vp.mobile });
   await send('Emulation.setTouchEmulationEnabled', { enabled: vp.mobile, maxTouchPoints: vp.mobile ? 1 : 0 });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reducedMotion ? 'reduce' : 'no-preference' }] });
-  await send('Page.navigate', { url: BASE });
+  await send('Page.navigate', { url: BASE + page });
   // Wait until every section is either hidden or filled in by its component (at most 15 s).
   for (let i = 0; i < 60; i++) {
     await sleep(250);
@@ -168,6 +168,14 @@ for (const vp of VIEWPORTS) {
   // 2. console errors (missing components are expected until every task lands)
   const errs = consoleErrors.filter(e => !(ALLOW_MISSING && /did not load/.test(e)));
   check(vp.name, 'no console errors', errs.length === 0, errs.slice(0, 5).join(' | '));
+  // 2b. every section is built. A component that exists but broke always fails. A section hidden
+  //     because its file does not exist fails too, unless --allow-missing.
+  const sections = await ev(`[...document.querySelectorAll('main > section')].map(s=>({id:s.id,hidden:s.hidden,empty:!s.children.length,broken:/This part of the page (didn.t load|is not available)/.test(s.textContent)}))`);
+  const brokenIds = sections.filter(s => s.broken).map(s => s.id);
+  const notBuilt = sections.filter(s => !s.broken && (s.hidden || s.empty)).map(s => s.id);
+  check(vp.name, 'no section is broken', brokenIds.length === 0, brokenIds.join(', '));
+  if (notBuilt.length && ALLOW_MISSING) skip(vp.name, 'every section is built', `not built: ${notBuilt.join(', ')} (--allow-missing)`);
+  else check(vp.name, 'every section is built', notBuilt.length === 0, notBuilt.length ? `hidden or empty: ${notBuilt.join(', ')}` : `${sections.length} sections`);
   // 3. sample-data label shown whenever a data file is a fixture
   const fixture = await ev("Promise.all(['failure_map.json','sensitivity.json','checks.json','traces/index.json'].map(f=>fetch('data/'+f).then(r=>r.json()).then(d=>!!d.meta?.fixture).catch(()=>false))).then(a=>a.some(Boolean))");
   const banner = await ev("(()=>{const b=document.getElementById('sample-banner');return !!b && !b.hidden && b.offsetParent!==null})()");
@@ -289,6 +297,16 @@ for (const vp of VIEWPORTS) {
     const ok = ARRIVES.test(before[0]) && FAILS.test(after[0]) && (!after[1] || FAILS.test(after[1])) && ARRIVES.test(legend) && FAILS.test(legend);
     check(vp.name, 'outcomes are given in words, not colour alone', ok, `start: "${before[0].slice(0, 40)}"; after warming: "${after[0].slice(0, 40)}" / map: "${after[1].slice(0, 120)}"`);
   }
+
+  // 14b. a link to a section from another page (or a reload) lands on that section
+  await load(vp, { page: 'index.html#sensitivity' });
+  let top = null;
+  for (let i = 0; i < 20; i++) {
+    top = await ev("(()=>{const t=document.getElementById('sensitivity')?.getBoundingClientRect().top;return t==null?null:Math.round(t)})()");
+    if (top != null && Math.abs(top) < 300) break;
+    await sleep(150);
+  }
+  check(vp.name, 'index.html#sensitivity opens at that section', top != null && Math.abs(top) < 300, `section top ${top}px`);
 
   // 6. reduced motion: no running transitions or animations longer than 0.01 s
   await load(vp, { reducedMotion: true });

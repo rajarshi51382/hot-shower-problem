@@ -5,14 +5,19 @@
 //   node scripts/check-final-data.mjs --base-dir <dir> compare against a folder laid out like web/data/
 //   node scripts/check-final-data.mjs --allow-sample   don't fail on sample (fixture) data, for a dry run
 //
-// 1. Data: no sample files left, one model version, the lists agree, every trace file is present.
-// 2. Every check: web tests (including the 1,350-trace agreement test), the contract tests if pytest is
-//    available, the browser check (tests/e2e/run.mjs) and check-site, none of them with --allow-missing.
+// 1. Data: no sample files left (the four top-level files and every trace), one model version, the
+//    lists agree, every trace file is present and no other file sits in traces/. Data still marked
+//    provisional is printed as TODO.
+// 2. Every check: web tests (including the agreement test over every trace), the contract tests if
+//    pytest is available, the browser check (tests/e2e/run.mjs) and check-site, none of them with
+//    --allow-missing.
 // 3. Headline results the page copy depends on (story nerve, one-degree losses, sensitivity summary).
 // 4. Every outcome (heat effect x potassium block x loss x temperature) that changed since the base.
-// Exits 1 if anything fails. Writes nothing.
+// Exits 1 if anything fails. TODO and SKIP lines do not change the exit code, but the last line
+// names them and then does not say "All checks passed". Writes nothing.
+// Needs Node 22 or newer, and Chrome or Edge for the browser check.
 
-import { readFile, access } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -35,7 +40,7 @@ const sensitivity = await optional('web/js/sensitivity.js');
 
 const results = [];
 const report = (status, name, detail = '') => {
-  results.push({ status, name });
+  results.push({ status, name, detail });
   console.log(`${status.padEnd(4)}  ${name}${detail ? ` — ${detail}` : ''}`);
 };
 const check = (ok, name, detail) => report(ok ? 'PASS' : 'FAIL', name, detail);
@@ -74,36 +79,50 @@ for (const key of ['loss_pct', 'k_block_pct', 'mechanisms', 'temps_c']) {
 const curvesMissing = index.mechanisms.flatMap((m) => index.k_block_pct.filter((k) => !findCurve(map, m, k)).map((k) => `${m} k${k}`));
 check(!curvesMissing.length, 'a failure-map curve for every heat effect and potassium block', curvesMissing.slice(0, 5).join(', '));
 const traceNames = index.mechanisms.flatMap((m) => index.k_block_pct.flatMap((k) => index.loss_pct.map((l) => `${m}_k${k}_l${l}.json`)));
-const absent = [];
-const sampleTraces = [];
-const otherVersion = [];
+const few = (list) => `${list.length}: ${list.slice(0, 3).join(', ')}${list.length > 3 ? ', …' : ''}`;
+const absent = [], unreadable = [], sampleTraces = [], otherVersion = [], provisionalTraces = [];
 for (const n of traceNames) {
-  try {
-    const meta = JSON.parse(await readFile(join(DATA, 'traces', n), 'utf8')).meta ?? {};
-    if (meta.fixture) sampleTraces.push(n);
-    if (meta.model_version !== versions[0]) otherVersion.push(`${n} (${meta.model_version})`);
-  } catch { absent.push(n); }
+  let text;
+  try { text = await readFile(join(DATA, 'traces', n), 'utf8'); } catch { absent.push(n); continue; }
+  let meta;
+  try { meta = JSON.parse(text).meta ?? {}; } catch { unreadable.push(n); continue; }
+  if (meta.fixture) sampleTraces.push(n);
+  if (meta.model_version !== index.meta?.model_version) otherVersion.push(`${n} (${meta.model_version})`);
+  if (meta.provisional) provisionalTraces.push(n);
 }
-check(traceNames.length > 0 && !absent.length, `all ${traceNames.length} trace files present and readable`, absent.length ? `${absent.length} missing or unreadable, e.g. ${absent.slice(0, 3).join(', ')}` : '');
-// A trace the export failed to rewrite would still be the old sample file under the same name.
-if (sampleTraces.length && ALLOW_SAMPLE) report('SKIP', 'no sample trace files left', `${sampleTraces.length} still sample (--allow-sample)`);
-else check(!sampleTraces.length, 'no sample trace files left', sampleTraces.length ? `${sampleTraces.length} still sample, e.g. ${sampleTraces.slice(0, 3).join(', ')}` : '');
-check(!otherVersion.length, 'every trace file has the same model version', otherVersion.slice(0, 3).join(', '));
+check(!absent.length, `all ${traceNames.length} trace files present`, absent.length ? `${absent.length} missing, e.g. ${absent.slice(0, 3).join(', ')}` : '');
+check(!unreadable.length, 'every trace file is valid JSON', unreadable.length ? few(unreadable) : '');
+if (sampleTraces.length && ALLOW_SAMPLE) report('SKIP', 'no sample data left in the trace files', `still sample, ${few(sampleTraces)} (--allow-sample)`);
+else check(!sampleTraces.length, 'no sample data left in the trace files', sampleTraces.length ? `still sample, ${few(sampleTraces)}` : '');
+check(!otherVersion.length, `every trace file has the model version of traces/index.json (${index.meta?.model_version})`, otherVersion.length ? few(otherVersion) : '');
+const listed = new Set([...traceNames, 'index.json']);
+const stray = (await readdir(join(DATA, 'traces'))).filter((n) => !listed.has(n));
+check(!stray.length, 'no file in traces/ that traces/index.json does not list', stray.length ? few(stray) : '');
+const provisional = FILES.filter((f) => now[f].meta?.provisional);
+if (provisional.length || provisionalTraces.length) {
+  report('TODO', 'data is still marked provisional', [...provisional, ...(provisionalTraces.length ? [`${provisionalTraces.length} trace files`] : [])].join(', ')
+    + (index.meta?.provisional_reason ? `. Reason given: ${index.meta.provisional_reason}` : ''));
+}
 
 // ---------- 2. every check ----------
 console.log('\n2. Tests and checks (none with --allow-missing)');
 function run(name, cmd, cmdArgs, { optionalFile } = {}) {
   if (optionalFile && !existsSync(join(ROOT, optionalFile))) { report('SKIP', name, `${optionalFile} not on this branch`); return; }
   const r = spawnSync(cmd, cmdArgs, { cwd: ROOT, encoding: 'utf8', timeout: 10 * 60 * 1000 });
-  const tail = `${r.stdout || ''}${r.stderr || ''}`.trim().split('\n').filter((l) => /^(ℹ (pass|fail)|FAIL|\d+\/\d+ passed|=+.*(passed|failed))/.test(l.trim())).join('; ');
+  const tail = `${r.stdout || ''}${r.stderr || ''}`.trim().split('\n').filter((l) => /^((ℹ|#) (pass|fail)|FAIL|\d+\/\d+ passed|=+.*(passed|failed)|\d+ (passed|failed))/.test(l.trim())).join('; ');
   check(r.status === 0, name, tail || (r.error ? r.error.message : `exit ${r.status}`));
 }
 run('web tests, including agreement with every trace', process.execPath, ['--test', 'tests/web/*.test.mjs']);
 const hasCmd = (c, a) => spawnSync(c, a, { encoding: 'utf8' }).status === 0;
-// pytest is a dev extra in pyproject.toml, so plain "uv run pytest" would not find it in a fresh checkout.
-if (hasCmd('uv', ['--version'])) run('contract tests', 'uv', ['run', '--extra', 'dev', 'pytest', '-q', 'tests/contracts']);
-else if (hasCmd('python3', ['-c', 'import pytest'])) run('contract tests', 'python3', ['-m', 'pytest', '-q', 'tests/contracts']);
-else report('SKIP', 'contract tests', 'neither uv nor pytest is installed here');
+// pytest is in the "dev" extra, which a plain "uv run" does not install. Use the project's own
+// .venv when it already has pytest; otherwise let uv add the extra; otherwise any Python with pytest.
+// ("python3" on Windows is usually the Store stub, so "python" is tried as well.)
+const venvPython = [join(ROOT, '.venv', 'Scripts', 'python.exe'), join(ROOT, '.venv', 'bin', 'python')].find((p) => existsSync(p));
+const python = [venvPython, 'python', 'python3'].filter(Boolean).find((p) => hasCmd(p, ['-c', 'import pytest']));
+if (venvPython && python === venvPython) run('contract tests', venvPython, ['-m', 'pytest', '-q', 'tests/contracts']);
+else if (hasCmd('uv', ['--version'])) run('contract tests', 'uv', ['run', '--extra', 'dev', 'pytest', '-q', 'tests/contracts']);
+else if (python) run('contract tests', python, ['-m', 'pytest', '-q', 'tests/contracts']);
+else report('SKIP', 'contract tests', 'neither uv nor a Python with pytest is installed here');
 run('browser check at 360 px and 1280 px', process.execPath, ['tests/e2e/run.mjs'], { optionalFile: 'tests/e2e/run.mjs' });
 run('check-site (files, imports, every trace URL)', process.execPath, ['scripts/check-site.mjs', '--self-test'], { optionalFile: 'scripts/check-site.mjs' });
 
@@ -165,6 +184,13 @@ else {
 }
 
 const failed = results.filter((r) => r.status === 'FAIL');
-console.log(`\n${failed.length ? `${failed.length} FAILED: ${failed.map((r) => r.name).join('; ')}` : 'All checks passed.'}`
-  + ` (${results.filter((r) => r.status === 'PASS').length} passed, ${results.filter((r) => r.status === 'SKIP').length} skipped)`);
+const todo = results.filter((r) => r.status === 'TODO');
+const skippedChecks = results.filter((r) => r.status === 'SKIP');
+const open = [
+  ...(todo.length ? [`${todo.length} TODO: ${todo.map((r) => r.name).join('; ')}`] : []),
+  ...(skippedChecks.length ? [`${skippedChecks.length} SKIPPED: ${skippedChecks.map((r) => r.name).join('; ')}`] : []),
+];
+const verdict = failed.length ? `${failed.length} FAILED: ${failed.map((r) => r.name).join('; ')}`
+  : open.length ? 'No check failed, but this is NOT a complete pass.' : 'All checks passed.';
+console.log(`\n${[verdict, ...open].join('\n')}\n(${results.filter((r) => r.status === 'PASS').length} passed, ${failed.length} failed, ${todo.length} to do, ${skippedChecks.length} skipped)`);
 process.exit(failed.length ? 1 : 0);

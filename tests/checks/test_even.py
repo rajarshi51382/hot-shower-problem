@@ -28,11 +28,27 @@ def test_report_is_complete_and_serializable(report):
 def test_status_follows_the_written_rule(report):
     """Either direction is acceptable, so the outcome itself is not pinned and "pass" is never used."""
     assert report["status"] == ("reported" if all(report["controls"].values()) else "fail")
-    assert len(report["controls"]) == 3
+    assert len(report["controls"]) == 4
+    assert set(report["blocking_loss_pct"]) == set(even.CASES)
     for name, curve in report["blocking_loss_pct"].items():
         assert len(curve) == len(even.TEMPS_C)
-        assert report["directions"][name] == even.direction(curve)
-        assert f"warming {report['directions'][name]}" in report["result"]
+        nodes = report["furthest_node_fired"][name]
+        assert len(nodes) == len(curve)
+        expected = even.direction(curve) if even.started(nodes) else even.NOT_JUDGED
+        assert report["directions"][name] == expected
+        assert f"warming {expected}" in report["result"]
+
+
+def test_a_curve_with_a_failed_start_is_not_judged(measured, report):
+    """Block counts as conduction block only if a signal started. Judged curves must all pass that."""
+    assert even.started([None, 3, 15]) and not even.started([3, 0, 15])
+    control = report["controls"]["a signal starts in every blocked run that is judged"]
+    assert control == all(even.started(report["furthest_node_fired"][name]) for name in even.JUDGED)
+    broken = copy.deepcopy(measured)
+    broken["furthest_node"]["even_all"] = [0] * len(even.TEMPS_C)
+    broken["directions"]["even_all"] = even.NOT_JUDGED
+    out = even.report(broken)
+    assert "no node fired" in out["result"] and "warming not judged" in out["result"]
 
 
 def test_a_failed_control_fails_the_check(measured):
@@ -50,10 +66,12 @@ def test_the_two_patterns_differ_only_as_described():
     assert even.PARANODAL.lesion_segments == Params().lesion_segments
     assert replace(even.EVEN_ALL, lesion_segments=even.EVEN_THREE.lesion_segments) == even.EVEN_THREE
     assert even.EVEN_ALL.lesion_segments == tuple(range(1, Params().n_nodes))
+    assert replace(even.EVEN_REST, lesion_segments=even.EVEN_THREE.lesion_segments) == even.EVEN_THREE
+    assert even.EVEN_REST.lesion_segments == tuple(range(2, Params().n_nodes))  # stimulated end intact
 
 
 def test_reported_loss_separates_conduction_from_block(report):
-    params = {"paranodal": even.PARANODAL, "even_three": even.EVEN_THREE, "even_all": even.EVEN_ALL}
+    params = even.CASES
     for name, curve in report["blocking_loss_pct"].items():
         for temp, loss in list(zip(even.TEMPS_C, curve))[::4]:
             if loss is None:

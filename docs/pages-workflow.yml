@@ -40,7 +40,9 @@ jobs:
           '
       - name: Web tests
         run: node --test "tests/web/*.test.mjs"
-      - name: Check the site locally under the Pages subfolder
+      # Fails, and so publishes nothing, if a component in COMPONENTS (web/js/main.js) has no file
+      # or if any data file is made-up sample data (meta.fixture: true).
+      - name: Check the site locally under the Pages subfolder (no missing component, no sample data)
         run: node scripts/check-site.mjs --self-test
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
