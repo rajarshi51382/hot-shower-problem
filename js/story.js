@@ -10,8 +10,8 @@ export const COOL_C = 37;
 export const WARM_C = 38;
 const SETTING = { mechanism: 'all', kBlockPct: 0 };
 
-// Same wording as docs/copy.md, web/about.html and primer.js; keep them in step. Draft until Raj
-// approves it. Source: Smith 1994, p. 229 (reference 6), except the last sentence, our advice.
+// Same wording as docs/copy.md, web/about.html and primer.js; keep them in step.
+// Source: Smith 1994, p. 229 (reference 6), except the last sentence, our advice.
 export const SAFETY = 'Heat can still be dangerous. Symptoms can worsen quickly and severely with warming. A person may need support to prevent drowning in a hot bath, and one fatal scalding in a hot bath has been reported. Do not use heat to test your symptoms.';
 
 export const STEPS = [
@@ -45,12 +45,18 @@ export const STEPS = [
 /**
  * The myelin loss for the story: a tested value whose signal arrives at 37 °C and fails at 38 °C.
  * If several qualify, the middle one. null if none does, so the story never makes one up.
+ * A nerve that already failed at a cooler temperature (status fails_at_min, or 37 °C lying in a
+ * band where the signal gets through again) does not qualify: "she can see clearly" and "cooling
+ * brings the signal back" would not be true of it, and the map below would say otherwise.
  */
 export function pickLoss(map) {
   const curve = findCurve(map, SETTING.mechanism, SETTING.kBlockPct);
   if (!curve) return null;
-  const fits = map.loss_pct.filter((loss) => outcome(map, curve, loss, COOL_C)?.arrives === true
-    && outcome(map, curve, loss, WARM_C)?.arrives === false);
+  const fits = map.loss_pct.filter((loss) => {
+    const cool = outcome(map, curve, loss, COOL_C);
+    return cool?.arrives === true && cool.status !== 'fails_at_min' && cool.returnsAbove !== true
+      && outcome(map, curve, loss, WARM_C)?.arrives === false;
+  });
   return fits.length ? fits[(fits.length - 1) >> 1] : null;
 }
 
@@ -218,9 +224,12 @@ export async function mount(element, store) {
   const cleanup = () => { restoreCta(); heroCleanup(); stripCleanup(); closingCleanup(); element.replaceChildren(); };
   element.replaceChildren(el('div', { class: 'story' }, heading, el('p', {}, 'Loading the story…')));
 
-  let map;
+  let map, loss, isSample;
   try {
+    // A file that parses but has the wrong shape also ends in the message below.
     map = await getJSON('data/failure_map.json');
+    loss = pickLoss(map);
+    isSample = !!map.meta.fixture;
   } catch (err) {
     console.error('story:', err);
     heroMessage('We couldn\u2019t load the model nerve. Try refreshing the page. If that doesn\u2019t help, check your connection.');
@@ -228,9 +237,8 @@ export async function mount(element, store) {
     return cleanup;
   }
 
-  const sample = map.meta?.fixture
+  const sample = isSample
     ? [el('p', { class: 'sample-label' }, 'Sample data: this result is made up, not a model result.')] : [];
-  const loss = pickLoss(map);
   if (loss === null) {
     heroMessage(`None of the nerves we tested arrives at ${COOL_C}${NB}°C and stops at ${WARM_C}${NB}°C, so there is no demo to show. The results below still work.`);
     element.replaceChildren(el('div', { class: 'story' }, heading, ...sample,
@@ -290,8 +298,9 @@ export async function mount(element, store) {
 
   back.addEventListener('click', () => go(step - 1));
   next.addEventListener('click', () => go(step + 1));
+  const target = { ...SETTING, lossPct: loss, tempC: COOL_C };
   explore.addEventListener('click', () => {
-    store.set({ ...SETTING, lossPct: loss, tempC: COOL_C });
+    store.set(target);
     done.textContent = `The nerve below is now Maya's, at ${COOL_C}${NB}°C, with heat acting on everything and no potassium channels blocked. Warm it by one degree and see what happens.`;
     // Take the reader to the simulator and put them on the button that tells the story.
     const target = document.getElementById('controls');
@@ -303,9 +312,15 @@ export async function mount(element, store) {
     }
   });
 
+  // Once the visitor moves a control, the nerve below is no longer Maya's: take the line down.
+  const unsubscribe = store.subscribe((state) => {
+    if (Object.keys(target).some((k) => state[k] !== target[k])) done.textContent = '';
+  });
+
+
   // Fill the live region before it joins the page, so loading it announces nothing.
   render();
   element.replaceChildren(el('div', { class: 'story' }, heading, ...sample, scene, text,
     el('div', { class: 'story-row' }, back, next, explore), done, about, more, safety));
-  return cleanup;
+  return () => { unsubscribe(); cleanup(); };
 }

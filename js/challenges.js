@@ -172,6 +172,38 @@ export function answerableLoss(map, index, kBlockPct, lossPct, aboveC = null) {
   return hit ?? null;
 }
 
+/**
+ * Which rescue, if any, the current setting counts as. A rescue counts only when one thing changed
+ * from the failing start: cooler with the same potassium block ('cooling'), or more block at the very
+ * temperature where the nerve failed ('block'). A warmer or cooler nerve with more block is a
+ * different test, so it counts as neither.
+ */
+export function rescueCredit(start, kBlockPct, tempC, arrives) {
+  if (arrives !== true) return null;
+  if (kBlockPct === start.kBlockPct && tempC < start.tempC) return 'cooling';
+  if (kBlockPct > start.kBlockPct && Math.abs(tempC - start.tempC) < 1e-9) return 'block';
+  return null;
+}
+
+/**
+ * Which single heat effects the reader has looked at on one nerve. Looking at a nerve with other
+ * damage or another potassium block starts again, so the two looks that are compared are always
+ * looks at the same nerve.
+ */
+export function effectLooks() {
+  let nerve = null;
+  const seen = new Set();
+  return {
+    seen,
+    see(lossPct, kBlockPct, mechanism, counts) {
+      const key = `${lossPct}|${kBlockPct}`;
+      if (key !== nerve) { nerve = key; seen.clear(); }
+      if (counts) seen.add(mechanism);
+      return seen;
+    },
+  };
+}
+
 // ---------- DOM helpers ----------
 
 let uid = 0;
@@ -544,8 +576,8 @@ function rescue(map, index, store) {
       return;
     }
     const ok = arrivesAt(map, st.mechanism, st.kBlockPct, loss, t);
-    if (ok && st.kBlockPct === start.kBlockPct && t < start.tempC) { got.cooling = true; lastFix = { t, k: st.kBlockPct }; }
-    if (ok && st.kBlockPct > start.kBlockPct && t >= start.tempC) { got.block = true; lastFix = { t, k: st.kBlockPct }; }
+    const credit = rescueCredit(start, st.kBlockPct, t, ok);
+    if (credit) { got[credit] = true; lastFix = { t, k: st.kBlockPct }; }
     const need = ['cooling', 'block'].filter(k => opts[k]);
     if (need.every(k => got[k])) {
       done = true;
@@ -559,7 +591,8 @@ function rescue(map, index, store) {
           { arrives: back, caption: `Brought back: ${start.lossPct}% at ${fmt(lastFix.t)}\u00a0°C, ${lastFix.k > start.kBlockPct ? `${lastFix.k}% potassium block` : 'no potassium block'}: ${word(back)}` }]);
       return;
     }
-    say(c, rescueProgress(ok, got, ok && st.kBlockPct > start.kBlockPct && t < start.tempC));
+    // More block at any other temperature, cooler or warmer, is two changes at once.
+    say(c, rescueProgress(ok, got, ok && st.kBlockPct > start.kBlockPct && !credit));
   };
   return { node: c.node, update: check };
 }
@@ -578,7 +611,7 @@ function whichEffect(map, index, store) {
     { id: 'same', label: 'About the same' },
   ];
   let guess = null, done = false;
-  const seen = new Set();
+  const looks = effectLooks(), seen = looks.seen;
   c.body.append(predictionStep('For your current nerve, which single heat effect makes it fail at a lower temperature?', choices, id => {
     guess = id;
     activate(c);
@@ -589,7 +622,8 @@ function whichEffect(map, index, store) {
   const check = () => {
     if (!guess || done || !listening(c)) return;
     const st = store.get();
-    if (mechs.includes(st.mechanism)) seen.add(st.mechanism);
+    // Both looks must be at the same nerve: other damage or another potassium block starts again.
+    looks.see(snap(st.lossPct, index.loss_pct), st.kBlockPct, st.mechanism, mechs.includes(st.mechanism));
     if (seen.size < 2) {
       say(c, `Seen so far: ${[...seen].map(m => MECH_NAME[m]).join(', ') || 'none'}. Try both.`);
       return;
