@@ -368,7 +368,7 @@ function oneDegree(map, index, store) {
   const hh = healthyHot(map, index);
   const k0 = Math.min(...index.k_block_pct);
   const lo = snap(37, index.temps_c), hi = snap(38, index.temps_c);
-  const hotText = `${fmtT(hh.hotC)}\u00a0°C${hh.hotC >= 42 ? ', far hotter than a living body can safely reach; only a model can test this' : ''}`;
+  const hotText = `${fmtT(hh.hotC)}\u00a0°C${hh.hotC >= 42 ? ', hotter than a living body can safely reach; only a model can test this' : ''}`;
   const choices = [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }, { id: 'just', label: 'Only just' }];
   let guess = null, hunting = false, done = false;
   // What the reader has actually seen, per loss: arriving at 37 °C and failing at 38 °C.
