@@ -74,3 +74,28 @@ Said plainly so no one assumes otherwise:
 - **No Windows high-contrast mode** on a real machine; forced-colors styles exist but were only read, not seen in Windows.
 - **Browsers:** Chrome only in this pass (Edge on Windows was tested on an earlier build). Firefox and Safari were not run.
 - **No person** has used this final build for this pass; the 20 reviews behind the round-3 and round-4 fixes were AI reviews, not people.
+
+## Revamp ("Plate 13") merged with main 9fd958c — 2026-12-29
+
+Branch `revamp`: the Plate 13 look merged with main 9fd958c (round-3 and round-4 work). Main's markup, text, scripts, tests and data are kept; the revamp supplies the look and the drawn opening figure. Everything below was run on Windows with headless Edge only.
+
+**One hero.** The header holds main's hero demo unchanged (eyebrow, hook, qualifier, caption, the 37 / 38 °C buttons, eye chart, note, live line, "Step into the shower"), run by `story.js` as on main. The figure beside it is the plate (`js/plate.js`, `js/plate-draw.js`), drawn from the stored voltages; it follows those same two buttons. Once the plate is drawn, the demo's small pulse strip and its key ("Blue: myelin wrapping…") are not displayed, because the plate is the figure and no part of it is blue. If the plate cannot be drawn they stay, and the demo works as on main. On screens where the whole sheet fits (1280 × 800 does), scrolling the pinned sheet crosses from 37 to 38 °C and presses the matching button, so the buttons, eye chart and live sentence stay in step.
+
+| Run | Result |
+|---|---|
+| `node --test "tests/web/*.test.mjs"` | 162 of 162 pass, 0 skipped |
+| `node tests/e2e/run.mjs` | 30 of 30 pass (16 at phone 360 × 740 with the 320 px check, 14 at laptop 1280 × 800); Tab reached 55 of 55 controls at both sizes. Run twice after the merge, 30 of 30 both times |
+| `node scripts/check-final-data.mjs` | 14 passed, 0 skipped; 0 of 4725 outcomes changed. Prints one TODO: `about.html` still has "[other AI tools to be confirmed]" |
+| `node scripts/check-site.mjs --self-test` | 36 of 36 pass |
+| Screenshots by eye | 1280 × 800 and 360 × 740: top at 37 and 38 °C, the pinned sheet at five scroll positions, every section closed and with details open, challenge 1 solved ("What you found"), closing section, about page |
+
+Known and accepted:
+
+- **Scroll does not drive the opening sheet on phones.** At 360 × 740 the sheet does not fit one screen, so it is not pinned; the two buttons change it, and nothing stays fixed or sticky after the header.
+- At 360 × 740 the outcome sentence is above the fold and the two buttons end at 739 px, just inside it.
+- When scrolling crosses the cut, the live region speaks the new outcome (main's button handler does it); on main it spoke on button presses only.
+- The demo's strip and key are hidden while the plate is shown (see above). The key's wording is unchanged in the HTML.
+- In "How sure are we?" the "our main settings" line is heavy ink and the picked case is dashed ink (red on main). No copy names those colours.
+- Under 1100 px the nerve section keeps an ink rule under the controls pane.
+
+Not tested: a real phone or tablet, any screen reader, Safari, Firefox, forced colours (styles written, not seen), print, 200% text zoom, JavaScript off, and the plate-failed fallback (strip and key shown) in a browser.

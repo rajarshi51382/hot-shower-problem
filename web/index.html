@@ -20,37 +20,82 @@
 <link rel="stylesheet" href="css/primer.css">
 <link rel="stylesheet" href="css/challenges.css">
 <link rel="stylesheet" href="css/evidence.css">
+<link rel="stylesheet" href="css/plate.css">
 <link rel="stylesheet" href="css/layout.css">
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/motion.css">
-<link rel="stylesheet" href="css/editorial.css">
+<style>
+  /* Section hatching for myelin. Inline so url(#hatch) points at this document. Flat fills in the component CSS are the fallback. */
+  @media screen and (forced-colors: none) {
+    .plate-sleeve, .nv-sleeve, .primer-myelin, .fs-sleeve { fill: url(#hatch); }
+  }
+</style>
 </head>
 <body>
 <a class="skip-link" href="#controls">Skip to the simulator</a>
-<header class="hero">
-  <p class="hero-eyebrow">Interactive model · Multiple sclerosis</p>
-  <h1>The Hot Shower Problem</h1>
-  <p class="hero-hook">In this model, one degree warmer and a damaged nerve goes silent; one degree cooler and it speaks again.</p>
-  <p class="hero-qualifier">With our main settings. Other plausible settings move the tipping point by several degrees: <a href="#sensitivity">How sure are we?</a></p>
-  <div class="hero-fiber">
-    <div class="hero-demo">
-      <p class="hero-caption" id="hero-caption">Model nerve: 3 damaged segments, each with part of its myelin peeled back. Try one degree warmer:</p>
-      <div class="hero-toggle" role="group" aria-labelledby="hero-caption">
-        <button type="button" class="story-button hero-temp" data-temp="37" aria-pressed="true" disabled>37&nbsp;°C (body)</button>
-        <button type="button" class="story-button hero-temp" data-temp="38" aria-pressed="false" disabled>38&nbsp;°C (1° warmer)</button>
+<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+  <pattern id="hatch" width="4.5" height="4.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="4.5" height="4.5" style="fill:var(--sheet-2)"/>
+    <line x1="0" y1="0" x2="0" y2="4.5" style="stroke:var(--ink)" stroke-width="1.1" opacity=".62"/>
+  </pattern>
+</defs></svg>
+<!-- THE OPENING SHEET. One hero, two scripts:
+     js/story.js fills and runs the demo (.hero-demo: caption, the 37 / 38 °C buttons, the eye chart, the note, the live line);
+     js/plate.js draws the figure (#plate-svg) from the stored traces and follows those same two buttons.
+     css/plate.css styles everything here. Ids, classes and DOM order are fixed; main.js only reads #sample-banner. -->
+<header class="hero plate-run" data-scene="plate">
+  <div class="frame plate-frame">
+    <p id="sample-banner" class="sample-label notice notice-sample" role="status" hidden>Sample data: these numbers are made up and are not model results.</p>
+    <div class="plate-inner">
+      <p class="hero-eyebrow">Interactive model · Multiple sclerosis</p>
+      <h1><span>The Hot </span><span>Shower </span><span>Problem</span></h1>
+      <div class="plate-body">
+        <p class="hero-hook plate-lede">In this model, one degree warmer and a damaged nerve goes silent; one degree cooler and it speaks again.</p>
+        <p class="hero-qualifier">With our main settings. Other plausible settings move the tipping point by several degrees: <a href="#sensitivity">How sure are we?</a></p>
+        <figure class="plate" id="plate">
+          <p class="plate-label"><b>Model output, not a measurement.</b><span> Voltage at each node of one model nerve fiber.</span></p>
+          <svg class="plate-svg" id="plate-svg" aria-hidden="true" focusable="false"></svg>
+          <p class="plate-summary visually-hidden" id="plate-summary"></p>
+        </figure>
+        <div class="hero-fiber">
+          <div class="hero-demo">
+            <p class="hero-caption" id="hero-caption">Model nerve: 3 damaged segments, each with part of its myelin peeled back. Try one degree warmer:</p>
+            <div class="hero-toggle" role="group" aria-labelledby="hero-caption">
+              <button type="button" class="story-button hero-temp" data-temp="37" aria-pressed="true" disabled>37&nbsp;°C (body)</button>
+              <button type="button" class="story-button hero-temp" data-temp="38" aria-pressed="false" disabled>38&nbsp;°C (1° warmer)</button>
+            </div>
+            <div class="plate-readout" id="plate-readout" hidden>
+              <p class="plate-temp"><span class="plate-temp-label">Nerve temperature</span><span class="plate-temp-num" id="plate-temp"></span><span class="plate-temp-unit">°C</span></p>
+              <p class="plate-outcome" id="plate-outcome"></p>
+            </div>
+            <div class="hero-picture" aria-hidden="true"></div>
+            <div class="hero-strip-box">
+              <p class="hero-loading">Loading the model nerve… <span class="hero-loading-hint">(if this stays, open the page through a web server; see README)</span></p>
+            </div>
+            <p class="hero-after"></p>
+            <p class="hero-key">Blue: myelin wrapping. Outlined: damaged, myelin peeled back. Dots: nodes, the gaps where the signal is renewed.</p>
+            <p class="hero-live" aria-live="polite"></p>
+          </div>
+          <a class="hero-cta" href="#story">Step into the shower ↓</a>
+        </div>
+        <p class="plate-caption" id="plate-caption"></p>
+        <p class="page-scope">Educational model of one simplified nerve fiber. It cannot predict anyone's safe temperature or response to treatment.</p>
       </div>
-      <div class="hero-picture" aria-hidden="true"></div>
-      <div class="hero-strip-box">
-        <p class="hero-loading">Loading the model nerve… <span class="hero-loading-hint">(if this stays, open the page through a web server; see README)</span></p>
+      <div class="plate-foot">
+        <nav class="page-nav" aria-label="On this page">
+          <a href="#story">Story</a>
+          <a href="#primer">How a signal travels</a>
+          <a href="#controls">Try it</a>
+          <a href="#map">Failure map</a>
+          <a href="#challenges">Challenges</a>
+          <a href="#sensitivity">How sure are we?</a>
+        </nav>
+        <p class="plate-colophon"><span id="plate-checks"></span> <a href="about.html">About this model</a></p>
       </div>
-      <p class="hero-after"></p>
-      <p class="hero-key">Blue: myelin wrapping. Outlined: damaged, myelin peeled back. Dots: nodes, the gaps where the signal is renewed.</p>
-      <p class="hero-live" aria-live="polite"></p>
     </div>
-    <a class="hero-cta" href="#story">Step into the shower ↓</a>
   </div>
 </header>
-<p id="sample-banner" class="sample-label" hidden>Sample data: these numbers are made up and are not model results.</p>
+<!-- END PLATE HERO MOUNT POINT -->
 <main>
   <section id="story" aria-label="Step into the shower"></section>
   <section id="primer" aria-label="How a nerve signal travels"></section>
@@ -68,5 +113,6 @@
   <p><a href="about.html">About this model: safety, limits, sources and how it was made</a></p>
 </footer>
 <script type="module" src="js/main.js"></script>
+<script type="module" src="js/plate.js"></script>
 </body>
 </html>

@@ -1,143 +1,111 @@
-/* Opening story (T16). Colors come from base.css. */
-.story { max-width: 44rem; margin: 0 auto; }
-.story-heading { margin: 0 0 0.75rem; font-size: 1.5rem; }
-.story-scene { margin: 0.75rem 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+/* Opening story (T16). Tokens come from base.css. Button colours, the disclosure summary and the
+   focus ring are shared rules in theme.css; this file sets layout, the picture, the fiber strip
+   and the safety box. It adds no motion: fiberstrip.js moves the pulse and stops under reduced motion. */
+.story { max-width: none; margin: 0; }
+.story-heading { margin: 0 0 var(--sp-3); }
+
+/* The picture: an ink line drawing on the figure ground. No card, no border. */
+.story-scene { margin: var(--sp-3) 0; padding: var(--sp-3) 0 var(--sp-2); border: 0; border-radius: 0; background: var(--sheet-2); }
 .story-svg { display: block; width: 100%; max-width: 30rem; height: auto; margin: 0 auto; }
-.story-pipe { fill: none; stroke: var(--slate); stroke-width: 5; }
-.story-head { fill: var(--slate); }
-.story-drop { stroke: var(--slate); stroke-width: 2.5; stroke-linecap: round; }
-.story-card { fill: var(--bg); stroke: var(--line); }
+.story-pipe { fill: none; stroke: var(--ink); stroke-width: 3; }
+.story-head { fill: var(--ink); }
+.story-drop { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.story-card { fill: var(--sheet); stroke: var(--rule); stroke-width: 1; }
 .story-letters { fill: var(--ink); font-weight: 700; text-anchor: middle; }
 .story-letters.is-blurred { filter: blur(4px); }
-.story-count { margin: 0; font-size: 0.875rem; }
-.story-title { margin: 0.125rem 0 0.375rem; font-size: 1.125rem; }
-.story-body { margin: 0; }
-.story-result { margin: 0.5rem 0 0.75rem; color: var(--slate); font-weight: 700; }
-.story-result.is-fail { color: var(--red); }
-.story-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.story-button {
-  min-height: 44px;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--slate);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--slate);
-  font: inherit;
-  cursor: pointer;
-}
-.story-button-main { background: var(--slate); color: #fff; }
-.story-button[aria-disabled="true"] { background: var(--surface); border-color: var(--line); color: var(--muted); cursor: default; }
-.story-done { margin: 0.5rem 0 0; font-weight: 700; }
-.story-done:empty { margin: 0; }
-.story-about { margin: 0.75rem 0; font-size: 0.875rem; }
-.story-safety { margin: 0 0 1rem; padding: 0.5rem 0.75rem; border-left: 4px solid var(--red); background: var(--red-tint); color: var(--ink); }
-.story-more { margin: -0.5rem 0 0.75rem; font-size: 0.875rem; }
-.story-more summary { cursor: pointer; color: var(--slate); font-weight: 600; min-height: 24px; }
-.story-more p { margin: 0.375rem 0 0; }
-.story-mini { max-width: 30rem; margin: 0 auto; padding: 0 0.75rem 0.5rem; }
+.story-mini { max-width: 30rem; margin: 0 auto; padding: 0 var(--sp-3) var(--sp-1); }
 
-/* ---------- Fiber strip (fiberstrip.js): hero demo and story mini strip ---------- */
+/* The step text (the live block has no class of its own). */
+.story-count { margin: 0; color: var(--ink-2); font-size: var(--fs-note); }
+.story-title { margin: var(--sp-1) 0 var(--sp-2); font-size: var(--fs-h3); }
+.story-body { margin: 0; }
+.story-result { margin: var(--sp-2) 0 var(--sp-3); color: var(--ink); font-weight: 700; }
+.story-result.is-fail { color: var(--red); }
+/* Room for the longest step, so the buttons below do not move between steps. */
+.story > [aria-live] { display: flow-root; min-height: 18.5rem; }
+@media (min-width: 350px) { .story > [aria-live] { min-height: 16.75rem; } }
+@media (min-width: 440px) { .story > [aria-live] { min-height: 15rem; } }
+@media (min-width: 520px) { .story > [aria-live] { min-height: 13.25rem; } }
+
+/* Buttons: layout only. theme.css gives them their grounds, borders, shadows and press. */
+.story-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.story-button { min-height: 44px; padding: 0.5rem 1rem; font: inherit; cursor: pointer; }
+.story-button[aria-disabled="true"] { cursor: default; }
+.story-done { margin: var(--sp-2) 0 0; font-weight: 700; }
+.story-done:empty { margin: 0; }
+.story-about { margin: var(--sp-3) 0 0; color: var(--ink-2); font-size: var(--fs-note); }
+.story-more { margin: 0 0 var(--sp-3); font-size: var(--fs-note); }
+.story-more p { margin: var(--sp-1) 0 0; }
+.story-none { margin: 0 0 var(--sp-3); }
+
+/* The safety note: the one true box in the section. Full width, never collapsed. */
+.story-safety {
+  max-width: none; margin: var(--sp-3) 0 var(--sp-4); padding: var(--sp-3) var(--sp-4);
+  border: var(--rule-w) solid var(--ink); border-radius: 0; background: var(--red-tint);
+  color: var(--ink); font-size: var(--fs-body);
+}
+
+/* From 900 px: picture left, step text right. Everything else spans both columns in DOM order. */
+@media (min-width: 900px) {
+  .story { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--sp-6); align-items: start; }
+  .story > * { grid-column: 1 / -1; min-width: 0; }
+  .story > .story-scene { grid-column: 1; margin: 0 0 var(--sp-4); }
+  .story > [aria-live] { grid-column: 2; }
+}
+
+/* ---------- Fiber strip (fiberstrip.js): the story's small nerve, in the plate's vocabulary ---------- */
 .fs-svg { display: block; width: 100%; height: auto; overflow: visible; }
-.fs-axon { stroke: var(--slate); stroke-width: 2; }
+.fs-axon { stroke: var(--ink); stroke-width: 2; }
 .fs-bare { stroke: var(--red); stroke-width: 3.5; }
-.fs-sleeve { fill: var(--slate); }
-.fs-sleeve.is-hurt { fill: var(--band); stroke: var(--red); stroke-width: 1.5; }
-.fs-node { fill: var(--slate); }
-.fs-trail { stroke: #f2b84b; stroke-width: 6; stroke-linecap: round; opacity: .85; }
-.fs-pulse { fill: #f2b84b; stroke: var(--ink); stroke-width: 1.5; }
-.fs-end { fill: #fff; stroke: var(--slate); stroke-width: 2; }
-.fs.is-arrived .fs-end { fill: #f2b84b; stroke: var(--ink); r: 6px; }
+/* Flat fill is the fallback; the inline rule in index.html upgrades healthy sleeves to hatching. */
+.fs-sleeve { fill: var(--band); stroke: var(--ink); stroke-width: 1; }
+.fs-sleeve.is-hurt { fill: var(--sheet-2); stroke: var(--red); stroke-width: 1.5; }
+.fs-node { fill: var(--ink); }
+.fs-trail { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
+.fs-pulse { fill: var(--ink); stroke: var(--sheet-2); stroke-width: 1.5; }
+.fs-end { fill: var(--sheet-2); stroke: var(--ink); stroke-width: 2; }
+.fs.is-arrived .fs-end { fill: var(--ink); stroke: var(--ink); r: 6px; }
 .fs.is-arrived .fs-pulse, .fs.is-stopped .fs-pulse { opacity: 0; }
 .fs-cross { display: none; }
 .fs.is-stopped .fs-cross { display: inline; }
-.fs-cross-halo { stroke: #fff; stroke-width: 7; stroke-linecap: round; }
+.fs-cross-halo { stroke: var(--sheet-2); stroke-width: 7; stroke-linecap: round; }
 .fs-cross-line { stroke: var(--red); stroke-width: 3.5; stroke-linecap: round; }
-.fs-label { min-height: 1.5em; margin: 0.25rem 0 0; font-size: 0.875rem; font-weight: 700; color: var(--slate); white-space: nowrap; }
+.fs-label { min-height: 1.5em; margin: var(--sp-1) 0 0; font-size: var(--fs-note); font-weight: 700; color: var(--ink); white-space: nowrap; }
 .fs.is-stopped .fs-label { color: var(--red); }
+
 @media (forced-colors: active) {
-  .fs-axon, .fs-bare, .fs-sleeve.is-hurt, .fs-end, .fs-cross-line, .fs-trail { stroke: CanvasText; }
+  .story-scene { background: Canvas; border: 1px solid CanvasText; }
+  .story-pipe, .story-drop, .story-card { stroke: CanvasText; }
+  .story-head, .story-letters { fill: CanvasText; }
+  .story-card { fill: Canvas; }
+  .story-safety { border-color: CanvasText; }
+  .fs-axon, .fs-bare, .fs-sleeve, .fs-sleeve.is-hurt, .fs-end, .fs-cross-line, .fs-trail { stroke: CanvasText; }
   .fs-sleeve, .fs-node, .fs-pulse, .fs.is-arrived .fs-end { fill: CanvasText; }
-  .fs-sleeve.is-hurt { fill: Canvas; }
+  .fs-sleeve.is-hurt, .fs-end { fill: Canvas; }
+  .fs-pulse, .fs-cross-halo { stroke: Canvas; }
+  .fs-sleeve.is-hurt { stroke-dasharray: 3 2; }
 }
 
-/* ---------- Hero (overrides theme.css hero rules, which load later: selectors here are more specific) ---------- */
-/* Opens at instrument width; the h1 leads, the hook is quieter. */
-body > header.hero { max-width: 64rem; margin-inline: auto; padding-block: 4rem 2.5rem; }
-@media (min-width: 700px) { body > header.hero { padding-inline: 1.5rem; } }
-header.hero .hero-hook { max-width: 34ch; margin: 0 0 0.5rem; font-size: clamp(1.0625rem, 1.8vw, 1.25rem); font-weight: 500; line-height: 1.45; }
-header.hero .hero-qualifier { max-width: 60ch; margin: 0 0 1.75rem; color: var(--muted); font-size: 0.875rem; line-height: 1.5; }
-header.hero .hero-qualifier a { font-weight: 600; white-space: nowrap; }
-header.hero .hero-fiber { display: block; max-width: none; }
-
-/* Demo: index.html holds the caption, buttons, key and empty boxes for the picture, strip and note;
-   story.js fills them. Each box reserves its final height, so nothing moves when the data arrive.
-   900px and up: words, buttons and strip on the left, the shower picture on the right. */
-.hero-demo {
-  display: grid; gap: 0 2.5rem;
-  grid-template-areas: "caption" "toggle" "picture" "strip" "after" "key";
-}
-.hero-caption { grid-area: caption; }
-.hero-toggle { grid-area: toggle; }
-.hero-picture { grid-area: picture; }
-.hero-strip-box { grid-area: strip; }
-.hero-after { grid-area: after; }
-.hero-key { grid-area: key; }
-@media (min-width: 900px) {
-  .hero-demo {
-    grid-template-columns: minmax(0, 1fr) 320px;
-    grid-template-rows: auto auto auto auto 1fr;
-    grid-template-areas: "caption picture" "toggle picture" "strip picture" "after picture" "key picture";
-  }
-}
-/* Fixed-ratio box (the picture's viewBox is 320 x 130). */
-.hero-picture { width: 100%; max-width: 260px; aspect-ratio: 320 / 130; margin: 0 0 0.75rem; }
-@media (min-width: 900px) { .hero-picture { max-width: 320px; align-self: center; margin: 0; } }
-.hero-picture .story-svg { max-width: none; }
-.hero-picture .story-letters.is-blurred { filter: blur(4px); }
-.hero-caption { max-width: 48ch; margin: 0 0 0.5rem; color: var(--ink); font-size: 0.9375rem; font-weight: 600; line-height: 1.5; }
-.hero-toggle { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
-header.hero .hero-temp { min-width: 5.5rem; border-width: 1.5px; border-radius: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
-header.hero .hero-temp[aria-pressed="true"] { background: var(--slate); color: #fff; }
-header.hero .hero-temp:disabled { cursor: default; opacity: 0.7; }
-header.hero .hero-temp:not(:disabled):hover { background: var(--band); color: var(--slate); }
-header.hero .hero-temp[aria-pressed="true"]:not(:disabled):hover { background: var(--slate-deep); color: #fff; }
-header.hero .hero-temp:focus-visible, header.hero .hero-cta:focus-visible { outline: 3px solid var(--slate); outline-offset: 2px; }
-/* The strip is 32/310 of its width tall, plus its label line (.fs-label: 1.5em of 0.875rem, 0.25rem margin). */
-.hero-strip-box { width: 100%; min-width: 0; container-type: inline-size; }
-.hero-strip-box::before { content: ""; float: left; height: calc(100cqw * 32 / 310 + 1.3125rem + 0.25rem); }
-.hero-strip-box::after { content: ""; display: block; clear: both; }
-.hero-strip-box .fs-svg { width: 100%; height: auto; }
-.hero-loading { margin: 0; color: var(--muted); font-size: 0.8125rem; line-height: 1.4; }
-.hero-loading.is-message { color: var(--ink); }
-/* The README hint only shows if loading takes more than 8 s. */
+/* ---------- Hero demo (static markup in index.html, filled by story.js). Its look lives in plate.css;
+   only the loading hint's timing is here. The README hint shows if loading takes more than 8 s. ---------- */
 .hero-loading-hint { opacity: 0; animation: hint-in 0s 8s forwards; }
 @keyframes hint-in { to { opacity: 1; } }
-.hero-after { min-height: 1.5em; margin: 0.25rem 0 0; color: var(--ink); font-size: 0.875rem; font-weight: 600; line-height: 1.5; }
-@media (max-width: 420px) { .hero-after { min-height: 3em; } }
-.hero-key { max-width: 60ch; margin: 0.25rem 0 0; color: var(--muted); font-size: 0.8125rem; line-height: 1.5; }
-.hero-live { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-header.hero .hero-cta {
-  display: inline-flex; align-items: center; min-height: 44px; margin-top: 1.25rem; padding: 0.55rem 1.1rem;
-  border: 1.5px solid var(--slate); border-radius: 8px; background: var(--slate); color: #fff;
-  font-weight: 600; text-decoration: none;
-}
-header.hero .hero-cta:hover { background: var(--slate-deep); }
 @media (prefers-reduced-motion: reduce) {
   .hero-demo *, .closing * { transition: none !important; animation: none !important; }
   .hero-loading-hint { opacity: 1; } /* no animation to reveal it, so show it at once */
 }
-@media (forced-colors: active) {
-  header.hero .hero-temp[aria-pressed="true"] { border-width: 3px; }
-}
 
-/* ---------- Closing beat (#closing): the story's nerve at both temperatures, at rest ---------- */
-.closing { padding: 2.5rem 0 0.5rem; border-top: 1px solid var(--line); }
-main > section .closing-heading { margin: 0 0 1.25rem; font-family: var(--font-display); font-size: clamp(1.75rem, 1.3rem + 1.8vw, 2.25rem); font-weight: 600; letter-spacing: -0.02em; }
-.closing-figs { display: grid; gap: 1rem; margin: 0 0 1.25rem; }
-@media (min-width: 600px) { .closing-figs { grid-template-columns: 1fr 1fr; gap: 1.5rem; } }
-.closing-fig { margin: 0; padding: 1rem 1rem 0.75rem; border: 1px solid var(--hairline); border-radius: var(--radius-s); background: var(--surface); box-shadow: var(--shadow-1); }
-.closing-cap { margin: 0 0 0.5rem; color: var(--slate); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* ---------- Closing beat (#closing): the story's nerve at both temperatures, at rest.
+   Two small sheets side by side, like the plate: figure ground, ink top edge, no card. ---------- */
+.closing { max-width: none; margin: 0; }
+.closing-heading { margin: 0 0 var(--sp-4); }
+.closing-figs { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); margin: 0 0 var(--sp-4); }
+@media (min-width: 600px) { .closing-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); } }
+.closing-fig { min-width: 0; margin: 0; padding: var(--sp-3) var(--sp-4); border: 0; border-top: var(--rule-w) solid var(--ink); border-radius: 0; background: var(--sheet-2); box-shadow: none; }
+.closing-cap { margin: 0 0 var(--sp-2); color: var(--ink); font-family: var(--din); font-stretch: 85%; font-size: 1.375rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .closing-fig.is-stopped .closing-cap { color: var(--red); }
 .closing-fig .fs-label { display: none; }
-.closing-text { margin: 0 0 1rem; font-family: var(--font-display); font-size: 1.125rem; line-height: 1.5; }
+.closing-strip-box .fs-svg { display: block; width: 100%; height: auto; }
+.closing-text { margin: 0 0 var(--sp-4); font-size: var(--fs-lede); font-weight: 600; line-height: 1.4; }
 .closing-link { display: inline-flex; align-items: center; text-decoration: none; }
+@media (forced-colors: active) { .closing-fig { background: Canvas; border: 1px solid CanvasText; } .closing-fig.is-stopped .closing-cap { color: CanvasText; } }

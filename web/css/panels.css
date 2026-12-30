@@ -1,48 +1,64 @@
-/* T9 — "Which heat effect?" switch and sensitivity panel. */
+/* "Which heat effect?" switch and the sensitivity panel, drawn on the Plate 13 sheet. */
 .panel {
-  --p-slate: var(--slate, #34495e);
-  --p-red: var(--red, #b03a2e);
-  --p-bg: var(--bg, #fdfcfa);
-  max-width: 640px;
-  margin: 1.25rem auto;
+  --p-slate: var(--ink, #13232D);
+  --p-red: var(--red, #A62F1F);
+  --p-bg: var(--sheet-2, #F8FAF9);
+  max-width: none;
+  margin-inline: 0; /* the section's top margin comes from layout.css: .panel sits on the section element itself */
   color: var(--p-slate);
 }
 .panel-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-.panel-title { font-size: 1.1rem; font-weight: 700; margin: 0 0 .35rem; padding: 0; }
+.panel-title { font-weight: 700; margin: 0 0 var(--sp-3, .75rem); padding: 0; }
 /* A heading inside the legend, so heading navigation finds this section; it looks like the legend. */
-.panel-heading { margin: 0; font: inherit; color: inherit; }
-.panel-intro { margin: 0 0 .6rem; line-height: 1.45; }
-.panel-note { min-height: 1.2em; margin: .4rem 0 0; font-size: .9rem; }
+.panel-heading { margin: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; }
+.panel-intro { margin: 0 0 var(--sp-3, .75rem); line-height: 1.5; color: var(--ink-2, #3F525C); }
+.panel-note { min-height: 1.2em; margin: var(--sp-2, .5rem) 0 0; font-size: var(--fs-small, .9375rem); }
+/* Made-up data keeps its own look: dashed red, square. */
 .panel-sample {
-  display: inline-block; margin: 0 0 .5rem; padding: .15rem .5rem;
-  border: 1px dashed var(--p-red); color: var(--p-red); font-size: .8rem; font-weight: 600;
+  display: inline-block; margin: 0 0 var(--sp-2, .5rem); padding: .15rem .5rem;
+  border: 1px dashed var(--p-red); border-radius: 0; background: none;
+  color: var(--p-red); font-size: var(--fs-note, .875rem); font-weight: 600;
 }
 .panel-sample[hidden] { display: none; }
 
-/* mechanism switch */
-.mech-options { display: grid; gap: .5rem; }
-@media (min-width: 560px) { .mech-options { grid-template-columns: repeat(3, 1fr); } }
+/* mechanism switch: three operable plates, lifted off the sheet */
+.mech-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2, .5rem); }
+@media (min-width: 560px) { .mech-options { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .mech-option {
-  display: grid; grid-template-columns: auto 1fr; column-gap: .5rem; row-gap: .15rem;
-  padding: .6rem .7rem; border: 1px solid #c9ced3; border-radius: 6px; background: var(--surface);
+  display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .6rem; row-gap: .2rem; align-content: start;
+  padding: .7rem .8rem; border: 1px solid var(--rule, #5F7680); border-radius: var(--r-1, 4px);
+  background: var(--lift, #fff); box-shadow: var(--shadow-l2, none); color: var(--p-slate);
   cursor: pointer; min-height: 44px;
 }
-.mech-option input { grid-row: span 2; margin: .15rem 0 0; width: 1.1rem; height: 1.1rem; accent-color: var(--p-slate); }
-.mech-label { font-weight: 600; }
-.mech-detail { font-size: .85rem; line-height: 1.35; opacity: .85; }
-.mech-option.is-selected { border-color: var(--p-slate); border-width: 2px; padding: calc(.6rem - 1px) calc(.7rem - 1px); }
-.mech-option:focus-within { outline: 3px solid var(--p-slate); outline-offset: 2px; }
+.mech-option input { grid-row: span 2; margin: .15rem 0 0; width: 1.15rem; height: 1.15rem; accent-color: var(--p-slate); }
+.mech-label { font-weight: 600; line-height: 1.3; }
+.mech-detail { font-size: var(--fs-note, .875rem); line-height: 1.4; opacity: 1; color: var(--p-slate); }
+.mech-option:hover { border-color: var(--p-slate); }
+/* Selected: a heavier ink edge and a bolder label, never an ink fill (the detail text stays ink on white). */
+.mech-option.is-selected { border-color: var(--p-slate); border-width: 2px; padding: calc(.7rem - 1px) calc(.8rem - 1px); }
+.mech-option.is-selected .mech-label { font-weight: 700; }
+.mech-option:focus-within { outline: var(--focus, 3px solid #13232D); outline-offset: 2px; }
+.mech-explain { margin: var(--sp-3, .75rem) 0 0; color: var(--ink-2, #3F525C); font-size: var(--fs-note, .875rem); line-height: 1.5; }
+#mechanism .panel-note { font-size: var(--fs-small, .9375rem); }
+#mechanism .mech-compare { margin-top: var(--sp-2, .5rem); color: var(--p-slate); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .mech-option { transition: border-color var(--dur-release, 180ms) var(--ease-settle, ease-out); }
+}
 
 /* sensitivity chart */
-.sens-svg { display: block; width: 100%; height: auto; background: var(--p-bg); font-family: inherit; }
+.sens-svg {
+  display: block; width: 100%; height: auto; background: var(--p-bg);
+  border-top: var(--rule-w, 1.5px) solid var(--p-slate); border-radius: 0;
+  font-family: var(--din, inherit); font-stretch: 88%;
+}
 .sens-frame { fill: none; stroke: var(--p-slate); stroke-width: 1; }
-.sens-tick { fill: var(--p-slate); font-size: 12px; }
-.sens-axis { fill: var(--p-slate); font-size: 12px; font-weight: 600; }
-.sens-grid { stroke: #e6e8ea; stroke-width: 1; }
-/* Same gray 37-38 °C band as the map, with 37.5 °C as a thin midline. */
-.sens-band { fill: var(--band, #e6e6e6); opacity: .8; }
-.sens-ref { stroke: #7d868f; stroke-width: .75; }
-.sens-ref-label { font-weight: 700; }
+.sens-tick { fill: var(--ink-2, #3F525C); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sens-axis { fill: var(--ink-2, #3F525C); font-size: 12px; font-weight: 600; }
+.sens-grid { stroke: var(--hair, #DCE4E5); stroke-width: 1; }
+/* Same 37-38 °C band as the map, with 37.5 °C as a thin midline. */
+.sens-band { fill: var(--band, #DCE5E6); opacity: .8; }
+.sens-ref { stroke: var(--ghost, #6F868E); stroke-width: 1; }
+.sens-ref-label { font-weight: 700; fill: var(--p-slate); }
 .sens-you { stroke: var(--p-slate); stroke-width: 1; stroke-dasharray: 2 2; }
 .sens-you-label { fill: var(--p-slate); font-size: 12px; font-weight: 600; }
 .sens-bracket { fill: none; stroke: var(--p-slate); stroke-width: 2; }
@@ -50,32 +66,37 @@
   fill: var(--p-slate); font-size: 12px; font-weight: 700;
   paint-order: stroke; stroke: var(--p-bg); stroke-width: 3px; stroke-linejoin: round;
 }
-.sens-case polyline { fill: none; stroke: #9aa3ab; stroke-width: 1.3; opacity: .35; transition: opacity .15s; }
-.sens-case.is-baseline polyline { stroke: var(--p-red); stroke-width: 2.4; opacity: 1; }
-.sens-svg.has-highlight .sens-case:not(.is-highlight):not(.is-baseline) polyline { opacity: .2; }
-.sens-case.is-highlight:not(.is-baseline) polyline { stroke: var(--p-slate); stroke-width: 2.2; opacity: 1; }
-.sens-callout { margin: .35rem 0 .2rem; font-size: var(--fs-m, .9375rem); line-height: 1.45; }
+/* Every case is a model setting, none is a failure, so no line is red.
+   Other settings: thin grey. Our main settings (is-baseline): heavy solid ink. The case you picked: ink, dashed. */
+.sens-case polyline { fill: none; stroke: var(--ghost, #6F868E); stroke-width: 1.3; opacity: .6; }
+.sens-case.is-baseline polyline { stroke: var(--p-slate); stroke-width: 2.4; opacity: 1; }
+.sens-svg.has-highlight .sens-case:not(.is-highlight):not(.is-baseline) polyline { opacity: .3; }
+.sens-case.is-highlight:not(.is-baseline) polyline { stroke: var(--p-slate); stroke-width: 2.2; stroke-dasharray: 7 3; opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .sens-case polyline { transition: opacity .15s; }
+}
+.sens-callout { margin: var(--sp-2, .5rem) 0 .2rem; font-size: var(--fs-small, .9375rem); line-height: 1.5; }
 /* One dot per setting on the model nerve's line: in the band in ink, the rest in grey. */
-.sens-dot { fill: #7d868f; opacity: .5; }
-.sens-dot.is-in-band { fill: var(--ink, #1f2a33); opacity: 1; }
+.sens-dot { fill: var(--ghost, #6F868E); opacity: .6; }
+.sens-dot.is-in-band { fill: var(--p-slate); opacity: 1; }
 .sens-band-label {
   fill: var(--p-slate); font-size: 12px; font-weight: 600;
   paint-order: stroke; stroke: var(--p-bg); stroke-width: 3px; stroke-linejoin: round;
 }
 
-/* sensitivity table */
-.sens-table { width: 100%; border-collapse: collapse; margin-top: .6rem; font-size: var(--fs-m, .9375rem); }
-.sens-table caption { text-align: left; font-size: var(--fs-s, .8125rem); color: var(--muted, #5b6470); padding-bottom: .3rem; }
-.sens-table th, .sens-table td { hyphens: manual; -webkit-hyphens: manual; text-align: left; padding: .4rem .35rem; border-bottom: 1px solid #e1e4e7; vertical-align: top; }
-.sens-table thead th { font-size: var(--fs-s, .8125rem); }
+/* sensitivity table: an ink rule under the header, hairlines between rows */
+.sens-table { width: 100%; border-collapse: collapse; margin-top: var(--sp-3, .75rem); font-size: var(--fs-small, .9375rem); }
+.sens-table caption { text-align: left; font-size: var(--fs-note, .875rem); color: var(--ink-2, #3F525C); padding-bottom: .3rem; }
+.sens-table th, .sens-table td { hyphens: manual; -webkit-hyphens: manual; text-align: left; padding: .5rem .4rem; border-bottom: 1px solid var(--hair, #DCE4E5); vertical-align: top; }
+.sens-table thead th { font-size: var(--fs-note, .875rem); font-weight: 600; color: var(--ink-2, #3F525C); border-bottom: var(--rule-w, 1.5px) solid var(--p-slate); }
 .sens-table tbody th { font-weight: 600; }
 .sens-case-btn {
-  display: inline; min-height: 24px; margin: 0; padding: 0; border: 0; background: none;
+  display: inline; min-height: 24px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
   font: inherit; font-weight: 600; color: inherit; text-align: left; cursor: pointer;
   text-decoration: underline dotted; text-underline-offset: 3px;
 }
 .sens-case-btn:hover { text-decoration-style: solid; }
-.sens-case-btn:focus-visible { outline: 3px solid var(--p-slate); outline-offset: 2px; border-radius: 2px; }
+.sens-case-btn:focus-visible { outline: var(--focus, 3px solid #13232D); outline-offset: 2px; border-radius: 2px; }
 .sens-case-btn[aria-pressed="true"] { text-decoration: underline solid 2px; }
 /* Plain first line, then the technical label smaller. The underline moves to the plain line only
    (a button's underline would carry into the label below). */
@@ -84,23 +105,24 @@
 .sens-case-btn:has(.sens-plain) .sens-plain { text-decoration: underline dotted; text-underline-offset: 3px; }
 .sens-case-btn:has(.sens-plain):hover .sens-plain { text-decoration-style: solid; }
 .sens-case-btn[aria-pressed="true"]:has(.sens-plain) .sens-plain { text-decoration: underline solid 2px; }
-.sens-tech { font-size: var(--fs-s, .8125rem); font-weight: 400; color: var(--muted, #5b6470); text-decoration: none; margin-top: .1rem; }
-.sens-table tr.is-baseline .sens-case-btn { color: var(--p-red); }
+.sens-tech { font-size: var(--fs-note, .875rem); font-weight: 400; color: var(--ink-2, #3F525C); text-decoration: none; margin-top: .1rem; }
+/* Our main settings: ink and heavier, like its line in the chart. Not a failure, so not red. */
+.sens-table tr.is-baseline .sens-case-btn { color: var(--p-slate); font-weight: 700; }
 .sens-table tbody tr { cursor: default; }
-.sens-table tbody tr.is-highlight { background: #eef0f2; }
+.sens-table tbody tr.is-highlight { background: var(--band, #DCE5E6); }
 /* Numbers: keep each value on one line and line the digits up. */
 .sens-table .sens-loss, .sens-table .sens-live { white-space: nowrap; font-variant-numeric: tabular-nums; }
-/* Body font, not monospace (theme.css sets --font-num on these cells): the phone cards read as sentences.
-   Digits stay lined up. Higher specificity than theme.css's .sens-table .sens-loss. */
+/* Body font for these cells (they hold words as well as numbers, and the phone rows read as sentences).
+   Digits stay lined up. */
 .sensitivity-panel .sens-table td.sens-loss, .sensitivity-panel .sens-table td.sens-live {
   font-family: var(--font-body, system-ui, sans-serif); font-size: inherit; letter-spacing: normal; font-variant-numeric: tabular-nums;
 }
-.sens-pattern { margin: .4rem 0 .6rem; font-weight: 600; }
-.sens-all { margin-top: .8rem; }
-.sens-all > summary { cursor: pointer; font-weight: 600; padding: .35rem 0; }
-.sens-all > summary:focus-visible { outline: 3px solid var(--p-slate); outline-offset: 2px; }
+.sens-pattern { margin: var(--sp-2, .5rem) 0 var(--sp-3, .75rem); font-weight: 600; }
+.sens-all { margin-top: var(--sp-4, 1rem); }
+.sens-all > summary { cursor: pointer; font-weight: 600; }
+.sens-all > summary:focus-visible { outline: var(--focus, 3px solid #13232D); outline-offset: 2px; }
 
-/* Phones: each row becomes a stacked card. The table stays a table for screen readers (roles are set in JS). */
+/* Phones: each row becomes a stacked block. The table stays a table for screen readers (roles are set in JS). */
 @media (max-width: 600px) {
   .sens-table, .sens-table tbody, .sens-table tr, .sens-table th, .sens-table td { display: block; width: auto; }
   .sens-table caption { display: block; }
@@ -108,20 +130,29 @@
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
   }
   .sens-table tbody tr {
-    display: grid; grid-template-columns: minmax(0, 1fr); padding: .55rem .5rem; border-bottom: 1px solid #e1e4e7;
+    display: grid; grid-template-columns: minmax(0, 1fr); padding: .6rem .5rem; border-bottom: 1px solid var(--hair, #DCE4E5);
   }
+  .sens-table tbody tr:first-child { border-top: var(--rule-w, 1.5px) solid var(--p-slate); }
   .sens-table th, .sens-table td { border: 0; padding: .1rem 0; overflow-wrap: break-word; hyphens: manual; -webkit-hyphens: manual; }
-  .sens-table tbody th { order: 1; font-size: var(--fs-m, .9375rem); }
+  .sens-table tbody th { order: 1; font-size: var(--fs-small, .9375rem); }
   .sens-table .sens-live { order: 2; }
   .sens-table .sens-loss { order: 3; }
-  .sens-table .sens-change { order: 4; font-size: var(--fs-s, .8125rem); color: var(--muted, #5b6470); padding-top: .2rem; }
-  .sensitivity-panel .sens-table td.sens-loss, .sensitivity-panel .sens-table td.sens-live {
-    white-space: normal; font-size: var(--fs-m, .9375rem); font-weight: 600;
-  }
-  .sens-table td[data-label]::before { content: attr(data-label) ": "; content: attr(data-label) ": " / ""; font-weight: 400; color: var(--muted, #5b6470); }
+  .sens-table .sens-change { order: 4; font-size: var(--fs-note, .875rem); color: var(--ink-2, #3F525C); padding-top: .2rem; }
+  .sensitivity-panel .sens-table td.sens-loss, .sensitivity-panel .sens-table td.sens-live { white-space: normal; font-size: var(--fs-small, .9375rem); font-weight: 600; }
+  .sens-table td[data-label]::before { content: attr(data-label) ": "; content: attr(data-label) ": " / ""; font-family: var(--text, inherit); font-stretch: normal; font-size: var(--fs-small, .9375rem); font-weight: 400; color: var(--ink-2, #3F525C); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sens-case polyline { transition: none; }
+  .mech-option, .sens-case polyline { transition: none; }
+}
+@media (forced-colors: active) {
+  .mech-option { border-color: ButtonText; box-shadow: none; }
+  .mech-option.is-selected { border-color: Highlight; }
+  .sens-case polyline, .sens-frame, .sens-you, .sens-bracket, .sens-ref { stroke: CanvasText; }
+  .sens-grid { stroke: GrayText; }
+  .sens-band { fill: Canvas; }
+  .sens-tick, .sens-axis, .sens-you-label, .sens-bracket-label, .sens-ref-label { fill: CanvasText; }
+  .sens-bracket-label { stroke: Canvas; }
+  .sens-table tbody tr.is-highlight { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 @media (forced-colors: active) {
   .sens-svg { background: Canvas; forced-color-adjust: none; }

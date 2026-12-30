@@ -1,171 +1,137 @@
-/* theme.css (T19 polish): small, page-wide visual consistency. Loaded last, after layout.css.
-   Only adjusts components' own styles; it adds no behaviour. */
+/* theme.css: the rules every section shares. Loaded after the component files and layout.css, so these win.
+   It holds: section titles, the rule that starts a section, the instrument grid, one button system,
+   one disclosure-summary system, one focus ring, and the quick-controls dock.
+   Component files own everything else (their own figures, boxes, tables and text) and do not restyle these.
+   It adds no behaviour. All motion sits inside prefers-reduced-motion: no-preference. */
 
-/* Text sizes: small (notes, keys), medium (status lines), large (lead text). --muted is AA on cream and white. */
-:root { --fs-s: .8125rem; --fs-m: .9375rem; --fs-l: 1.125rem; }
-
-/* One size for every section title (they ranged from 1rem to 1.5em). */
-main > section :is(.story-heading, .primer-heading, .ctl h2, .map-title, .panel-title, .ch-heading) {
-  font-size: 1.375rem; line-height: 1.25; margin: 0 0 .5rem;
+/* ---------- Section titles: one style, the lettering of the drawing ---------- */
+main > section :is(.story-heading, .primer-heading, .ctl h2, .nv h2, .map-title, .panel-title, .ch-heading, .evidence__title, .closing-heading) {
+  margin: 0 0 var(--sp-3); color: var(--ink);
+  font-family: var(--din); font-stretch: 78%; font-weight: 700; font-size: var(--fs-h2); line-height: .95;
+  letter-spacing: -.008em; text-transform: uppercase; overflow-wrap: break-word;
 }
-@media (max-width: 400px) {
-  main > section :is(.story-heading, .primer-heading, .ctl h2, .map-title, .panel-title, .ch-heading) { font-size: 1.25rem; }
+main > section .nv h2 { font-size: 1.75rem; }
+
+/* ---------- Section start: an ink rule. The controls pane is a lifted object, so it has none. ---------- */
+main > section:not(:empty):not(#controls) { border-top: var(--rule-w) solid var(--ink); padding-top: var(--sp-4); }
+/* Stacked, the nerve follows its controls directly. */
+@media (max-width: 1099.98px) {
+  main > #nerve:not(:empty) { border-top: 0; padding-top: 0; }
 }
 
-/* Clear breaks between sections, except the controls and the nerve they drive (framed as one card below). */
-main > section:not([hidden]) ~ section:not(#nerve, #controls) { padding-top: 0; border-top: 0; }
-
-/* The story is a story: frame it, so it does not run into the primer's own steps below. */
-#story .story { padding: 2rem; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-1); }
-#story .story-scene { background: var(--canvas-alt); border-color: transparent; border-radius: var(--radius-s); }
-
-/* The nerve: "The nerve" is a small label, and the outcome reads as a result, not a heading. */
-.nv h2 { margin: 1.25rem 0 .5rem; color: var(--muted); font-family: var(--font-body); font-size: var(--fs-s); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-.nv-result { min-height: 0; padding: .85rem 1.1rem; border: 0; border-left: 4px solid var(--slate); border-radius: 4px var(--radius-s) var(--radius-s) 4px; background: var(--slate-tint); transition: background-color .2s ease-out, border-color .2s ease-out; }
-.nv-result.is-arriving { border-left-color: var(--sage); background: var(--sage-tint); }
-.nv-result.is-arriving .nv-outcome { color: var(--sage); }
-.nv-result.is-failing { border-left-color: var(--red); background: var(--red-tint); }
-.nv-outcome { font-size: 1.25rem; }
-.nv-result.is-failing .nv-outcome { color: var(--red); }
-@media (forced-colors: active) { .nv-result { border: 1px solid CanvasText; border-left-width: 6px; } }
-
-/* ---------- Skip link: first Tab stop, shown only while focused ---------- */
-.skip-link:not(:focus) {
-  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
-  clip-path: inset(50%); white-space: nowrap;
+/* ---------- The instrument: controls pane beside the nerve on wide screens. DOM order (and Tab order) is unchanged. ---------- */
+@media (min-width: 1100px) {
+  main { grid-template-columns: 22rem minmax(0, 1fr); column-gap: 2.5rem; }
+  main > #controls { grid-column: 1; max-width: none; align-self: stretch; margin-top: var(--sp-8); }
+  main > #nerve { grid-column: 2; max-width: none; align-self: start; margin-top: var(--sp-8); }
+  main > #map { grid-column: 1 / -1; }
+  /* If one of the pair is missing, the other takes the full row. */
+  main > #controls[hidden] + #nerve { grid-column: 1 / -1; max-width: 52rem; }
+  main:has(> #nerve[hidden]) > #controls { grid-column: 1 / -1; max-width: 52rem; }
+  main > section .ctl h2 { font-size: 1.75rem; }
 }
-.skip-link:focus {
-  position: absolute; left: 1rem; top: .75rem; z-index: 20;
-  display: inline-flex; align-items: center; min-height: 44px; padding: .55rem 1.1rem;
-  border-radius: 8px; background: var(--slate); color: #fff; font-weight: 600; text-decoration: none;
+/* The pane follows the nerve down the page. Only on tall screens, and never for readers who ask for less motion. */
+@media (min-width: 1100px) and (min-height: 700px) and (prefers-reduced-motion: no-preference) {
+  main:not(:has(> #nerve[hidden])) > #controls > .ctl { position: sticky; top: var(--sp-4); max-height: calc(100vh - 2rem); overflow: auto; }
 }
+@media (prefers-reduced-motion: reduce) { #controls > .ctl { position: static; } }
 /* The skip link lands on the controls section; the section itself needs no ring. */
 #controls:focus:not(:focus-visible), #controls[tabindex="-1"]:focus { outline: none; }
 
-/* ---------- Hero ---------- */
-header.hero { padding-block: 2.5rem 1.5rem; }
-.hero-eyebrow {
-  margin: 0 0 .6rem; color: var(--muted); font-size: var(--fs-s); font-weight: 600;
-  letter-spacing: .08em; text-transform: uppercase;
+/* ---------- One button system (overrides story.css, primer.css, nerve.css, challenges.css) ----------
+   Secondary: lifted white, ink text. Primary: ink ground. Disabled: flat on the sheet. Red is never a button colour. */
+main :is(.story-button, .primer-button, .nv-btn, .ch-button), .ch-goto, .dock-btn {
+  min-height: 44px; padding: .55rem 1.1rem; border: 1px solid var(--rule); border-radius: var(--r-1);
+  background: var(--lift); color: var(--ink); box-shadow: var(--shadow-l2);
+  font: inherit; font-weight: 600; line-height: 1.3; text-decoration: none; opacity: 1; cursor: pointer;
 }
-.hero h1 {
-  margin: 0 0 .75rem; color: var(--ink); font-size: clamp(2.25rem, 6vw, 3.25rem);
-  font-weight: 800; letter-spacing: -.02em; line-height: 1.05;
+main :is(.story-button, .primer-button, .nv-btn, .ch-button):not(:disabled, [aria-disabled="true"]):hover,
+.ch-goto:hover, .dock-btn:not([aria-disabled="true"]):hover { background: var(--sheet-2); color: var(--ink); border-color: var(--ink); }
+/* Primary actions: Next, Lock in my guess, Send signal again, Warm 1 °C, Cool 1 °C, the pressed primer step. */
+main :is(.story-button-main, .primer-button-main, .primer-button[aria-pressed="true"], .ch-button, .nv-play, .ctl-steps .nv-btn) {
+  border-color: var(--ink); background: var(--ink); color: var(--on-ink); box-shadow: var(--shadow-l3);
 }
-.hero-sub { margin: 0 0 .5rem; color: var(--ink); font-size: var(--fs-l); }
-.hero-hook { margin: 0 0 1.25rem; color: var(--ink); font-size: var(--fs-l); font-weight: 700; line-height: 1.45; }
-.hero-fiber { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
-.hero-strip { display: block; max-width: 100%; height: auto; }
-.hero-axon { stroke: var(--slate); stroke-width: 2; }
-.hero-sleeve { fill: var(--slate); }
-.hero-sleeve.is-hurt { fill: #fff; stroke: var(--red); stroke-width: 2; stroke-dasharray: 4 2.5; }
-.hero-node { fill: var(--slate); }
-.hero-temps { margin: 0; color: var(--muted); font-size: var(--fs-s); font-weight: 600; font-variant-numeric: tabular-nums; }
-@media (forced-colors: active) {
-  .hero-axon, .hero-sleeve.is-hurt { stroke: CanvasText; }
-  .hero-sleeve, .hero-node { fill: CanvasText; }
-  .hero-sleeve.is-hurt { fill: Canvas; }
-}
-
-/* ---------- One button system (overrides story.css, primer.css, nerve.css, challenges.css) ---------- */
-main :is(.story-button, .primer-button, .nv-btn, .ch-button) {
-  min-height: 44px; padding: .55rem 1.1rem; border: 1.5px solid var(--slate); border-radius: 8px;
-  background: var(--surface); color: var(--slate); font: inherit; font-weight: 600; line-height: 1.3;
-  opacity: 1; cursor: pointer;
-}
-/* Primary actions: Next, Lock in my guess, Send signal again, Try Maya's nerve, Show me a failing nerve. */
-main :is(.story-button-main, .primer-button-main, .primer-button[aria-pressed="true"], .ch-button, .nv-play) {
-  background: var(--slate); color: #fff;
-}
-main :is(.story-button, .primer-button, .nv-btn, .ch-button):hover { background: var(--band); color: var(--slate); }
-main :is(.story-button-main, .primer-button-main, .primer-button[aria-pressed="true"], .ch-button, .nv-play):hover {
-  background: var(--slate-deep); color: #fff;
+main :is(.story-button-main, .primer-button-main, .primer-button[aria-pressed="true"], .ch-button, .nv-play, .ctl-steps .nv-btn):not(:disabled, [aria-disabled="true"]):hover {
+  border-color: var(--slate-deep); background: var(--slate-deep); color: var(--on-ink);
 }
 main :is(.story-button, .primer-button, .nv-btn, .ch-button):is(:disabled, [aria-disabled="true"]),
-main :is(.story-button, .primer-button, .nv-btn, .ch-button):is(:disabled, [aria-disabled="true"]):hover {
-  border-color: var(--line); border-style: dashed; background: #f3f1ed; color: var(--muted); opacity: 1; cursor: not-allowed;
+main :is(.story-button, .primer-button, .nv-btn, .ch-button):is(:disabled, [aria-disabled="true"]):hover,
+.dock-btn[aria-disabled="true"], .dock-btn[aria-disabled="true"]:hover {
+  border: 1px solid var(--grid); background: var(--sheet); color: var(--muted); box-shadow: none; opacity: 1; cursor: not-allowed;
 }
-main :is(.story-button, .primer-button, .nv-btn, .ch-button):focus-visible { outline: 3px solid var(--slate); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  main :is(.story-button, .primer-button, .nv-btn, .ch-button), .ch-goto, .dock-btn {
+    transition: transform var(--dur-release) var(--ease-settle), background-color var(--dur-release) var(--ease-settle), border-color var(--dur-release) var(--ease-settle);
+  }
+  main :is(.story-button, .primer-button, .nv-btn, .ch-button):not(:disabled, [aria-disabled="true"]):active,
+  .ch-goto:active, .dock-btn:not([aria-disabled="true"]):active {
+    transform: scale(.98); transition-duration: var(--dur-press);
+  }
+}
+@media (forced-colors: active) {
+  main :is(.story-button, .primer-button, .nv-btn, .ch-button), .ch-goto, .dock-btn { border-color: ButtonText; }
+  main :is(.story-button, .primer-button, .nv-btn, .ch-button):is(:disabled, [aria-disabled="true"]), .dock-btn[aria-disabled="true"] { border-color: GrayText; color: GrayText; }
+}
 
-/* ---------- Controls + nerve: one instrument card ---------- */
-main > #controls, main > #nerve {
-  background: var(--surface); border: 1px solid var(--hairline); box-shadow: var(--shadow-1);
+/* ---------- One focus ring: a real ink outline, no glow ---------- */
+:is(main, header, footer, .dock) :is(button, a, summary, input, label.mech-option):focus-visible {
+  outline: var(--focus); outline-offset: 3px; box-shadow: none;
 }
-main > #controls {
-  margin-bottom: 0; padding: .5rem 2rem 1.25rem; border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0;
-}
-main > #nerve {
-  margin-top: 0; padding: .5rem 2rem 2rem; border-top: 1px solid var(--hairline); border-radius: 0 0 var(--radius) var(--radius);
-}
-#controls .ctl h2 { margin-top: 1rem; }
-.ctl-now { margin: .6rem 0 0; color: var(--ink); font-size: var(--fs-m); font-weight: 600; }
-.ctl-now.is-failing { color: var(--red); }
-@media (max-width: 400px) {
-  main > #controls, main > #nerve { padding-inline: 1.25rem; }
-}
-/* Wide screens: the controls beside the nerve and the map, so all three are on screen together.
-   The controls' card is sticky inside a column that runs the height of the nerve and the map. */
-@media (min-width: 1100px) {
-  main {
-    display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); column-gap: 2rem;
-    max-width: 64rem; margin-inline: auto; padding-inline: 1.5rem; box-sizing: content-box;
-  }
-  /* Reading sections keep a comfortable line length; the instrument (controls, nerve, map) uses the full width. */
-  main > section { grid-column: 1 / -1; width: 100%; max-width: 44rem; margin: 0 auto 4rem; }
-  main > section:first-child { margin-top: 1rem; }
-  header, #sample-banner, footer { max-width: 44rem; }
-  main > :is(#controls, #nerve, #map) { max-width: none; }
-  /* Every reading section shares one left edge and width. challenges.css and panels.css cap their
-     sections at 640px; the ids here outrank those class rules without editing their files. */
-  main > section:not(#controls, #nerve, #map) { max-width: 44rem; margin-inline: auto; }
-  main > #controls {
-    grid-column: 1; grid-row: span 2; align-self: stretch; margin: 0 0 2.5rem; padding: 0;
-    background: none; border: 0; box-shadow: none;
-  }
-  #controls > .ctl {
-    position: sticky; top: 1rem; padding: .5rem 1.75rem 1.5rem;
-    background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius); box-shadow: var(--shadow-1);
-  }
-  main > #nerve {
-    grid-column: 2; align-self: start; margin: 0 0 2rem; padding: .5rem 2rem 2rem;
-    border: 1px solid var(--hairline); border-radius: var(--radius);
-  }
-  main > #map { grid-column: 2; margin: 0 0 4rem; padding-top: 0; border-top: 0; }
-}
-/* Nothing pinned to the screen for readers who ask for less motion. */
-@media (prefers-reduced-motion: reduce) { #controls > .ctl { position: static; } }
+/* Primary buttons keep their lift while focused; the ring sits clear of the ink. */
+main :is(.story-button-main, .primer-button-main, .primer-button[aria-pressed="true"], .ch-button, .nv-play, .ctl-steps .nv-btn):not(:disabled, [aria-disabled="true"]):focus-visible { box-shadow: var(--shadow-l3); }
+/* On an ink ground the ring is the sheet colour. */
+.nv-bar :is(button, a, summary, input):focus-visible { outline-color: var(--on-ink); }
 
-/* ---------- Heat-effect switch (js/mechanism.js); panels.css is another component's file ---------- */
-.mech-detail { opacity: 1; color: var(--muted); }
-.mech-explain { margin: .6rem 0 0; color: var(--muted); font-size: var(--fs-s); line-height: 1.45; }
-#mechanism .panel-note { font-size: var(--fs-m); }
-#mechanism .mech-compare { margin-top: .5rem; color: var(--ink); font-weight: 600; }
+/* ---------- Disclosure summaries with a drawn chevron that turns ---------- */
+:is(.nv-details, .map-howto, .story-more, .sens-all, .evidence-check__details) > summary,
+.primer-summary {
+  position: relative; display: flex; align-items: center; gap: .6rem; min-height: 44px; padding: .6rem .25rem; list-style: none;
+  border-radius: var(--r-1); color: var(--ink); font-weight: 600; cursor: pointer;
+}
+:is(.nv-details, .map-howto, .story-more, .sens-all, .evidence-check__details) > summary::-webkit-details-marker,
+.primer-summary::-webkit-details-marker { display: none; }
+:is(.nv-details, .map-howto, .story-more, .sens-all, .evidence-check__details) > summary::before,
+.primer-summary::before {
+  content: ""; position: static; flex: none; width: .45em; height: .45em; margin: 0 .2em;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg);
+}
+:is(.nv-details, .map-howto, .story-more, .sens-all, .evidence-check__details)[open] > summary::before,
+.primer-wrap[open] > .primer-summary::before { content: ""; transform: rotate(45deg); }
+:is(.nv-details, .map-howto, .story-more, .sens-all, .evidence-check__details) > summary:hover,
+.primer-summary:hover { background: var(--sheet-2); text-decoration: underline; text-underline-offset: .2em; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.nv-details, .map-howto, .story-more, .sens-all, .evidence-check__details) > summary::before,
+  .primer-summary::before { transition: transform var(--dur-settle) var(--ease-settle); }
+}
+@media (forced-colors: active) {
+  :is(.nv-details, .map-howto, .story-more, .sens-all, .evidence-check__details) > summary::before, .primer-summary::before { border-color: CanvasText; }
+}
 
-/* ---------- Quick controls bar (js/dock.js) ---------- */
+/* ---------- Numbers: tabular figures for every readout ---------- */
+.ctl-head output, .nv-player output, .ctl-now, .dock-status, .map-status,
+.sens-table .sens-loss, .sens-table .sens-live, .nv-details td, .nv-settings {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Quick controls bar (js/dock.js): operable, so it is lifted white under an ink rule ---------- */
 .dock {
   position: fixed; inset: auto 0 0; z-index: 15; padding: .35rem .75rem;
-  border-top: 1px solid var(--hairline); box-shadow: 0 -8px 30px rgba(0, 0, 0, .06);
+  background: var(--lift); border-top: var(--rule-w) solid var(--ink);
 }
 .dock[hidden] { display: none; }
 .dock-inner {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "status link" "btns btns";
-  align-items: center; gap: .2rem .75rem; max-width: 64rem; margin-inline: auto;
+  align-items: center; gap: .2rem .75rem; max-width: var(--sheet-max); margin-inline: auto;
 }
-.dock-status { grid-area: status; margin: 0; color: var(--ink); font-size: var(--fs-s); font-weight: 700; font-variant-numeric: tabular-nums; }
-.dock-status.is-arriving { color: var(--sage); }
+.dock-status { grid-area: status; margin: 0; color: var(--ink); font-size: var(--fs-s); font-weight: 700; }
+.dock-status.is-arriving { color: var(--ink); }
 .dock-status.is-failing { color: var(--red); }
 .dock-link {
   grid-area: link; display: inline-flex; align-items: center; min-height: 44px; padding: 0 .25rem;
-  color: var(--slate); font-size: var(--fs-s); font-weight: 600;
+  color: var(--ink); font-size: var(--fs-s); font-weight: 600;
 }
 .dock-btns { grid-area: btns; display: flex; gap: .35rem; min-width: 0; }
-.dock-btn {
-  flex: 1 1 auto; min-height: 44px; min-width: 44px; padding: .25rem .35rem; border: 1.5px solid var(--slate); border-radius: 8px;
-  background: var(--surface); color: var(--slate); font: inherit; font-size: var(--fs-s); font-weight: 600; line-height: 1.15; cursor: pointer;
-}
-.dock-btn:hover { background: var(--band); }
-.dock-btn[aria-disabled="true"] { border-style: dashed; border-color: var(--line); color: var(--muted); cursor: not-allowed; }
-.dock-btn:focus-visible, .dock-link:focus-visible { outline: 3px solid var(--slate); outline-offset: 2px; }
+.dock-btn { flex: 1 1 auto; min-width: 44px; padding: .25rem .35rem; font-size: var(--fs-s); line-height: 1.15; }
 @media (min-width: 720px) {
   .dock-inner { grid-template-columns: auto 1fr auto; grid-template-areas: "status btns link"; }
   .dock-btns { justify-content: flex-end; }
@@ -173,163 +139,6 @@ main > #nerve {
 }
 @media print { .dock { display: none; } }
 @media (forced-colors: active) { .dock { border-top-color: CanvasText; } .dock-btn { border-color: ButtonText; } }
-
-/* ================= Humanized craft (warm canvas, hairlines, serif display, tactile states) ================= */
-
-/* ---------- Editorial type ---------- */
-main > section :is(.story-heading, .primer-heading, .ctl h2, .map-title, .panel-title, .ch-heading),
-.evidence h2, .evidence-group__title {
-  font-family: var(--font-display); font-weight: 600; letter-spacing: -.02em; line-height: 1.15; color: var(--ink);
-}
-main > section :is(.story-heading, .primer-heading, .ctl h2, .map-title, .panel-title, .ch-heading) {
-  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 1.875rem); margin-bottom: .75rem;
-}
-.hero h1 { font-family: var(--font-display); font-weight: 600; letter-spacing: -.03em; line-height: 1.04; }
-.hero-eyebrow { color: var(--slate); }
-main p, footer p { max-width: 62ch; }
-.story-title, .primer-title, .ch-title, .evidence-check__title {
-  font-family: var(--font-display); font-weight: 600; letter-spacing: -.01em; color: var(--ink);
-}
-.story-count, .primer-count {
-  color: var(--muted); font-size: var(--fs-s); font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
-}
-.nv-outcome { font-family: var(--font-display); font-weight: 600; letter-spacing: -.01em; }
-.panel, .failure-map, .challenges { color: var(--ink); }
-.map-title, .panel-title { color: var(--ink); }
-.map-hint, .map-howto, .map-caveat, .panel-intro, .ch-intro { color: var(--muted); }
-.map-takeaway, .ch-goal { color: var(--ink); }
-
-/* ---------- Numbers: tabular monospace for every readout ---------- */
-.ctl-head output, .nv-player output, .ctl-now, .dock-status, .map-status, .hero-temps,
-.sens-table .sens-loss, .sens-table .sens-live, .nv-details td, .nv-settings, .hero-temp {
-  font-variant-numeric: tabular-nums;
-}
-.ctl-head output, .nv-player output, .sens-table .sens-loss, .sens-table .sens-live, .nv-details td {
-  font-family: var(--font-num); font-size: .9375em; letter-spacing: -.01em;
-}
-.ctl-head output {
-  padding: .1rem .5rem; border-radius: 6px; background: var(--canvas-alt); color: var(--ink); font-weight: 600;
-}
-
-/* ---------- Rhythm ---------- */
-main > section { margin-block: 2.5rem; }
-@media (min-width: 700px) { main > section { margin-block: 4rem; } }
-main > #controls + #nerve { margin-top: 0; }
-header.hero { padding-block: 3rem 2rem; }
-@media (min-width: 700px) { body > header.hero { padding-block: 5rem 3rem; } }
-
-/* ---------- Elevated cards: white surface, hairline, ambient shadow ---------- */
-.ch-card, .primer-wrap, .ch-progress.is-complete, .evidence-check {
-  border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-1);
-}
-.ch-card { padding: 2rem; }
-.ch-list { gap: 2rem; }
-.ch-card.is-solved { border: 1px solid var(--hairline); border-left: 4px solid var(--sage); padding: 2rem 2rem 2rem calc(2rem - 3px); }
-.ch-card.is-solved .ch-title::after { color: var(--sage); }
-@media (max-width: 400px) {
-  .ch-card { padding: 1.25rem; }
-  .ch-card.is-solved { padding: 1.25rem 1.25rem 1.25rem calc(1.25rem - 3px); }
-  #story .story { padding: 1.25rem; }
-}
-.ch-try { border-left: 3px solid var(--slate); border-radius: 0 var(--radius-s) var(--radius-s) 0; background: var(--canvas-alt); padding: .75rem 1rem; }
-.evidence-check { padding: 1.5rem; border-top: 4px solid var(--slate); }
-.evidence-check--fail { border-top-color: var(--red); }
-.evidence-check--published { border-top: 1px solid var(--hairline); }
-.evidence-list { gap: 1.5rem; }
-.story-scene, .primer-figure { border: 0; border-radius: var(--radius-s); background: var(--canvas-alt); }
-.story-safety, .primer-safety { border-left-width: 3px; border-radius: 0 var(--radius-s) var(--radius-s) 0; padding: .75rem 1rem; }
-.map-svg, .sens-svg { border-radius: var(--radius-s); }
-.mech-options { gap: .75rem; }
-.mech-option {
-  align-content: start; /* the card is a stretched grid: keep its label and description at the top */
-  padding: .85rem 1rem; border: 1px solid var(--hairline); border-radius: var(--radius-s); background: var(--surface);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
-}
-.mech-option.is-selected { border: 2px solid var(--slate); padding: calc(.85rem - 1px) calc(1rem - 1px); background: var(--slate-tint); }
-
-/* Tables: hairline rows, no heavy rules */
-.sens-table th, .sens-table td, .nv-details th, .nv-details td { border-bottom: 1px solid var(--hairline); }
-.sens-table thead th, .nv-details thead th { color: var(--muted); font-weight: 600; border-bottom-color: var(--line); }
-.sens-table tbody tr.is-highlight { background: var(--slate-tint); }
-@media (max-width: 600px) { .sens-table tbody tr { border-bottom: 1px solid var(--hairline); } }
-
-/* Sample / placeholder labels: soft, not alarming */
-.map-sample, .panel-sample, .ch-sample { border-radius: 999px; border-style: solid; border-color: currentColor; background: var(--red-tint); }
-
-footer { border-top: 1px solid var(--hairline); padding-top: 2rem; margin-top: 4rem; }
-
-/* ---------- Tactile controls: hover, focus-visible, active, disabled ---------- */
-main :is(.story-button, .primer-button, .nv-btn, .ch-button), .ch-goto, .dock-btn,
-header.hero :is(.hero-temp, .hero-cta), .skip-link {
-  border-radius: var(--radius-s); border-width: 1.5px;
-  transition: background-color .2s ease-out, color .2s ease-out, border-color .2s ease-out, box-shadow .2s ease-out, transform .2s var(--ease);
-}
-main :is(.story-button, .primer-button, .nv-btn, .ch-button):not(:disabled, [aria-disabled="true"]):hover,
-.ch-goto:hover, .dock-btn:not([aria-disabled="true"]):hover, header.hero :is(.hero-temp, .hero-cta):hover {
-  box-shadow: 0 4px 14px rgba(0, 0, 0, .08);
-}
-main :is(.story-button, .nv-btn, .primer-button):not(:disabled, [aria-disabled="true"], .story-button-main, .primer-button-main, [aria-pressed="true"], .nv-play):hover,
-.ch-goto:hover, .dock-btn:not([aria-disabled="true"]):hover {
-  background: var(--slate-tint); color: var(--slate-deep);
-}
-main :is(.story-button, .primer-button, .nv-btn, .ch-button):not(:disabled, [aria-disabled="true"]):active,
-.ch-goto:active, .dock-btn:not([aria-disabled="true"]):active, header.hero :is(.hero-temp, .hero-cta):active,
-.mech-option:active, .sens-case-btn:active {
-  transform: scale(.98); box-shadow: none;
-}
-.ch-goto { border-width: 1.5px; }
-.ch-button:disabled { background: var(--canvas-alt); color: var(--muted); border: 1.5px dashed var(--line); cursor: not-allowed; }
-:is(main, header, footer) :is(button, a, summary, input, label.mech-option):focus-visible {
-  outline: 2px solid var(--slate); outline-offset: 2px; box-shadow: 0 0 0 5px rgba(63, 84, 102, .16);
-}
-.ctl input[type="range"]:focus-visible, .nv input[type="range"]:focus-visible { box-shadow: none; }
-.mech-option { transition: border-color .2s ease-out, background-color .2s ease-out, box-shadow .2s ease-out, transform .2s var(--ease); }
-.mech-option:hover { border-color: rgba(63, 84, 102, .35); box-shadow: 0 4px 14px rgba(0, 0, 0, .06); }
-.mech-option:focus-within { outline: 2px solid var(--slate); outline-offset: 2px; }
-.ch-option { border-radius: 8px; padding-inline: .5rem; margin-inline: -.5rem; transition: background-color .2s ease-out; }
-.ch-option:hover { background: var(--canvas-alt); }
-.ch-predict:disabled .ch-option:hover { background: none; }
-.sens-case-btn { transition: color .2s ease-out; }
-.sens-case-btn:hover { color: var(--slate-deep); }
-footer a, .map-caveat a, .story-about a { transition: color .2s ease-out, text-decoration-thickness .2s ease-out; }
-/* Arrow nudge: trailing arrow icons inside links/buttons (icons.js marks them .icon-arrow or svg last-child) */
-:is(a, button) > svg:last-child { transition: transform .2s var(--ease); }
-:is(a, button):hover > svg:last-child:is(.icon-arrow-right, .icon-arrow-down, [data-icon="arrow-right"]) { transform: translateX(2px); }
-
-/* ---------- Disclosure summaries with a drawn chevron that turns ---------- */
-:is(.nv-details, .map-howto, .story-more, .sens-all, .evidence-check__details) > summary,
-.primer-summary {
-  position: relative; display: flex; align-items: center; gap: .6rem; min-height: 44px; padding: .6rem .25rem; list-style: none;
-  color: var(--slate); font-weight: 600; cursor: pointer; border-radius: 8px; transition: color .2s ease-out, background-color .2s ease-out;
-}
-.primer-summary { padding: .75rem 1.25rem; }
-:is(.nv-details, .map-howto, .story-more, .sens-all, .evidence-check__details) > summary::-webkit-details-marker { display: none; }
-:is(.nv-details, .map-howto, .story-more, .sens-all, .evidence-check__details) > summary::before,
-.primer-summary::before {
-  content: ""; position: static; flex: none; width: .45em; height: .45em; margin: 0 .2em;
-  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
-  transform: rotate(-45deg); transition: transform .2s var(--ease);
-}
-:is(.nv-details, .map-howto, .story-more, .sens-all, .evidence-check__details)[open] > summary::before,
-.primer-wrap[open] > .primer-summary::before { content: ""; transform: rotate(45deg); }
-:is(.nv-details, .map-howto, .story-more, .sens-all, .evidence-check__details) > summary:hover,
-.primer-summary:hover { color: var(--slate-deep); background: var(--canvas-alt); }
-
-/* ---------- Semantic colour: sage = arrives, terracotta = fails ---------- */
-.story-result:not(.is-fail), .fs.is-arrived .fs-label { color: var(--sage); }
-
-/* ---------- Everything still under reduced motion ---------- */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; }
-  main :is(.story-button, .primer-button, .nv-btn, .ch-button):active, .ch-goto:active, .dock-btn:active,
-  header.hero :is(.hero-temp, .hero-cta):active, .mech-option:active, .sens-case-btn:active { transform: none; }
-  :is(a, button):hover > svg:last-child { transform: none; }
-}
-@media (forced-colors: active) {
-  :is(.nv-details, .map-howto, .story-more, .sens-all, .evidence-check__details) > summary::before, .primer-summary::before { border-color: CanvasText; }
-}
-
-.nv h2 { letter-spacing: .08em; }
 
 /* ---------- Forced colours: the sensitivity chart (js/sensitivity.js) takes the system palette ---------- */
 @media (forced-colors: active) {

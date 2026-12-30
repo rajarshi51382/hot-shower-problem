@@ -1,66 +1,84 @@
-/* T17 — Challenges: predict, then test. Uses base.css variables. */
-.challenges { max-width: 640px; margin: 1.5rem auto; color: var(--ink, #1f2a36); }
-.ch-heading { margin: 0 0 .4rem; }
-.ch-intro { margin: 0 0 .8rem; }
+/* T17 — Challenges: predict, then test. Uses base.css variables.
+   A ruled list on the sheet, not cards. Button colour, border, shadow, press and focus live in theme.css;
+   this file gives buttons their layout only. Red is used for the missing-prediction message and the
+   dashed sample-data label, nowhere else. */
+.challenges { max-width: none; margin-inline: 0; color: var(--ink, #13232D); }
+.ch-heading { margin: 0 0 var(--sp-2, .5rem); }
+.ch-intro { margin: 0 0 var(--sp-3, .75rem); }
 .ch-sample {
-  display: inline-block; margin: 0 0 .5rem; padding: .15rem .5rem;
-  border: 1px dashed var(--red, #b03a2e); color: var(--red, #b03a2e); font-size: var(--fs-s, .8125rem); font-weight: 600;
+  display: inline-block; margin: 0 0 var(--sp-2, .5rem); padding: .15rem .5rem;
+  border: 1px dashed var(--red, #A62F1F); border-radius: 0; background: none;
+  color: var(--red, #A62F1F); font-size: var(--fs-s, .8125rem); font-weight: 600;
 }
-.ch-list { display: grid; gap: .9rem; }
-.ch-card {
-  padding: .8rem .9rem; border: 1px solid var(--line, #d9d5ce); border-radius: 8px; background: var(--surface);
-}
-.ch-card.is-solved { border-color: var(--slate, #34495e); border-width: 2px; padding: calc(.8rem - 1px) calc(.9rem - 1px); }
-.ch-title { margin: 0 0 .25rem; font-size: 1.05rem; color: var(--slate, #34495e); }
-.ch-badge {
-  display: inline-flex; align-items: center; gap: .25rem; margin-left: .25rem; padding: .05rem .5rem;
-  border-radius: 999px; background: var(--sage); color: #fff; font-family: var(--font-body);
-  font-size: var(--fs-s, .8125rem); font-weight: 600; vertical-align: middle;
-}
-.ch-goal { margin: 0 0 .6rem; }
-.ch-predict { border: 0; margin: 0 0 .5rem; padding: 0; min-width: 0; }
-.ch-predict legend { font-weight: 600; margin-bottom: .35rem; padding: 0; }
-.ch-option { display: flex; align-items: flex-start; gap: .55rem; min-height: 44px; padding: .35rem 0; cursor: pointer; }
-.ch-option input { margin: .2rem 0 0; width: 1.1rem; height: 1.1rem; flex: 0 0 auto; accent-color: var(--slate, #34495e); }
-.ch-predict:disabled .ch-option { cursor: default; color: var(--muted, #5b6470); }
-.ch-button {
-  min-height: 44px; padding: .5rem 1rem; border: 0; border-radius: 6px;
-  background: var(--slate, #34495e); color: #fff; font: inherit; font-weight: 600; cursor: pointer;
-}
-.ch-button:disabled { background: var(--muted, #5b6470); cursor: default; }
-.ch-button:focus-visible, .ch-option input:focus-visible { outline: 3px solid var(--slate, #34495e); outline-offset: 2px; }
-.ch-msg { min-height: 1.2em; margin: .3rem 0 0; color: var(--red, #b03a2e); font-size: var(--fs-m, .9375rem); }
-.ch-try p { margin: 0; }
-.ch-try p + p { margin-top: .4rem; }
-.ch-try { margin: .6rem 0 0; padding: .5rem .6rem; background: var(--bg, #fdfcfa); border-left: 3px solid var(--band, #d5dce4); }
-.ch-status { margin: .6rem 0 0; line-height: 1.45; }
-.ch-status:empty { display: none; }
-@media (max-width: 400px) {
-  .ch-card { padding: .7rem; }
-}
-
-.ch-progress { font-weight: 600; margin: .25rem 0 1rem; }
-.ch-progress.is-complete { padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-weight: 500; }
-.ch-try:focus { outline: 3px solid var(--slate); outline-offset: 2px; }
-.ch-goto-row { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
-.ch-goto {
-  min-height: 44px; padding: .45rem .8rem; border: 2px solid var(--slate, #34495e); border-radius: 6px;
-  background: var(--surface); color: var(--slate, #34495e); font: inherit; font-size: var(--fs-m, .9375rem); font-weight: 600; cursor: pointer;
-}
-.ch-goto:hover { background: var(--bg, #fdfcfa); }
-.ch-goto:focus-visible { outline: 3px solid var(--slate, #34495e); outline-offset: 2px; }
-
-/* Progress pips: decorative; the text beside them says the same thing. */
-.ch-progress { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.ch-progress { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin: var(--sp-1, .25rem) 0 var(--sp-4, 1rem); font-weight: 600; color: var(--ink, #13232D); }
+/* Progress pips: decorative; the text beside them says the same thing. Open ring = to do, ink dot = solved (the plate's node marks). */
 .ch-pips { display: inline-flex; gap: .35rem; flex: 0 0 auto; }
-.ch-pip { width: .7rem; height: .7rem; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--slate) 40%, transparent); background: transparent; }
-.ch-pip.is-on { background: var(--sage); border-color: var(--sage); }
-.ch-progress-text { flex: 1 1 12rem; }
+.ch-pip { width: .7rem; height: .7rem; border-radius: 50%; border: 1.5px solid var(--ink, #13232D); background: transparent; }
+.ch-pip.is-on { background: var(--ink, #13232D); }
+.ch-progress-text { flex: 1 1 12rem; min-width: 0; }
+.ch-progress.is-complete {
+  padding: var(--sp-3, .75rem) var(--sp-4, 1rem); border: 0; border-radius: 0;
+  background: var(--sheet-2, #F8FAF9); font-weight: 600;
+}
 
-/* "What you found": two end-state strips with plain-text captions. */
-.ch-found { margin: .8rem 0 0; padding-top: .7rem; border-top: 1px solid var(--hairline); }
-.ch-found-title { margin: 0 0 .4rem; font-weight: 600; font-size: var(--fs-m, .9375rem); color: var(--slate); }
-.ch-found-strips { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .6rem 1rem; }
-.ch-found-item { margin: 0; min-width: 0; }
+/* The list: one rule above each challenge. The next section's ink rule closes it. */
+.ch-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.ch-card {
+  min-width: 0; padding: var(--sp-5, 1.5rem) 0; border: 0; border-top: 1px solid var(--rule, #5F7680);
+  border-radius: 0; background: none;
+}
+/* Solved is said in words, in ink. No border or colour change. */
+.ch-card.is-solved { border-top: 1px solid var(--rule, #5F7680); padding: var(--sp-5, 1.5rem) 0; }
+.ch-title { margin: 0 0 var(--sp-1, .25rem); font-size: var(--fs-h3, 1.125rem); line-height: 1.3; color: var(--ink, #13232D); }
+/* "Solved": the word and its tick, in ink, set like a note beside the title. No pill, no colour. */
+.ch-badge {
+  display: inline-flex; align-items: center; gap: .25rem; margin-left: .5rem; padding: 0;
+  border: 0; border-radius: 0; background: none; color: var(--ink, #13232D); font-family: var(--text, inherit);
+  font-size: var(--fs-s, .8125rem); font-weight: 700; white-space: nowrap; vertical-align: middle;
+}
+.ch-goal { margin: 0 0 var(--sp-3, .75rem); }
+
+.ch-predict { border: 0; margin: 0 0 var(--sp-2, .5rem); padding: 0; min-width: 0; }
+.ch-predict legend { font-weight: 600; margin-bottom: .35rem; padding: 0; }
+.ch-option { display: flex; align-items: flex-start; gap: .55rem; min-height: 44px; padding: .55rem 0; cursor: pointer; }
+.ch-option input { margin: .2rem 0 0; width: 1.1rem; height: 1.1rem; flex: 0 0 auto; accent-color: var(--ink, #13232D); }
+.ch-predict:disabled .ch-option { cursor: default; color: var(--muted, #3F525C); }
+.ch-option input:focus-visible { outline: var(--focus, 3px solid #13232D); outline-offset: 2px; }
+
+/* Buttons: layout only. theme.css makes .ch-button primary and .ch-goto secondary. */
+.ch-button { min-height: 44px; max-width: 100%; font: inherit; font-weight: 600; cursor: pointer; }
+.ch-button:disabled { cursor: default; }
+.ch-goto-row { display: flex; flex-wrap: wrap; gap: var(--sp-2, .5rem); margin-top: var(--sp-3, .75rem); }
+.ch-goto { min-height: 44px; max-width: 100%; font: inherit; font-size: var(--fs-m, .9375rem); font-weight: 600; cursor: pointer; }
+
+/* Reports a missing prediction ("Pick one of the answers first"), so it stays red. */
+.ch-msg { min-height: 1.2em; margin: .3rem 0 0; color: var(--red, #A62F1F); font-size: var(--fs-m, .9375rem); font-weight: 600; }
+
+/* What to try next: a quiet panel, no stripe. */
+.ch-try {
+  margin: var(--sp-3, .75rem) 0 0; padding: var(--sp-3, .75rem) var(--sp-4, 1rem);
+  border: 0; background: var(--sheet-2, #F8FAF9);
+}
+.ch-try p { margin: 0; max-width: none; }
+.ch-try p + p { margin-top: .4rem; }
+.ch-try:focus { outline: var(--focus, 3px solid #13232D); outline-offset: 2px; }
+
+.ch-status { margin: var(--sp-3, .75rem) 0 0; line-height: 1.45; color: var(--ink, #13232D); font-weight: 600; }
+.ch-status:empty { display: none; }
+
+/* "What you found": the two end states as small strips on the figure ground, each said in words below. */
+.ch-found { margin: var(--sp-4, 1rem) 0 0; padding-top: var(--sp-3, .75rem); border-top: 1px solid var(--hair, #DCE4E5); }
+.ch-found-title { margin: 0 0 var(--sp-2, .5rem); max-width: none; font-size: var(--fs-m, .9375rem); font-weight: 700; color: var(--ink, #13232D); }
+.ch-found-strips { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: var(--sp-3, .75rem) var(--sp-4, 1rem); }
+.ch-found-item { margin: 0; min-width: 0; padding: var(--sp-2, .5rem) var(--sp-3, .75rem); border-top: var(--rule-w, 1.5px) solid var(--ink, #13232D); background: var(--sheet-2, #F8FAF9); }
+.ch-found-item .fs-svg { display: block; width: 100%; height: auto; }
 .ch-found-item .fs-label { display: none; } /* the caption says it in words */
 .ch-found-item figcaption { margin-top: .2rem; font-size: var(--fs-m, .9375rem); line-height: 1.35; }
+
+@media (forced-colors: active) {
+  .ch-pip { border-color: CanvasText; } .ch-pip.is-on { background: CanvasText; }
+  .ch-found, .ch-found-item { border-color: CanvasText; } .ch-found-item { background: Canvas; }
+  .ch-card, .ch-card.is-solved { border-top-color: CanvasText; }
+  .ch-try, .ch-progress.is-complete { background: Canvas; outline: 1px solid CanvasText; }
+  .ch-try:focus { outline: 3px solid Highlight; }
+}
