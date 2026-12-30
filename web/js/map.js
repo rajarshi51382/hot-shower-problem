@@ -85,7 +85,9 @@ export function nextGridFailure(map, curve, lossPct, tempC) {
  * lowest failing temperature). Without the grid, the Q11 threshold rule is the fallback:
  * arrives only if tempC < failure_temp_c, equal fails; conducts_to_max always arrives;
  * fails_at_min always fails.
- * Returns { arrives, status, failureTempC, marginC, marginIsLowerBound, returnsAbove }.
+ * Returns { arrives, status, failureTempC, marginC, marginIsLowerBound, returnsAbove, failsBelow }.
+ * failsBelow: the grid says the signal fails here although the failure-temperature search
+ * found no failure at or below this temperature (that search can step over a narrow failing range).
  * returnsAbove: the signal arrives here although it already failed at a cooler temperature;
  * then failsAgainAtC is the next hotter tested temperature where it fails, or null if it
  * gets through all the way to the hottest temperature tested.
@@ -100,19 +102,21 @@ export function outcome(map, curve, lossPct, tempC) {
   const { t_min_c: tMin, t_max_c: tMax } = map.meta;
   const sim = gridArrives(map, curve, lossPct, tempC);
   if (status === 'conducts_to_max') {
-    return { arrives: sim ?? true, status, failureTempC: null, marginC: tMax - tempC, marginIsLowerBound: true, returnsAbove: false };
+    const arrives = sim ?? true;
+    return { arrives, status, failureTempC: null, marginC: tMax - tempC, marginIsLowerBound: true, returnsAbove: false, failsBelow: !arrives };
   }
   if (status === 'fails_at_min') {
     const back = !!sim;
     return { arrives: sim ?? false, status, failureTempC: null, marginC: tMin - tempC, marginIsLowerBound: true,
-      returnsAbove: back, failsAgainAtC: back ? nextGridFailure(map, curve, lossPct, tempC) : null };
+      returnsAbove: back, failsBelow: false, failsAgainAtC: back ? nextGridFailure(map, curve, lossPct, tempC) : null };
   }
   if (ft == null) return null; // an "ok" row without a failure temperature: no result, never "fails at 0 °C"
   // EPS: grid temperatures can carry float noise (37.30000000000006); equal to the failure temperature fails.
   const arrives = sim ?? tempC < ft - EPS;
   const back = arrives && tempC >= ft - EPS;
   return { arrives, status, failureTempC: ft, marginC: ft - tempC, marginIsLowerBound: false,
-    returnsAbove: back, failsAgainAtC: back ? nextGridFailure(map, curve, lossPct, tempC) : null };
+    returnsAbove: back, failsBelow: !arrives && tempC < ft - EPS,
+    failsAgainAtC: back ? nextGridFailure(map, curve, lossPct, tempC) : null };
 }
 
 const EPS = 1e-6;
@@ -142,6 +146,14 @@ function gapWord(d) {
 export function describe(o, tempC, map) {
   if (!o) return 'The map has no result for this exact setting.';
   const { t_min_c: tMin, t_max_c: tMax } = map.meta;
+  if (o.failsBelow) {
+    // The grid says "fails" below the failure temperature the search found (or where it found none).
+    return 'The signal fails at this tested temperature, although ' +
+      (o.failureTempC != null
+        ? `the search for this nerve's failure temperature first found a failure at ${fmt(o.failureTempC)} °C, ${fmtGap(o.marginC)} warmer. `
+        : `the search for this nerve's failure temperature found none up to ${fmt(tMax)} °C, the hottest temperature tested. `) +
+      'That search can step over a narrow failing range.';
+  }
   if (o.status === 'conducts_to_max') {
     return `The signal arrives. It still arrives at ${fmt(tMax)} °C, the hottest temperature tested, ` +
       (tempC >= tMax ? 'so we cannot say how much more warming it would take to fail.'
@@ -781,7 +793,9 @@ export async function mount(element, store) {
   tk.textContent = takeaway(map);
   tk.hidden = false;
 
-  const lossList = [...index.loss_pct].sort((a, b) => a - b);
+  // Only damage levels present in both files, in case one file is newer than the other.
+  const shared = index.loss_pct.filter(v => map.loss_pct.includes(v));
+  const lossList = [...(shared.length ? shared : map.loss_pct)].sort((a, b) => a - b);
   const tempList = [...index.temps_c].sort((a, b) => a - b);
 
   fitTo(plot.clientWidth);
@@ -818,23 +832,30 @@ export async function mount(element, store) {
   // sideways drag moves it, so a vertical swipe that starts on the map just scrolls the page.
   let start = null, touchDrag = false;
   svg.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.isPrimary === false) return; // left button / first finger only
     dragging = true;
     if (e.pointerType === 'touch') { start = { x: e.clientX, y: e.clientY }; touchDrag = false; }
-    else { svg.setPointerCapture(e.pointerId); setFromPointer(e); }
+    else { start = null; svg.setPointerCapture(e.pointerId); setFromPointer(e); }
   });
   svg.addEventListener('pointermove', e => {
     if (!dragging) return;
-    if (e.pointerType !== 'touch') { setFromPointer(e); return; }
+    if (e.pointerType !== 'touch') {
+      // The button was let go outside the map: stop following the pointer.
+      if (!(e.buttons & 1)) { dragging = false; return; }
+      setFromPointer(e); return;
+    }
+    if (!start) return;
     const dx = Math.abs(e.clientX - start.x), dy = Math.abs(e.clientY - start.y);
     if (!touchDrag && dx > 10 && dx > 2 * dy) touchDrag = true;
     if (touchDrag) setFromPointer(e);
   });
   svg.addEventListener('pointerup', e => {
-    if (dragging && e.pointerType === 'touch' && !touchDrag &&
+    if (dragging && start && e.pointerType === 'touch' && !touchDrag &&
         Math.hypot(e.clientX - start.x, e.clientY - start.y) < 10) setFromPointer(e);
     dragging = false;
   });
   svg.addEventListener('pointercancel', () => { dragging = false; });
+  svg.addEventListener('lostpointercapture', () => { dragging = false; });
   svg.addEventListener('keydown', e => {
     const st = store.get();
     const moves = {

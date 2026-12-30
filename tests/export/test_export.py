@@ -7,7 +7,7 @@ import pytest
 
 from hotshower.export import copy_results, export, firings, format_number, model_version, sweep, thin
 from hotshower.export.build import ROOT
-from hotshower.model import Params, simulate
+from hotshower.model import Params, failure_temperature, simulate
 
 TEMPS = [37.0, 37.5, 38.0, 38.5, 39.0]
 LOSS = [0, 13]
@@ -96,6 +96,10 @@ def test_small_export_matches_the_model(small):
     ft = curve["failure_temp_c"][1]
     # 13% loss is the demonstration nerve: the model's own results, not a target
     assert simulate(13, ft).arrives is False and simulate(13, round(ft - 0.001, 3)).arrives is True
+    # the model's own search returns the middle of a bracket under 0.001 C wide; the map gives that bracket's
+    # failing end on the 0.001 C grid, so it is the same number or 0.001 C higher (as in sensitivity.json)
+    middle, status = failure_temperature(13)
+    assert status == "ok" and 0 <= ft - middle <= 0.001 and ft - round(middle, 3) in (0, pytest.approx(0.001))
     p = Params()
     echoes = 0
     for i, loss in enumerate(LOSS):

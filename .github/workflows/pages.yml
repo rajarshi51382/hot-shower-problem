@@ -1,0 +1,33 @@
+name: Deploy site to GitHub Pages
+
+# Publishes web/ as the root of the gh-pages branch, which GitHub Pages serves.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Web tests
+        run: node --test "tests/web/*.test.mjs"
+      - name: Check the site locally under the Pages subfolder
+        run: node scripts/check-site.mjs --self-test
+      - name: Publish web/ to the gh-pages branch
+        run: |
+          git subtree split --prefix web -b gh-pages-build
+          git push --force origin gh-pages-build:gh-pages

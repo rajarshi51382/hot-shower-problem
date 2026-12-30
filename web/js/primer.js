@@ -12,11 +12,17 @@ export const NEEDED = 0.4; // push needed to set off the next stop (drawing unit
 const full = Array(STOPS).fill(0.9);
 
 export const SCENES = {
-  rest: { myelin: "none", push: null, stepMs: 0 },
-  bare: { myelin: "none", push: full, stepMs: 420 },
-  wrapped: { myelin: "full", push: full, stepMs: 150 },
-  damaged: { myelin: "stripped", push: [0.9, 0.9, 0.7, 0.56, 0.5, 0.8, 0.9], stepMs: 210 },
-  damagedWarm: { myelin: "stripped", push: [0.8, 0.8, 0.55, 0.42, 0.28, 0, 0], stepMs: 210 },
+  // alt: what the drawing shows, for the picture's text alternative only (not shown on the page).
+  rest: { myelin: "none", push: null, stepMs: 0,
+    alt: "A fiber with no wrapping." },
+  bare: { myelin: "none", push: full, stepMs: 420,
+    alt: "A fiber with no wrapping. The push is high at every patch along it." },
+  wrapped: { myelin: "full", push: full, stepMs: 150,
+    alt: "A fiber wrapped in sections of myelin with small gaps between them. The push is high at every gap." },
+  damaged: { myelin: "stripped", push: [0.9, 0.9, 0.7, 0.56, 0.5, 0.8, 0.9], stepMs: 210,
+    alt: "Three sections in the middle have lost most of their myelin. The push drops across them to just above the level needed, then recovers." },
+  damagedWarm: { myelin: "stripped", push: [0.8, 0.8, 0.55, 0.42, 0.28, 0, 0], stepMs: 210,
+    alt: "Three sections in the middle have lost most of their myelin. The push drops across them and falls below the level needed at the fifth gap." },
 };
 
 export const STEPS = [
@@ -49,8 +55,8 @@ export const STEPS = [
 ];
 
 export const LOCAL_NOTE = "It shows damage in one stretch. Evenly spread damage may respond differently to heat.";
-// Same wording as docs/copy.md and web/about.html; keep all three in step. Draft until Raj
-// approves it. Source: Smith 1994, p. 229 (reference 6), except the last sentence, our advice.
+// Same wording as docs/copy.md and web/about.html; keep all three in step.
+// Source: Smith 1994, p. 229 (reference 6), except the last sentence, our advice.
 export const SAFETY = "Heat can still be dangerous. Symptoms can worsen quickly and severely with warming. A person may need support to prevent drowning in a hot bath, and one fatal scalding in a hot bath has been reported. Do not use heat to test your symptoms.";
 
 // Index of the last stop the signal sets off, or -1 if it never starts.
@@ -184,18 +190,25 @@ export function mount(element, _store) {
     // With no bars to show, crop the empty space above the fiber.
     picture.setAttribute("viewBox", push ? `0 0 ${W} 142` : `0 ${FIBER - 24} ${W} 44`);
     const words = done ? outcomeText(sceneName) : "The signal is travelling.";
-    picture.setAttribute("aria-label", `Drawing of a nerve fiber. ${words}`);
+    picture.setAttribute("aria-label", `Drawing of a nerve fiber. ${SCENES[sceneName].alt} ${words}`);
     // Announce the outcome only, so a screen reader is not interrupted mid-animation.
     status.textContent = done ? words : "";
     status.classList.toggle("primer-status-fail", done && !!push && !arrives(push));
   }
 
-  function play() {
+  function play(fromButton) {
     clearTimeout(timer);
     const sceneName = sceneFor(step, warm);
     const { push, stepMs } = SCENES[sceneName];
     // Include the first stop that falls short, so the reader sees where the push runs out.
     const end = push ? Math.min(lastStop(push) + 1, STOPS - 1) : -1;
+    if (push && fromButton === true && reduced?.matches) {
+      // No moving picture, but blank the outcome briefly so the press visibly does something
+      // and a screen reader announces the result afresh.
+      status.textContent = "";
+      timer = setTimeout(() => draw(sceneName, end, true), 150);
+      return;
+    }
     if (!push || reduced?.matches) return draw(sceneName, end, true);
     let i = 0;
     (function tick() {
@@ -234,9 +247,11 @@ export function mount(element, _store) {
     renderStep();
   }
 
-  back.addEventListener("click", () => go(step - 1));
-  next.addEventListener("click", () => go(step + 1));
-  replay.addEventListener("click", play);
+  // A step can add rows above the buttons and push the focused one off the screen.
+  const keepInView = (button) => { if (globalThis.document?.activeElement === button) button.scrollIntoView?.({ block: "nearest" }); };
+  back.addEventListener("click", () => { go(step - 1); keepInView(back); });
+  next.addEventListener("click", () => { go(step + 1); keepInView(next); });
+  replay.addEventListener("click", () => play(true));
   cooler.addEventListener("click", () => setWarm(false));
   warmer.addEventListener("click", () => setWarm(true));
 
