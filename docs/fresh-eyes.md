@@ -10,7 +10,7 @@ Goal: find out whether someone new to the project understands the page, and what
 - Tell them: "We are testing the page, not you. Please say what you are thinking. You can stop at any time."
 - They only look at a screen. **Nobody should use heat to test symptoms.**
 - This repository is public. Write "Person A", "Person B". Do not record names, contact details or anything about their health.
-- Note whether the page still shows the "sample data" label.
+- Use the submission version: `main` at `28373e7`, or the newer commit the team names. It has the final data, so no "sample data" label should appear.
 
 To open the page: run `python3 -m http.server 8000 --directory web --bind 127.0.0.1`, then go to <http://localhost:8000>.
 
@@ -19,13 +19,13 @@ To open the page: run `python3 -m http.server 8000 --directory web --bind 127.0.
 Do not explain or help. If they get stuck, wait, then write down where.
 
 1. **First look (10 seconds).** Show the top of the page, then ask: "What do you think this page is about?"
-2. **Story and primer (about 1 minute).** Let them click through on their own. Then ask, with the page out of sight:
+2. **Story and primer (about 2 minutes).** Let them click through the shower story on their own. The primer below it ("New to nerve signals?") starts closed. Write down whether they open it without being told. If they don't, ask them to open it and click through. Then ask, with the page out of sight:
    - "In your own words, why does losing myelin matter?"
    - "Why did Maya's sight blur, and why did it clear?"
-3. **Try it.** Ask them to do each of these without help:
+3. **Try it.** Scroll to the simulator (the sliders), not the 37 °C / 38 °C buttons at the top of the page. Ask them to do each of these without help:
    - "Make the signal fail."
    - "Now bring it back."
-   - "Find how many degrees this nerve is from failing."
+   - "Find how many degrees this nerve is from failing." (The failure map says it in words.)
 4. **One challenge.** Let them pick one and finish it.
 5. **What they took away.** Ask:
    - "Does the page say heat damages nerves?" (It says a failed signal does not have to mean new damage.)
@@ -52,9 +52,10 @@ Copy this block for each person. Use their own words where you can.
 ### Person A
 
 - Date, device and browser:
-- Page version (`git rev-parse --short HEAD`), sample data or real data:
+- Page version (commit):
 - Science background (yes / no):
 - First look:
+- Opened the primer without being told (yes / no):
 - Myelin, in their words:
 - Maya, in their words:
 - Make it fail / bring it back / degrees from failing (done alone, with help, or not done):
