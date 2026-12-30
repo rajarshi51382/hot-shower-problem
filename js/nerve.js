@@ -3,13 +3,15 @@
 import { textFor } from './mechanism.js'; // same heat-effect names as the switch
 import { icon } from './icons.js';
 import { skeletonHTML } from './motion.js';
+import { getJSON } from './data.js';
 
-export const LOADING_TEXT = 'Getting the nerve\u2019s results ready…';
-export const ERROR_TEXT = 'We couldn\u2019t load this result. Check your connection and try again.';
+export const LOADING_TEXT = 'Loading the nerve\u2019s results…';
+export const ERROR_TEXT = 'We couldn\u2019t load the nerve\u2019s results. Try again. If that doesn\u2019t help, check your connection.';
 export const NO_RESULTS_TEXT = 'There are no computed results for this heat effect. Pick another one under \u201cWhich heat effect?\u201d below.';
 
-const SCALE_MV = [-100, 60]; // one fixed scale for every setting, so a weak response looks weak
-const TICKS_MV = [40, 0, -40, -80];
+const SCALE_MV = [-100, 70]; // one fixed scale for every setting, so a weak response looks weak
+const TICKS_MV = [60, 20, -20, -60, -100];
+export const ARRIVAL_RISE_MV = 50; // a node counts as reached when it first rises this far above rest
 const SLOWDOWN = 1000;       // 1 ms of nerve time plays in 1 s...
 const MAX_PLAY_S = 4.9;      // ...unless the trace is long
 const LOAD_DELAY_MS = 150;
@@ -30,6 +32,8 @@ export async function mount(element, store) {
         <p class="nv-settings"></p>
         <p class="nv-key"><span class="nv-key-item"><span class="nv-swatch nv-swatch-now" aria-hidden="true"></span>dark: now</span>
           <span class="nv-key-item"><span class="nv-swatch nv-swatch-peak" aria-hidden="true"></span>pale: highest so far</span>
+          <span class="nv-key-item nv-key-hurt" hidden><span class="nv-swatch nv-swatch-hurt" aria-hidden="true"></span>outlined: damaged stretch</span>
+          <span class="nv-key-item">mV = millivolts</span>
           <span class="nv-key-item nv-key-prev" hidden><span class="nv-swatch-prev" aria-hidden="true"><svg viewBox="0 0 16 8" width="1.1em" height=".55em" focusable="false"><line x1="1" y1="4" x2="15" y2="4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></span> <span class="nv-key-prev-text"></span></span></p>
         <div class="nv-figure"><svg aria-hidden="true" focusable="false"></svg></div>
         <div class="nv-player">
@@ -39,9 +43,10 @@ export async function mount(element, store) {
           <output for="nv-time" aria-live="off"></output>
         </div>
         <p class="nv-caption"></p>
+        <p class="nv-slow" hidden></p>
         <details class="nv-details">
           <summary>Signal at each node</summary>
-          <table><thead><tr><th scope="col">Node</th><th scope="col">In damaged stretch</th><th scope="col">Highest voltage</th></tr></thead><tbody></tbody></table>
+          <table><thead><tr><th scope="col">Node</th><th scope="col">In damaged stretch</th><th scope="col">Highest voltage</th><th scope="col">Reached at (ms)</th></tr></thead><tbody></tbody></table>
         </details>
       </div>
       <p class="nv-bar" aria-hidden="true" hidden></p>
@@ -51,7 +56,7 @@ export async function mount(element, store) {
     root: $('.nv'), result: $('.nv-result'), outcome: $('.nv-outcome'), change: $('.nv-change'), live: $('.nv-live'),
     retry: $('.nv-retry'), body: $('.nv-body'), settings: $('.nv-settings'), figure: $('.nv-figure'), svg: $('.nv-figure > svg'),
     play: $('.nv-play'), time: $('#nv-time'), clock: $('output'), caption: $('.nv-caption'), rows: $('tbody'),
-    bar: $('.nv-bar'), skel: $('.nv-skel'), keyPrev: $('.nv-key-prev'), keyPrevText: $('.nv-key-prev-text'),
+    bar: $('.nv-bar'), skel: $('.nv-skel'), slow: $('.nv-slow'), keyHurt: $('.nv-key-hurt'), keyPrev: $('.nv-key-prev'), keyPrevText: $('.nv-key-prev-text'),
   };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const cache = new Map();    // path -> trace file, least recently used first
@@ -77,10 +82,16 @@ export async function mount(element, store) {
     const mark = () => (arrives === null ? [] : [Object.assign(document.createElement('span'),
       { className: 'result-icon' })]).map((s) => (s.append(icon(arrives ? 'check' : 'x')), s));
     ui.outcome.replaceChildren(...mark(), outcome);
-    ui.bar.replaceChildren(...mark(), outcome);
+    ui.bar.replaceChildren(...mark(), outcome.replace(/, (in|just before|before|after) the damaged stretch.*$/, '.'));
     ui.change.textContent = change;
+    showSlow(arrives === true && view ? view.slow : '');
     ui.result.classList.toggle('is-failing', arrives === false);
     ui.result.classList.toggle('is-arriving', arrives === true);
+  }
+
+  function showSlow(text) {
+    ui.slow.textContent = text || '';
+    ui.slow.hidden = !text;
   }
 
   function getFile(path) {
@@ -122,7 +133,7 @@ export async function mount(element, store) {
     try {
       if (!index) {
         showLoading();
-        const loaded = await fetchJson('data/traces/index.json');
+        const loaded = await getJSON('data/traces/index.json');
         if (mine !== request) return;
         index = loaded;
       }
@@ -138,12 +149,35 @@ export async function mount(element, store) {
       if (mine !== request) return;
       const temp = nearest(file.runs.map((r) => r.temp_c), state.tempC);
       show(file, file.runs.find((r) => r.temp_c === temp), { state, loss, k, temp });
-      prefetchNeighbours(state.mechanism, k, loss);
+      if (touched) prefetchNeighbours(state.mechanism, k, loss); // not on page load: save the reader's data
+      if (view.run.arrives) compareWithUndamaged(view, mine);
     } catch (err) {
       if (mine !== request) return;
       console.error('nerve:', err);
       showError();
     }
+  }
+
+  // The slowing line needs the undamaged fiber at the same temperature, fetched only when the signal arrives.
+  async function compareWithUndamaged(shown, mine) {
+    const own = slowingParts(shown.file, shown.run, shown.damaged, shown.rest);
+    if (!own) return;
+    // Same heat effect and block, nothing stripped. Already undamaged, or no 0% file: no comparison.
+    let baseMs = null;
+    const { k, loss } = shown.at;
+    const path = `data/traces/${shown.at.state.mechanism}_k${k}_l0.json`;
+    if (loss !== 0 && index.loss_pct.includes(0)) {
+      try {
+        const base = await getFile(path);
+        const run = base.runs.find((r) => Math.abs(r.temp_c - shown.at.temp) < 1e-9);
+        if (run?.arrives) baseMs = arrivalTimes(base, run, restOf(run)).at(-1);
+      } catch (err) {
+        console.warn('nerve: no undamaged trace to compare with', err);
+      }
+    }
+    if (mine !== request || view !== shown) return;
+    shown.slow = slowingText(own, baseMs);
+    if (revealed) showSlow(shown.slow);
   }
 
   function showLoading() {
@@ -196,12 +230,14 @@ export async function mount(element, store) {
       // Baseline for every bar: the median first sample. A trace may start mid-stimulus, which lifts node 1.
       // Assumes most nodes are at rest at the first sample.
       rest: starts[starts.length >> 1],
+      slow: '',
       peakSoFar: run.v_mv.map((row) => { let m = -Infinity; return row.map((v) => (m = Math.max(m, v))); }),
-      outcome: outcomeText(run),
+      outcome: outcomeText(run, file.nodes, at.loss === 0 ? [] : file.damaged_nodes),
       change: changeText(previous, at, run, file.runs),
       before: compare ? { temp: b.at.temp, peaks: b.run.v_mv.map((row) => Math.max(...row)) } : null,
     };
     ui.keyPrev.hidden = !compare;
+    ui.keyHurt.hidden = !view.damaged.size;
     ui.keyPrevText.textContent = compare ? `peak at ${degrees(b.at.temp)}` : '';
     const { state, loss, k, temp } = at;
     const shown = [
@@ -221,17 +257,21 @@ export async function mount(element, store) {
     view.msPerSecond = Math.max(1000 / SLOWDOWN, span / MAX_PLAY_S);
     const slowed = Number((1000 / view.msPerSecond).toPrecision(2)).toLocaleString('en');
     const outside = run.v_mv.some((row) => row.some((v) => v < SCALE_MV[0] || v > SCALE_MV[1]));
+    const peaks = run.v_mv.map((row) => Math.max(...row));
     ui.caption.textContent = [
-      'Bars show the voltage at each node.',
+      'Bars show the voltage at each node (node: a gap in the myelin where the signal is boosted again).',
       reduced.matches ? '' : `Slowed about ${slowed} times.`,
       'The fiber is not drawn to scale and the nodes are widened, but the red bare axon is in proportion to the share stripped.',
       outside ? 'Some voltages go past the ends of the scale.' : '',
+      run.arrives && peaks.slice(0, -1).every((p) => p < peaks.at(-1)) ? 'The last node rises higher because the fiber ends there.' : '',
       file.meta?.fixture ? 'Sample data, not model results.' : 'Computed in advance for one simplified fiber.',
     ].filter(Boolean).join(' ');
 
+    const reached = arrivalTimes(file, run, view.rest);
     ui.rows.replaceChildren(...file.nodes.map((n, i) => {
       const tr = document.createElement('tr');
-      const cells = [n, view.damaged.has(n) ? 'Yes' : 'No', `${view.peakSoFar[i].at(-1).toFixed(1).replace('-', '−')} mV`];
+      const cells = [n, view.damaged.has(n) ? 'Yes' : 'No', `${view.peakSoFar[i].at(-1).toFixed(1).replace('-', '−')} mV`,
+        reached[i] === null ? 'Not reached' : reached[i].toFixed(2)];
       tr.append(...cells.map((c, j) => {
         const cell = document.createElement(j ? 'td' : 'th');
         if (!j) cell.scope = 'row';
@@ -465,10 +505,69 @@ export async function mount(element, store) {
   refresh();
 }
 
-function outcomeText(run) {
+// "The signal stops after node 7 of 15, in the damaged stretch (nodes 7–10)."
+export function outcomeText(run, nodes, damagedNodes = []) {
   if (run.arrives) return 'The signal arrives.';
   if (!run.last_node) return 'The signal did not start.';
-  return `The signal stops after node\u00a0${run.last_node}.`;
+  const n = run.last_node;
+  const head = `The signal stops after node\u00a0${n} of ${nodes.length}`;
+  if (!damagedNodes.length) return `${head}.`;
+  const a = Math.min(...damagedNodes), b = Math.max(...damagedNodes);
+  const where = n > b ? 'after' : n >= a ? 'in' : n === a - 1 ? 'just before' : 'before';
+  return `${head}, ${where} the damaged stretch (nodes\u00a0${a}\u2013${b}).`;
+}
+
+// The baseline used for every bar: the median first sample.
+export function restOf(run) {
+  const starts = run.v_mv.map((row) => row[0]).sort((a, b) => a - b);
+  return starts[starts.length >> 1];
+}
+
+// When each node first rises ARRIVAL_RISE_MV above rest, interpolated between samples; null if never.
+export function arrivalTimes(file, run, rest = restOf(run)) {
+  const at = rest + ARRIVAL_RISE_MV;
+  const t = file.time_ms;
+  return run.v_mv.map((row) => {
+    if (row[0] >= at) return t[0];
+    for (let i = 1; i < row.length; i++) {
+      if (row[i] >= at) return t[i - 1] + (at - row[i - 1]) / (row[i] - row[i - 1]) * (t[i] - t[i - 1]);
+    }
+    return null;
+  });
+}
+
+// What the slowing line needs from this run: arrival time at the last node, and the weakest damaged node.
+export function slowingParts(file, run, damaged, rest = restOf(run)) {
+  if (!run.arrives) return null;
+  const endMs = arrivalTimes(file, run, rest).at(-1);
+  if (endMs === null) return null;
+  let weakest = null;
+  file.nodes.forEach((n, i) => {
+    if (!damaged.has(n)) return;
+    const peak = Math.max(...run.v_mv[i]);
+    if (!weakest || peak < weakest.peak) weakest = { node: n, peak };
+  });
+  return { endMs, weakest };
+}
+
+// "End to end in 1.23 ms, about 3.4 times as long as an undamaged fiber in this model at the same
+// temperature. Weakest damaged node: node 8, peak +36 mV. A smaller peak means less to spare."
+// A ratio of times only, never a speed in m/s.
+export function slowingText({ endMs, weakest }, baseMs = null) {
+  const parts = [`End to end in ${endMs.toFixed(2)}\u00a0ms`];
+  if (baseMs > 0) {
+    const ratio = endMs / baseMs;
+    const same = 'an undamaged fiber in this model at the same temperature';
+    parts[0] += Math.abs(ratio - 1) < 0.05 ? `, about as long as ${same}.`
+      : `, about ${Number(ratio.toPrecision(2))} times as long as ${same}.`;
+  } else {
+    parts[0] += '.';
+  }
+  if (weakest) {
+    const mv = Math.round(weakest.peak);
+    parts.push(`Weakest damaged node: node\u00a0${weakest.node}, peak ${mv < 0 ? '\u2212' : '+'}${Math.abs(mv)}\u00a0mV. A smaller peak means less to spare.`);
+  }
+  return parts.join(' ');
 }
 
 // Only when temperature is the single thing that changed and it flipped the outcome.

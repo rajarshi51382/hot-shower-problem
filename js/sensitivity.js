@@ -1,8 +1,8 @@
 import { getJSON } from './data.js';
 import { skeletonHTML } from './motion.js';
 
-export const SENS_LOADING_TEXT = 'Lining up the other plausible settings…';
-export const SENS_ERROR_TEXT = 'We couldn\u2019t load the sensitivity results. Check your connection, then refresh the page.';
+export const SENS_LOADING_TEXT = 'Loading the other settings we tested…';
+export const SENS_ERROR_TEXT = 'We couldn\u2019t load the other settings we tested. Try refreshing the page. If that doesn\u2019t help, check your connection.';
 // T9 — Sensitivity panel: how much does the answer depend on uncertain parameters?
 // Site contract: export mount(element, store). Reads web/data/sensitivity.json:
 // { meta, cases:[{id,label,change,loss_pct:[...],failure_temp_c:[...],status:[...],loss_at_37_5c}] }
@@ -87,14 +87,19 @@ function lossRange(cases) {
   return v.length ? { min: Math.min(...v), max: Math.max(...v) } : null;
 }
 
-export function summary(cases, meta) {
+/**
+ * How much stripping the model nerve needs before it fails at 37.5 °C: the main value, then the range across
+ * settings. Names the settings that fall outside the tested range instead of hiding them.
+ * lead: sentence(s) to put first (the intro's opening); then the main value starts with "It".
+ */
+export function summary(cases, meta, lead = '') {
   const base = baselineOf(cases);
   const sp = spread(cases);
-  if (!sp || base?.loss_at_37_5c == null) return 'Not enough results to compare these cases yet.';
-  const ref = base.id === 'baseline'
-    ? (/^main settings$/i.test(base.label || '') ? 'With our main settings' : `With our main settings ("${base.label}")`)
-    : `No case is marked as the main one, so we compare against the first case, "${base.label}". With it`;
-  const head = `${ref}, a nerve fails at 37.5\u00a0°C once about ${pct(base.loss_at_37_5c)}% of the myelin is stripped from each damaged segment. `;
+  if (!sp || base?.loss_at_37_5c == null) return (lead ? lead + ' ' : '') + 'Not enough results to compare these cases yet.';
+  const ref = lead ? `${lead} It`
+    : base.id === 'baseline' ? 'With our main settings, the model nerve'
+    : `No case is marked as the main one, so we compare against the first case, "${base.label || base.id}". With it, the model nerve`;
+  const head = `${ref} fails at 37.5\u00a0°C once about ${pct(base.loss_at_37_5c)}% of the myelin is stripped from each damaged segment. `;
   const sides = cases.map(c => outOfRange(c, meta));
   const below = sides.filter(x => x === 'below').length, above = sides.filter(x => x === 'above').length;
   const range = lossRange(cases);
@@ -107,8 +112,32 @@ export function summary(cases, meta) {
     `(${n} of ${cases.length} setting${cases.length === 1 ? '' : 's'} fall${n === 1 ? 's' : ''} outside that range).`;
 }
 
-export const PATTERN_SENTENCE = 'The exact number moves with settings we are unsure of, but the pattern holds in every case: ' +
-  'more damage means less warming is needed to stop the signal.';
+/**
+ * Opening sentence: where the model nerve fails with the main settings at lossPct (the same straight-line
+ * reading the table uses, which matches the map). Null when that value cannot be read.
+ */
+export function opening(cases, lossPct) {
+  const base = baselineOf(cases);
+  const v = base && estimateAtLoss(base, lossPct);
+  if (!v) return null;
+  const ref = base.id === 'baseline' ? 'With our main settings'
+    : `No case is marked as the main one, so we compare against the first case, "${base.label || base.id}". With it`;
+  return `${ref}, the model nerve (${fmt(lossPct, 0)}%\u00a0stripped) fails at ${v.estimated ? 'about ' : ''}${fmt(v.tempC)}\u00a0°C.`;
+}
+
+/** The intro paragraph: the opening at lossPct, then the 37.5 °C value and its range. */
+export function intro(cases, meta, lossPct) {
+  return summary(cases, meta, opening(cases, lossPct) || '');
+}
+
+/** The pattern sentence, naming the loss step the claim was checked at (meta.summary.loss_grid_step_pct). */
+export function patternSentence(meta) {
+  const steps = meta?.summary?.loss_grid_step_pct;
+  const where = Array.isArray(steps) && steps.length === 1 && Number.isFinite(steps[0])
+    ? `at every ${pct(steps[0])}% step we tested` : 'at every damage level we tested';
+  return `The exact number moves with settings we are unsure of, but the pattern holds ${where}: ` +
+    'more damage means less warming is needed to stop the signal.';
+}
 
 /**
  * The cases worth showing by default: the reference case plus the n whose loss_at_37_5c is farthest from it.
@@ -143,13 +172,40 @@ export function caseLabel(c, base) {
   return PINNED[c.id] ? `${label} (${PINNED[c.id]})` : label;
 }
 
-/** Default table rows: the main case, then the pinned cases, then the top movers not already listed. */
-export function defaultRows(cases, meta, n = 5) {
-  const top = topMovers(cases, meta, n);
-  const base = top[0];
+// A plain first line for the cases shown by default, written from each case's id and change.
+// Only cases whose meaning is certain get one; the others show their data label alone.
+export const PLAIN = {
+  k_gate_power_2: 'Potassium channels switch on differently (scientists aren\u2019t sure which way)',
+  exposed_g_na_double: 'Twice as many sodium channels where the myelin is stripped',
+  exposed_capacitance_0_5: 'The stripped part holds half as much electric charge',
+  exposed_capacitance_1_5: 'The stripped part holds more electric charge',
+  exposed_capacitance_2: 'The stripped part holds as much charge as a node',
+  exposed_leak_x10: 'The stripped part leaks ten times as much current',
+  exposed_g_na_half: 'Half as many sodium channels where the myelin is stripped',
+  exposed_g_k_half: 'Half as many potassium channels where the myelin is stripped',
+  axial_resistivity_35: 'Current flows twice as easily along the inside of the fiber',
+  axial_resistivity_100: 'Current flows less easily along the inside of the fiber',
+  axial_resistivity_140: 'Current flows half as easily along the inside of the fiber',
+  segments_1: 'Only one damaged segment instead of three',
+  coefficients_woo2010: 'Two channel numbers taken as printed in one paper (Woo 2010)',
+};
+
+/** Display wording for data text: names the Q10 and uses the textbook gate names. The data stay unchanged. */
+export function displayText(s) {
+  return String(s ?? '')
+    .replace(/closing \(inactivation\)/g, 'inactivation')
+    .replace(/Speed-up per 10 °C(?! \(Q10\))/g, 'Speed-up per 10 °C (Q10)')
+    .replace(/([Ss])odium opening/g, '$1odium activation')
+    .replace(/([Ss])odium closing/g, '$1odium inactivation');
+}
+
+/** Default table rows: the main case, then the pinned cases, then the n top movers not already listed. */
+export function defaultRows(cases, meta, n = 3) {
+  const base = baselineOf(cases);
   if (!base) return [];
   const pinned = cases.filter(c => c !== base && PINNED[c.id]);
-  return [base, ...pinned, ...top.slice(1).filter(c => !pinned.includes(c))];
+  const movers = topMovers(cases, meta, n + pinned.length).slice(1).filter(c => !pinned.includes(c)).slice(0, n);
+  return [base, ...pinned, ...movers];
 }
 
 /**
@@ -175,20 +231,25 @@ export function spreadAtLoss(cases, lossPct, band = [37, 38]) {
     else unknown++;
   }
   if (!values.length) return null;
-  return { lossPct, tested, below, above, unknown, min: Math.min(...values), max: Math.max(...values),
+  return { lossPct, tested, below, above, unknown, values, min: Math.min(...values), max: Math.max(...values),
     inBand: values.filter(t => t >= band[0] && t <= band[1]).length, band };
 }
 
-/** One sentence for the bracket on "your nerve" line. tMin/tMax: the temperature range the model searched. */
-export function spreadSentence(sp, tMin, tMax) {
+/** Sentences for the bracket on the model nerve's line. tMin/tMax: the temperature range the model searched. */
+export function spreadSentence(sp, tMin, tMax, baseT = null) {
   if (!sp) return '';
   const n = sp.tested, nb = '\u00a0';
   const lo = sp.below ? `below ${tMin}` : `${Math.round(sp.min)}`;
   const hi = sp.above ? `above ${tMax}` : `${Math.round(sp.max)}`;
+  const band = `${sp.band[0]}\u2013${sp.band[1]}${nb}°C`;
+  // "Barely move it" only holds when the main settings themselves fail inside the band.
+  const baseIn = baseT == null || (baseT >= sp.band[0] && baseT <= sp.band[1]);
+  const rest = sp.inBand < n ? '; the rest move it by up to several degrees' : '';
   let s = `At ${fmt(sp.lossPct, 0)}%: fails anywhere from ${lo} to ${hi}${nb}°C across ${n} settings; ` +
-    `${sp.inBand} of ${n} fail between ${sp.band[0]} and ${sp.band[1]}${nb}°C.`;
+    (baseIn ? `${sp.inBand} of these ${n} one-at-a-time changes barely move it (${band})${rest}.`
+      : `${sp.inBand} of these ${n} one-at-a-time changes fail between ${sp.band[0]} and ${sp.band[1]}${nb}°C.`);
   if (sp.unknown) s += ` For ${sp.unknown} setting${sp.unknown === 1 ? '' : 's'}, we cannot read a value here between the tested points.`;
-  return s;
+  return s + ' These are separate what-ifs, not odds.';
 }
 
 function el(name, attrs = {}, parent) {
@@ -273,19 +334,20 @@ export async function mount(element, store) {
   try {
     data = await getJSON(SENS_URL);
   } catch (err) {
-    element.textContent = SENS_ERROR_TEXT;
+    element.innerHTML = '<h2 class="panel-title">How sure are we?</h2><p class="panel-intro"></p>';
+    element.querySelector('.panel-intro').textContent = SENS_ERROR_TEXT;
     console.error('sensitivity.js: data load failed', err);
     return () => {};
   }
   const cases = data.cases || [];
   const base = baselineOf(cases);
   const tMin = data.meta?.t_min_c, tMax = data.meta?.t_max_c;
-  const top = defaultRows(cases, data.meta, 5);
+  const top = defaultRows(cases, data.meta);
   const pinnedShown = top.filter(c => PINNED[c.id]).length > 0;
 
   const head = '<thead><tr><th scope="col">Case</th><th scope="col">What changed</th>' +
     '<th scope="col">Fails at 37.5\u00a0°C with this much myelin stripped per damaged segment</th>' +
-    '<th scope="col" class="sens-live-head">Fails at, for your nerve</th></tr></thead>';
+    '<th scope="col" class="sens-live-head">Fails at, for the model nerve</th></tr></thead>';
   const howTo = 'Press a case name, or hover a row, to highlight its line.';
   element.innerHTML = `
     <h2 class="panel-title">How sure are we?</h2>
@@ -308,10 +370,11 @@ export async function mount(element, store) {
       </table>
     </details>`;
   if (data.meta?.fixture) element.querySelector('.panel-sample').hidden = false;
-  element.querySelector('.panel-intro').textContent = summary(cases, data.meta);
+  const introEl = element.querySelector('.panel-intro');
+  introEl.textContent = intro(cases, data.meta, store.get().lossPct);
   if (data.meta?.summary?.more_damage_always_lowers_failure_temp_on_grid === true) {
     const p = element.querySelector('.sens-pattern');
-    p.textContent = PATTERN_SENTENCE;
+    p.textContent = patternSentence(data.meta);
     p.hidden = false;
   }
   if (!cases.length) { element.querySelector('.sens-table-top').hidden = true; element.querySelector('.sens-all').hidden = true; return () => {}; }
@@ -369,14 +432,24 @@ export async function mount(element, store) {
       btn.className = 'sens-case-btn';
       btn.dataset.id = c.id;
       btn.setAttribute('aria-pressed', 'false');
-      btn.textContent = caseLabel(c, base);
+      const tech = caseLabel(c, base);
+      if (PLAIN[c.id]) {
+        const plain = document.createElement('span');
+        plain.className = 'sens-plain';
+        plain.textContent = PLAIN[c.id];
+        const sub = document.createElement('span');
+        sub.className = 'sens-tech';
+        sub.textContent = displayText(tech);
+        btn.append(plain, sub);
+        btn.setAttribute('aria-label', `${PLAIN[c.id]} (${displayText(tech)})`);
+      } else btn.textContent = displayText(tech);
       btn.addEventListener('click', () => { pressed = pressed === c.id ? null : c.id; highlight(); });
       buttons.push(btn);
       th.appendChild(btn);
       tr.appendChild(th);
       const change = tr.insertCell();
       change.className = 'sens-change';
-      change.textContent = c.change || '';
+      change.textContent = displayText(c.change);
       const why = data.meta?.summary?.loss_at_37_5c_null?.[c.id];
       const loss = tr.insertCell();
       loss.className = 'sens-loss';
@@ -407,11 +480,25 @@ export async function mount(element, store) {
       el('line', { class: 'sens-you', x1: x, x2: x, y1: PAD.top, y2: H - PAD.bottom }, you);
       const right = x < (PAD.left + W - PAD.right) / 2;
       const lab = el('text', { class: 'sens-you-label', x: right ? x - 2 : x + 2, y: PAD.top - 6, 'text-anchor': right ? 'start' : 'end' }, you);
-      lab.textContent = `Your nerve, ${fmt(lossPct, 0)}%`;
+      lab.textContent = `Model nerve, ${fmt(lossPct, 0)}%`;
       if (sp) {
+        // One dot per setting where it fails here, nudged sideways so equal values stay visible.
+        sp.values.forEach((t, i) => {
+          if (t < chart.y0 - 1e-9 || t > chart.y1 + 1e-9) return;
+          const dx = (((i * 0.6180339887) % 1) - 0.5) * 7;
+          const inBand = t >= sp.band[0] && t <= sp.band[1];
+          el('circle', { class: `sens-dot${inBand ? ' is-in-band' : ''}`, cx: x + dx, cy: chart.py(t), r: 1.5 }, you);
+        });
+        const b0 = Math.max(chart.y0, BAND[0]), b1 = Math.min(chart.y1, BAND[1]);
+        if (b1 > b0) {
+          // Inside the band, on the side away from the model nerve's line.
+          const bl = el('text', { class: 'sens-band-label', x: right ? W - PAD.right - 4 : PAD.left + 4,
+            y: chart.py((b0 + b1) / 2) + 4, 'text-anchor': right ? 'end' : 'start' }, you);
+          bl.textContent = `${BAND[0]}\u2013${BAND[1]}\u00a0°C (${sp.inBand} of ${sp.tested})`;
+        }
         const yt = sp.above ? chart.py(chart.y1) : chart.py(Math.min(chart.y1, sp.max));
         const yb = sp.below ? chart.py(chart.y0) : chart.py(Math.max(chart.y0, sp.min));
-        const bx = x + (right ? 5 : -5), cap = right ? -4 : 4;
+        const bx = x + (right ? 8 : -8), cap = right ? -3 : 3;
         el('path', { class: 'sens-bracket', d: `M${bx + cap} ${yt} H${bx} V${yb} H${bx + cap}` }, you);
         const tx = bx + (right ? 3 : -3), anchor = right ? 'start' : 'end';
         const hiT = el('text', { class: 'sens-bracket-label', x: tx, y: yt + 9, 'text-anchor': anchor }, you);
@@ -420,10 +507,11 @@ export async function mount(element, store) {
         loT.textContent = sp.below ? `<${tMin}` : `${Math.round(sp.min)}`;
       }
     }
-    callout.textContent = sp ? spreadSentence(sp, tMin, tMax)
-      : `Your nerve (${fmt(lossPct, 0)}% stripped) is outside the ${fmt(chart.x0, 0)}% to ${fmt(chart.x1, 0)}% range these settings were tested on.`;
-    const label = `With ${fmt(lossPct, 0)}% stripped`;
-    for (const td of element.querySelectorAll('.sens-live-head')) td.textContent = `Fails at, with ${fmt(lossPct, 0)}% stripped`;
+    callout.textContent = sp ? spreadSentence(sp, tMin, tMax, estimateAtLoss(base, lossPct)?.tempC)
+      : `The model nerve (${fmt(lossPct, 0)}%\u00a0stripped) is outside the ${fmt(chart.x0, 0)}% to ${fmt(chart.x1, 0)}% range these settings were tested on.`;
+    introEl.textContent = intro(cases, data.meta, lossPct);
+    const label = `Model nerve (${fmt(lossPct, 0)}%\u00a0stripped)`;
+    for (const td of element.querySelectorAll('.sens-live-head')) td.textContent = `Fails at, for the model nerve (${fmt(lossPct, 0)}%\u00a0stripped)`;
     for (const [c, td] of liveCells) {
       const v = estimateAtLoss(c, lossPct);
       td.dataset.label = label;

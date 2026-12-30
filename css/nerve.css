@@ -45,6 +45,7 @@
 .nv-result { min-height: 4.25rem; }
 .nv-outcome { margin: 0; color: var(--slate); font-size: 1.5rem; font-weight: 700; line-height: 1.3; }
 .nv-change { margin: .1rem 0 0; }
+.nv-slow { margin: .35rem 0 .5rem; max-width: 42rem; color: var(--ink); } /* end-to-end time, after the caption */
 .nv-live { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .nv-settings, .nv-caption { margin: .25rem 0; color: var(--muted); font-size: var(--fs-s); }
 .is-loading .nv-figure { opacity: .35; }
@@ -56,6 +57,7 @@
 .nv-swatch { display: inline-block; width: .6rem; height: .8rem; border: 1px solid var(--slate); }
 .nv-swatch-now { background: var(--slate); width: .35rem; }
 .nv-swatch-peak { background: var(--band); }
+.nv-swatch-hurt { background: var(--bg); border: 1.5px solid var(--red); width: .8rem; }
 .nv-swatch-prev { color: var(--ink); font-weight: 700; }
 .nv-prev { stroke: var(--ink); stroke-width: 2.5; }
 .nv-figure svg { display: block; width: 100%; font-size: .75rem; } /* draw() scales its spacing from this size */
