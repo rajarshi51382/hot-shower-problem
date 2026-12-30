@@ -69,7 +69,13 @@ import('./dock.js').then((m) => m.mount(document.body, store)).catch((err) => co
 // The sections were empty when the browser first looked for the #section in the address, so a link
 // from another page (or a reload) landed at the top. Go there now that the page is built.
 if (location.hash.length > 1) {
-  try { document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView(); } catch { /* not a valid id */ }
+  // Sections above the target keep growing as their data arrives, so go there again a few times,
+  // unless the reader has started to scroll or type.
+  let moved = false;
+  for (const ev of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(ev, () => { moved = true; }, { once: true, passive: true });
+  const go = () => { if (moved) return; try { document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView(); } catch { /* not a valid id */ } };
+  go();
+  for (const ms of [250, 700, 1500, 2500]) setTimeout(go, ms);
 }
 
 const metas = await Promise.all(DATA.map((f) => getJSON(`data/${f}`).then((d) => d.meta).catch(() => null)));
