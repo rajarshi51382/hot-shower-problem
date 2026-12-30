@@ -27,6 +27,11 @@ test('"Which heat effect?" is a heading inside the legend, so heading navigation
   const src = await readFile(new URL('../../web/js/mechanism.js', import.meta.url), 'utf8');
   assert.match(src, /<legend[^>]*>\s*<h2[^>]*>Which heat effect\?<\/h2>\s*<\/legend>/);
 });
+test('heat-effect radios: the label is the name and the detail is the description, read with a pause', async () => {
+  const src = await readFile(new URL('../../web/js/mechanism.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('aria-labelledby="${name}-${id}-l" aria-describedby="${name}-${id}-d"'));
+  assert.ok(src.includes('<span class="mech-label" id="${name}-${id}-l"></span><span class="mech-detail" id="${name}-${id}-d"></span>'));
+});
 test('summary keeps one decimal so a narrow spread is not hidden', () => {
   const s = summary([{ id: 'baseline', label: 'Main', loss_at_37_5c: 13.2 }, { id: 'b', label: 'B', loss_at_37_5c: 13.6 }]);
   assert.match(s, /about 13\.2%.*from 13\.2% to 13\.6%/);

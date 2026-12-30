@@ -109,6 +109,9 @@ header.hero .hero-temp:focus-visible, header.hero .hero-cta:focus-visible { outl
 .hero-strip-box .fs-svg { width: 100%; height: auto; }
 .hero-loading { margin: 0; color: var(--muted); font-size: 0.8125rem; line-height: 1.4; }
 .hero-loading.is-message { color: var(--ink); }
+/* The README hint only shows if loading takes more than 8 s. */
+.hero-loading-hint { opacity: 0; animation: hint-in 0s 8s forwards; }
+@keyframes hint-in { to { opacity: 1; } }
 .hero-after { min-height: 1.5em; margin: 0.25rem 0 0; color: var(--ink); font-size: 0.875rem; font-weight: 600; line-height: 1.5; }
 @media (max-width: 420px) { .hero-after { min-height: 3em; } }
 .hero-key { max-width: 60ch; margin: 0.25rem 0 0; color: var(--muted); font-size: 0.8125rem; line-height: 1.5; }
@@ -121,6 +124,7 @@ header.hero .hero-cta {
 header.hero .hero-cta:hover { background: var(--slate-deep); }
 @media (prefers-reduced-motion: reduce) {
   .hero-demo *, .closing * { transition: none !important; animation: none !important; }
+  .hero-loading-hint { opacity: 1; } /* no animation to reveal it, so show it at once */
 }
 @media (forced-colors: active) {
   header.hero .hero-temp[aria-pressed="true"] { border-width: 3px; }

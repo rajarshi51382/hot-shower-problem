@@ -167,7 +167,11 @@ test('page: static hero demo has the boxes the script fills, the qualifier, and 
   for (const cls of ['hero-caption', 'hero-toggle', 'hero-picture', 'hero-strip-box', 'hero-loading', 'hero-after', 'hero-key', 'hero-live', 'hero-qualifier']) {
     assert.match(html, new RegExp(`class="${cls}[" ]`), cls);
   }
-  assert.match(html, /Loading the model nerve… \(if this stays, open the page through a web server; see README\)/);
+  assert.match(html, /Loading the model nerve… <span class="hero-loading-hint">\(if this stays, open the page through a web server; see README\)<\/span>/);
+  // The README hint stays hidden for the first 8 s, but reduced motion (no animation) shows it at once.
+  const css = await readFile(new URL('../../web/css/story.css', import.meta.url), 'utf8');
+  assert.match(css, /\.hero-loading-hint \{ opacity: 0; animation: hint-in 0s 8s forwards; \}/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{[^}]*\}\s*\.hero-loading-hint \{ opacity: 1; \}/);
   assert.match(html, /<a href="#sensitivity">How sure are we\?<\/a>/);
   assert.equal((html.match(/class="story-button hero-temp"[^>]*disabled/g) || []).length, 2);
   assert.match(html, /<section id="closing"[^>]*hidden><\/section>\s*<\/main>/);

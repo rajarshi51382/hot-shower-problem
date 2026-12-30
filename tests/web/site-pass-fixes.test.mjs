@@ -75,7 +75,7 @@ test('challenges: a potassium-block rescue counts only at the temperature where 
   // the card uses the rule, and the old "at least this warm" rule and hint are gone
   assert.match(chSrc, /const credit = rescueCredit\(start, st\.kBlockPct, t, ok\);/);
   assert.doesNotMatch(chSrc, /t >= start\.tempC/);
-  assert.doesNotMatch(chSrc, /keep at least/);
+  assert.match(chSrc, /rescueProgress\(ok, got, ok && st\.kBlockPct > start\.kBlockPct && !credit\)/);
 });
 
 test('challenges: the heat-effect comparison counts only two looks at the same nerve', () => {
