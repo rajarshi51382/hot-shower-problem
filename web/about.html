@@ -7,17 +7,40 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/base.css">
 <style>
-  /* Page-local styles; shared layout lives in css/layout.css (T12/T19). */
-  .about { max-width: 46rem; margin: 0 auto; }
-  .about h2 { margin-top: 2rem; }
-  .about .sample-label { display: block; margin: .5rem 0 1rem; font-size: .9rem; }
-  .about .placeholder { background: var(--red-tint); color: var(--red); padding: 0 .25rem; border-radius: 3px; font-weight: 600; }
-  .about .warning { border-left: 4px solid var(--red); padding: .25rem 0 .25rem .9rem; }
-  .about ol.limits > li, .about ol.refs > li { margin-bottom: .6rem; }
-  .about ol.refs { font-size: .92rem; padding-left: 2.2rem; }
-  .about a { color: var(--slate); }
-  .about .back { display: inline-block; margin: .5rem 0 0; min-height: 44px; line-height: 44px; }
+  /* Page-local styles. This page loads css/base.css only: same sheet, same tokens, no hero, no motion. */
+  .about { max-width: 46rem; margin: 0; margin-left: max(0px, calc((100% - var(--sheet-max)) / 2)); padding-bottom: var(--sp-7); }
+  .about p { max-width: var(--measure); }
+  .about a { color: var(--ink); }
+  .about .back { display: inline-flex; align-items: center; min-height: 44px; margin: var(--sp-2) 0 0; font-size: var(--fs-small); font-weight: 600; }
+  .about h1 {
+    margin: var(--sp-4) 0 var(--sp-4); font-family: var(--din); font-stretch: 75%; font-weight: 700;
+    font-size: clamp(2.5rem, 6vw, 4.5rem); line-height: .9; text-transform: uppercase; overflow-wrap: break-word;
+  }
+  .about header p { font-size: var(--fs-lede); line-height: 1.45; }
+  .about main > section { margin-top: var(--sp-8); padding-top: var(--sp-4); border-top: var(--rule-w) solid var(--ink); scroll-margin-top: var(--sp-4); }
+  .about h2 {
+    margin: 0 0 var(--sp-3); font-family: var(--din); font-stretch: 78%; font-weight: 700;
+    font-size: var(--fs-h2); line-height: .95; letter-spacing: -.008em; text-transform: uppercase;
+  }
+  /* Draft wording: dashed red, in words (base.css .sample-label). */
+  .about .sample-label { display: block; margin: var(--sp-2) 0 var(--sp-4); }
+  .about .placeholder { border: 1.5px dashed var(--red); background: var(--red-tint); color: var(--red); padding: 0 .25rem; font-weight: 600; }
+  /* The safety box: a full plate, no left stripe. */
+  .about .warning { max-width: none; margin: var(--sp-5) 0 0; padding: var(--sp-3) var(--sp-4); border: var(--rule-w) solid var(--ink); background: var(--red-tint); color: var(--ink); }
+  /* Limits and references: plain numbered lists, a hairline between items. */
+  .about ol.limits, .about ol.refs { margin: var(--sp-4) 0 0; padding-left: 2.2rem; }
+  .about ol.limits > li, .about ol.refs > li { padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-1); }
+  .about ol.limits > li + li, .about ol.refs > li + li { border-top: 1px solid var(--hair); }
+  .about ol.limits > li::marker, .about ol.refs > li::marker { font-family: var(--din); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .about ol.refs { font-size: var(--fs-small); }
+  .about ol.refs > li { scroll-margin-top: var(--sp-4); }
+  .about ol.refs > li:target { background: var(--red-tint); outline: var(--rule-w) solid var(--ink); }
   .about .refs a { overflow-wrap: anywhere; }
+  .about footer { margin-top: var(--sp-9); padding-top: var(--sp-4); border-top: var(--rule-w) solid var(--ink); font-size: var(--fs-small); }
+  .about footer a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+  @media (forced-colors: active) {
+    .about .warning, .about ol.refs > li:target { border-color: CanvasText; outline-color: CanvasText; }
+  }
 </style>
 </head>
 <body>
