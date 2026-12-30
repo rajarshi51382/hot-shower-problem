@@ -30,6 +30,7 @@ test('statusText agrees with the failure map and says it in words', () => {
       const s = statusText(map, state);
       assert.equal(s.arrives, o.arrives);
       assert.match(s.text, new RegExp(`^${fmt(tempC)}\u00a0°C · ${loss}% stripped · Signal ${o.arrives ? 'arrives' : 'fails'}$`));
+      assert.equal(s.short, `${fmt(tempC)}\u00a0°C · ${loss}% · ${o.arrives ? 'Arrives' : 'Fails'}`);
     }
   }
 });
@@ -41,7 +42,7 @@ test('compareText reads both failure temperatures from the data', () => {
       const line = compareText(map, { mechanism: mech, lossPct: loss, kBlockPct: 0, tempC: 37 });
       const i = map.loss_pct.indexOf(loss);
       const one = findCurve(map, mech, 0), all = findCurve(map, 'all', 0);
-      assert.ok(line.startsWith(`In this model, your nerve (${loss}% stripped, no block) `), line);
+      assert.ok(line.startsWith(`In this model, the nerve (${loss}% stripped, no block) `), line);
       if (one.status[i] === 'ok') assert.ok(line.includes(`fails at ${fmt(one.failure_temp_c[i])}\u00a0°C`), line);
       assert.match(line, /with this effect alone/);
       if (one.status[i] === 'conducts_to_max') assert.match(line, /conducts all the way to 45\.0\u00a0°C, the hottest tested/);

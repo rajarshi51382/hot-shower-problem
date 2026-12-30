@@ -167,3 +167,45 @@ test('new and edited strings use non-breaking spaces before °C, and the guess d
   assert.ok(!src.includes("Maya's nerve was one example"));
   assert.ok(src.includes('Bring a failing signal back'));
 });
+
+test('the heat-effect strips use a temperature where the two effects differ, from the data', () => {
+  const map = C.withTraces(baseMap);
+  const damaged = index.loss_pct.filter((l) => l > 0);
+  for (const loss of damaged) {
+    const v = C.effectsContrast(map, index, k0, loss, 37);
+    assert.ok(index.temps_c.includes(v.tempC));
+    assert.equal(v.na, C.arrivesAt(map, 'na_inactivation', k0, loss, v.tempC));
+    assert.equal(v.k, C.arrivesAt(map, 'k_channels', k0, loss, v.tempC));
+    const differs = index.temps_c.some((t) => {
+      const a = C.arrivesAt(map, 'na_inactivation', k0, loss, t), b = C.arrivesAt(map, 'k_channels', k0, loss, t);
+      return a != null && b != null && a !== b;
+    });
+    if (differs) assert.notEqual(v.na, v.k, `loss ${loss}`);
+  }
+});
+
+test('cross-talk guard: setups are wrapped, every check listens only when active, challenge 1 waits for 37 and 38', async () => {
+  const src = await readFile(new URL('js/challenges.js', WEB), 'utf8');
+  const code = src.replace(/\/\/.*$/gm, '');
+  // No card writes the store directly: only setUp() does, inside try/finally.
+  assert.equal((code.match(/store\.set\(/g) || []).length, 1);
+  assert.match(code, /settingUp = true;\s*try \{ store\.set\(values\); \} finally \{ settingUp = false; \}/);
+  // Each of the three checks returns early unless this card is listening.
+  assert.equal((code.match(/!listening\(c\)\) return;/g) || []).length, 3);
+  // Challenge 1 tracks what the reader saw at 37 and 38 for one loss before solving.
+  assert.ok(code.includes('s.a37 && s.f38'));
+  assert.ok(code.includes('Now part 2: find the tipping point'));
+  // The guess reveal is not in the solved text any more.
+  const solvedText = code.slice(code.indexOf('if (s.a37 && s.f38)'), code.indexOf('say(c, s.a37'));
+  assert.ok(!solvedText.includes('reveal()'));
+});
+
+test('potassium framing links to the evidence section, and "Solved" is real text', async () => {
+  const src = await readFile(new URL('js/challenges.js', WEB), 'utf8');
+  assert.ok(src.includes("h('a', { href: '#evidence' }, 'Published work that limits our story')"));
+  assert.ok(src.includes('not a drug dose: in rat fibers, a potassium-channel blocker at clinical doses did not consistently do this'));
+  assert.ok(!/fampridine/i.test(src));
+  const css = await readFile(new URL('css/challenges.css', WEB), 'utf8');
+  assert.ok(!/::after\s*\{[^}]*content:\s*"[^"]*solved/i.test(css));
+  assert.ok(src.includes("h('span', { class: 'ch-badge' }, icon('check'), 'Solved')"));
+});

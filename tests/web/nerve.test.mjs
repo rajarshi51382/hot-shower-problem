@@ -33,16 +33,25 @@ const CHROME = [
 const skip = CHROME ? false : 'Chrome or Edge not found (set CHROME=/path/to/chrome)';
 
 const SLOW_MS = 1500;
-const LOADING = 'Getting the nerve’s results ready…';
-const ERROR_TEXT = 'We couldn’t load this result. Check your connection and try again.';
+const LOADING = 'Loading the nerve’s results…';
+const ERROR_TEXT = 'We couldn’t load the nerve’s results. Try again. If that doesn’t help, check your connection.';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- data helpers (read straight from the trace files) ----------
 const trace = (name) => JSON.parse(readFileSync(new URL(`${name}.json`, TRACES), 'utf8'));
 const runAt = (file, temp) => file.runs.find((r) => Math.abs(r.temp_c - temp) < 1e-9);
-const expectedText = (run) => (run.arrives ? 'The signal arrives.'
-  : run.last_node ? `The signal stops after node\u00a0${run.last_node}.` : 'The signal did not start.');
+// Written out independently of nerve.js: "stops after node N of M, in / just before / before / after the damaged stretch".
+const expectedText = (run, file, loss) => {
+  if (run.arrives) return 'The signal arrives.';
+  if (!run.last_node) return 'The signal did not start.';
+  const n = run.last_node, head = `The signal stops after node\u00a0${n} of ${file.nodes.length}`;
+  const d = loss === 0 ? [] : file.damaged_nodes;
+  if (!d.length) return `${head}.`;
+  const a = Math.min(...d), b = Math.max(...d);
+  const where = n > b ? 'after' : n >= a ? 'in' : n === a - 1 ? 'just before' : 'before';
+  return `${head}, ${where} the damaged stretch (nodes\u00a0${a}–${b}).`;
+};
 // Every setting below is chosen from index.json and the trace files, so real data cannot break a test
 // for the wrong reason. Heat effect "all" and no potassium block when the index has them.
 const INDEX = JSON.parse(readFileSync(new URL('index.json', TRACES), 'utf8'));
@@ -190,7 +199,7 @@ test('outcome follows arrives and last_node for unmodified data', { skip }, asyn
     for (const temp of [...new Set(picks.map((r) => r.temp_c))]) {
       await ev(`store.set({ lossPct: ${loss}, tempC: ${temp} })`);
       await until(`${showing(loss, temp)} && ${settled}`, `${loss}% at ${temp} °C`);
-      assert.equal(await outcome(), expectedText(runAt(traceAt(loss), temp)), `${loss}% at ${temp} °C`);
+      assert.equal(await outcome(), expectedText(runAt(traceAt(loss), temp), traceAt(loss), loss), `${loss}% at ${temp} °C`);
     }
   }
   assert.deepEqual(exceptions, []);
@@ -200,7 +209,7 @@ test('a run that arrives, doctored to stop, shows it stopping', { skip: skip || 
   const { loss, temp, run } = ARRIVING;
   await open('flip', { loss, temp });
   await until(`${showing(loss, temp)} && ${settled}`, 'the doctored result');
-  assert.equal(await outcome(), expectedText(flipRun(run, traceAt(loss).nodes)));
+  assert.equal(await outcome(), expectedText(flipRun(run, traceAt(loss).nodes), traceAt(loss), loss));
   assert.ok(await ev('[...document.querySelectorAll(".nv-mark text")].some(t => t.textContent === "Stopped here")'));
   assert.ok(!(await ev('!!document.querySelector(".nv-mark .nv-ring")')), 'no arrival ring');
 });
@@ -225,7 +234,7 @@ test('a slow older file never replaces a newer result', { skip }, async () => {
   await until(`${showing(FAST, START_TEMP)} && ${settled}`, 'the newer result');
   await sleep(SLOW_MS + 600); // the slow file has now arrived, and the announcement delay has passed
   assert.ok(await ev(showing(FAST, START_TEMP)), 'still the newer setting');
-  assert.equal(await outcome(), expectedText(runAt(traceAt(FAST), START_TEMP)));
+  assert.equal(await outcome(), expectedText(runAt(traceAt(FAST), START_TEMP), traceAt(FAST), FAST));
   await neverDrawn(SLOW);
   assert.ok(!(await ev('document.querySelector(".nv-live").textContent')).includes(settingText(SLOW, START_TEMP).split(',')[1]));
 });
@@ -248,7 +257,7 @@ test('going back to a setting that is still loading shows that setting', { skip 
   await until(`${showing(SLOW, START_TEMP)} && ${settled}`, 'the slow result', SLOW_MS + 3000);
   await sleep(400);
   assert.ok(await ev(showing(SLOW, START_TEMP)));
-  assert.equal(await outcome(), expectedText(runAt(traceAt(SLOW), START_TEMP)));
+  assert.equal(await outcome(), expectedText(runAt(traceAt(SLOW), START_TEMP), traceAt(SLOW), SLOW));
 });
 
 test('quick temperature changes end on the last one', { skip }, async () => {
@@ -261,7 +270,7 @@ test('quick temperature changes end on the last one', { skip }, async () => {
   await until(`${showing(START, last)} && ${settled}`, `${last} °C`);
   await sleep(300);
   assert.ok(await ev(showing(START, last)));
-  assert.equal(await outcome(), expectedText(runAt(traceAt(START), last)));
+  assert.equal(await outcome(), expectedText(runAt(traceAt(START), last), traceAt(START), START));
 });
 
 // ---------- 3. 0% loss shows no damaged stretch ----------
@@ -288,7 +297,7 @@ for (const kind of ['missing', 'malformed', 'badjson']) {
     await ev('document.querySelector(".nv-retry").click()');
     assert.equal(await ev('document.activeElement.className'), 'nv-result', 'focus moves off the vanishing button');
     await until(settled, 'the retried result');
-    assert.equal(await outcome(), expectedText(runAt(traceAt(START), START_TEMP)));
+    assert.equal(await outcome(), expectedText(runAt(traceAt(START), START_TEMP), traceAt(START), START));
     assert.equal(await ev('document.querySelector(".nv-retry").hidden'), true, 'retry hidden again');
   });
 }
@@ -310,7 +319,7 @@ test('missing index shows the error and a working retry', { skip }, async () => 
 });
 
 // ---------- 5. reduced motion shows the finished result ----------
-const finished = expectedText(runAt(traceAt(START), START_TEMP));
+const finished = expectedText(runAt(traceAt(START), START_TEMP), traceAt(START), START);
 
 test('reduced motion: finished result at once, no playback', { skip }, async () => {
   await open('plain', { reduced: true });
@@ -362,7 +371,7 @@ test('a heat effect with no computed results says so, with no retry button', { s
   assert.match(await ev('document.querySelector(".nv-live").textContent'), /no computed results/);
   await ev(`store.set({ mechanism: ${JSON.stringify(MECH)} })`);
   await until(settled, 'recovery');
-  assert.equal(await outcome(), expectedText(runAt(traceAt(START), START_TEMP)));
+  assert.equal(await outcome(), expectedText(runAt(traceAt(START), START_TEMP), traceAt(START), START));
   assert.deepEqual(exceptions, []);
 });
 
@@ -423,4 +432,67 @@ test('bare axon is drawn in proportion to the share stripped', { skip }, async (
     return { bare, sleeve }; })()`);
   const share = r.bare / (r.bare + r.sleeve);
   assert.ok(Math.abs(share - START / 100) < 0.03, `bare share ${share.toFixed(3)} for ${START}%`);
+});
+
+// ---------- slowing before block: pure helpers, checked against real trace files (no browser needed) ----------
+test('arrival time and the slowing line are computed correctly from real traces', async () => {
+  const { arrivalTimes, restOf, slowingParts, slowingText, ARRIVAL_RISE_MV } = await import('../../web/js/nerve.js');
+  const base = trace(`${INDEX.mechanisms.includes('all') ? 'all' : MECH}_k0_l0`);
+  // Independent reference: scan the last node for the first sample at or above rest + 50 mV, interpolate linearly.
+  const crossing = (file, run) => {
+    const starts = run.v_mv.map((r) => r[0]).sort((a, b) => a - b);
+    const th = starts[starts.length >> 1] + 50;
+    const row = run.v_mv.at(-1), t = file.time_ms;
+    const i = row.findIndex((v) => v >= th);
+    if (i < 0) return null;
+    return i === 0 ? t[0] : t[i - 1] + (th - row[i - 1]) * (t[i] - t[i - 1]) / (row[i] - row[i - 1]);
+  };
+  assert.equal(ARRIVAL_RISE_MV, 50);
+  let checked = 0;
+  for (const loss of damagedLosses) {
+    const file = traceAt(loss);
+    for (const run of file.runs.filter((r) => r.arrives)) {
+      const times = arrivalTimes(file, run, restOf(run));
+      const want = crossing(file, run);
+      assert.ok(Math.abs(times.at(-1) - want) < 1e-9, `${loss}% at ${run.temp_c}`);
+      // Reached times rise along the fiber (or stay level) when the signal gets through.
+      times.reduce((prev, x) => { assert.ok(x !== null && x >= prev - 1e-9); return x; }, -Infinity);
+      const ref = runAt(base, run.temp_c);
+      const baseMs = crossing(base, ref);
+      const parts = slowingParts(file, run, new Set(file.damaged_nodes));
+      const text = slowingText(parts, baseMs);
+      const ratio = Number((want / baseMs).toPrecision(2));
+      assert.ok(text.startsWith(`End to end in ${want.toFixed(2)}\u00a0ms, about `), text);
+      if (Math.abs(want / baseMs - 1) >= 0.05) assert.ok(text.includes(`about ${ratio} times as long as an undamaged fiber in this model at the same temperature.`), text);
+      const peaks = file.damaged_nodes.map((n) => ({ n, p: Math.max(...run.v_mv[file.nodes.indexOf(n)]) }));
+      const weakest = peaks.reduce((a, b) => (b.p < a.p ? b : a));
+      const mv = Math.round(weakest.p);
+      assert.ok(text.includes(`Weakest damaged node: node\u00a0${weakest.n}, peak ${mv < 0 ? '−' : '+'}${Math.abs(mv)}\u00a0mV.`), text);
+      assert.doesNotMatch(text, /m\/s|NaN|undefined|Infinity/);
+      checked++;
+    }
+  }
+  assert.ok(checked > 0, 'at least one arriving damaged run');
+  // A run that fails has no slowing line, and nodes after the block are never "reached".
+  if (FAILING) {
+    const file = traceAt(FAILING.loss);
+    assert.equal(slowingParts(file, FAILING.run, new Set(file.damaged_nodes)), null);
+    assert.equal(arrivalTimes(file, FAILING.run).at(-1), null);
+  }
+});
+
+test('one real case, worked by hand: 13% stripped at 37 °C', async () => {
+  const { arrivalTimes, restOf, slowingParts, slowingText } = await import('../../web/js/nerve.js');
+  if (!INDEX.loss_pct.includes(13) || MECH !== 'all') return;
+  const file = trace('all_k0_l13'), run = runAt(file, 37);
+  if (!run?.arrives) return;
+  const end = arrivalTimes(file, run).at(-1);
+  // Last node: the two samples either side of rest + 50 mV, read from the file.
+  const level = restOf(run) + 50;
+  const row = run.v_mv.at(-1), i = row.findIndex((v) => v >= level);
+  assert.equal(file.time_ms.length, row.length);
+  assert.ok(end > file.time_ms[i - 1] && end <= file.time_ms[i]);
+  const base = arrivalTimes(trace('all_k0_l0'), runAt(trace('all_k0_l0'), 37)).at(-1);
+  assert.ok(end / base > 2 && end / base < 5, `ratio ${end / base}`);
+  assert.match(slowingText(slowingParts(file, run, new Set(file.damaged_nodes)), base), /^End to end in \d\.\d\d\u00a0ms, about \d(\.\d)? times as long/);
 });

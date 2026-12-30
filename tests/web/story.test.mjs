@@ -88,3 +88,39 @@ test('fiber strip: damaged sleeves are shortened at both ends, with bare axon at
   const first = g[Math.min(...HURT)];
   assert.ok(stop > first.x && stop < first.x + first.width, 'stops inside the first damaged segment');
 });
+
+test('hero wording: caption from the chosen loss, button labels with non-breaking spaces', async () => {
+  const { heroCaption, heroButtonLabel, HERO_WARM_NOTE } = await import('../../web/js/story.js');
+  assert.equal(heroCaption(12), 'Model nerve: 3 damaged segments, each with 12% of its myelin peeled back. Try one degree warmer:');
+  assert.equal(heroButtonLabel(COOL_C), '37\u00a0°C (body)');
+  assert.equal(heroButtonLabel(WARM_C), '38\u00a0°C (1° warmer)');
+  assert.equal(HERO_WARM_NOTE, 'Same nerve, same damage, one degree warmer.');
+});
+
+test('closing captions follow the model outcome', async () => {
+  const { closingCaption, CLOSING_TEXT } = await import('../../web/js/story.js');
+  assert.equal(closingCaption(37, true), '37\u00a0°C: arrives');
+  assert.equal(closingCaption(38, false), '38\u00a0°C: stops');
+  assert.match(CLOSING_TEXT, /^Same nerve\. Same missing myelin\. Only the temperature changed\. In this model, cooling brought the signal back\.$/);
+  const loss = pickLoss(real);
+  if (loss === null) return;
+  assert.deepEqual([COOL_C, WARM_C].map((t) => closingCaption(t, resultAt(real, loss, t))), ['37\u00a0°C: arrives', '38\u00a0°C: stops']);
+});
+
+test('story copy: why warmth stops the signal, slower cooling, and the name of the effect', () => {
+  assert.match(STEPS[2].body, /^Her nerve is now one degree warmer, and its signal no longer gets through\. Warmth makes each electrical pulse a little shorter/);
+  assert.match(STEPS[2].body, /Blurred sight is one example/);
+  assert.match(STEPS[3].body, /gets through again\. Cooler, each pulse lasts longer.*takes longer than in the model\.$/);
+  assert.match(STEPS[4].body, /Only the temperature changed\. Doctors call this Uhthoff\u2019s phenomenon\.$/);
+});
+
+test('page: static hero demo has the boxes the script fills, the qualifier, and a hidden closing section', async () => {
+  const html = await readFile(new URL('../../web/index.html', import.meta.url), 'utf8');
+  for (const cls of ['hero-caption', 'hero-toggle', 'hero-picture', 'hero-strip-box', 'hero-loading', 'hero-after', 'hero-key', 'hero-live', 'hero-qualifier']) {
+    assert.match(html, new RegExp(`class="${cls}[" ]`), cls);
+  }
+  assert.match(html, /Loading the model nerve… \(if this stays, open the page through a web server; see README\)/);
+  assert.match(html, /<a href="#sensitivity">How sure are we\?<\/a>/);
+  assert.equal((html.match(/class="story-button hero-temp"[^>]*disabled/g) || []).length, 2);
+  assert.match(html, /<section id="closing"[^>]*hidden><\/section>\s*<\/main>/);
+});
