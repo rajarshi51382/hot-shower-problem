@@ -30,8 +30,22 @@
   <p class="hero-eyebrow">Interactive model · Multiple sclerosis</p>
   <h1>The Hot Shower Problem</h1>
   <p class="hero-hook">In this model, one degree warmer and a damaged nerve goes silent; one degree cooler and it speaks again.</p>
+  <p class="hero-qualifier">With our main settings. Other plausible settings move the tipping point by several degrees: <a href="#sensitivity">How sure are we?</a></p>
   <div class="hero-fiber">
-    <div class="hero-demo"></div>
+    <div class="hero-demo">
+      <p class="hero-caption" id="hero-caption">Model nerve: 3 damaged segments, each with part of its myelin peeled back. Try one degree warmer:</p>
+      <div class="hero-toggle" role="group" aria-labelledby="hero-caption">
+        <button type="button" class="story-button hero-temp" data-temp="37" aria-pressed="true" disabled>37&nbsp;°C (body)</button>
+        <button type="button" class="story-button hero-temp" data-temp="38" aria-pressed="false" disabled>38&nbsp;°C (1° warmer)</button>
+      </div>
+      <div class="hero-picture" aria-hidden="true"></div>
+      <div class="hero-strip-box">
+        <p class="hero-loading">Loading the model nerve… (if this stays, open the page through a web server; see README)</p>
+      </div>
+      <p class="hero-after"></p>
+      <p class="hero-key">Blue: myelin wrapping. Outlined: damaged, myelin peeled back. Dots: nodes, the gaps where the signal is renewed.</p>
+      <p class="hero-live" aria-live="polite"></p>
+    </div>
     <a class="hero-cta" href="#story">Step into the shower ↓</a>
   </div>
 </header>
@@ -46,6 +60,7 @@
   <section id="mechanism" aria-label="Which heat effect?"></section>
   <section id="sensitivity" aria-label="How sure are we?"></section>
   <section id="evidence" aria-label="What the model gets right, and what it does not"></section>
+  <section id="closing" aria-label="One degree" hidden></section>
 </main>
 <footer>
   <p>Educational model of one simplified nerve fiber. It cannot predict anyone's safe temperature or response to treatment.</p>

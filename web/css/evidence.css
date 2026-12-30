@@ -26,49 +26,90 @@
   list-style: none;
 }
 
-.evidence-check {
+/* One column at every width: cards read better stacked than side by side. */
+.evidence .evidence-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ".evidence" raises specificity over theme.css, which loads later and sets a 4px top border. */
+.evidence .evidence-check {
+  position: relative;
   min-width: 0;
-  padding: 1rem;
+  padding: 1.5rem;
   border: 1px solid var(--hairline);
-  border-top: 4px solid var(--slate);
   background: var(--surface);
+  overflow: hidden;
   overflow-wrap: anywhere;
 }
 
-.evidence-check--fail {
-  border-top-color: var(--red);
+/* Accent bar inside the card's top edge, clipped by its rounded corners: slate, red for a failed check
+   (same height, stronger colour). */
+.evidence .evidence-check::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: var(--slate);
 }
 
-.evidence-check--reported {
-  border-top-style: dashed;
+.evidence .evidence-check--fail::before {
+  background: var(--red);
 }
 
-.evidence-check--published {
-  border-top: 1px solid var(--hairline);
+.evidence .evidence-check--reported::before {
+  background: repeating-linear-gradient(to right, var(--slate) 0 10px, transparent 10px 15px);
+}
+
+.evidence .evidence-check--published::before {
+  background: var(--hairline);
 }
 
 .evidence-check__finding {
   margin-top: 0;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .evidence-check__source {
   margin-bottom: 0;
 }
 
+/* Status as a pill; the word itself always shows. */
 .evidence-check__status {
+  display: inline-block;
   margin: 0;
-  font-size: 0.9rem;
+  padding: 0.15rem 0.65rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: var(--slate-tint);
+  color: var(--slate);
+  font-size: 0.875rem;
   font-weight: 700;
+  line-height: 1.4;
+}
+
+.evidence-check--pass .evidence-check__status {
+  background: var(--sage-tint);
+  color: var(--sage);
 }
 
 .evidence-check--fail .evidence-check__status {
+  background: var(--red-tint);
   color: var(--red);
 }
 
-.evidence-check__title {
-  margin: 0.25rem 0 0.75rem;
-  font-size: 1rem;
+.evidence .evidence-check__title {
+  margin: 0.5rem 0 0.75rem;
+  font-size: 1.1875rem;
+  line-height: 1.3;
+}
+
+@media (forced-colors: active) {
+  .evidence .evidence-check::before {
+    background: CanvasText;
+  }
+  .evidence-check__status {
+    border-color: CanvasText;
+  }
 }
 
 .evidence-check__details summary {
@@ -96,4 +137,57 @@
 
 .evidence-limits li + li {
   margin-top: 0.4rem;
+}
+
+/* Screen-reader-only part of each details name ("Technical details: <check title>"). */
+.evidence-check__details-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Phones: compact cards. Status pill and check name share a row, spacing tightens, and the details stay
+   collapsed. Every card's name, status word and finding stay visible; pass and fail cards get the same
+   treatment, so a fail is never smaller than a pass. */
+@media (max-width: 600px) {
+  .evidence .evidence-list {
+    gap: 0.75rem;
+  }
+  .evidence .evidence-check {
+    padding: 1rem 1rem 0.75rem;
+  }
+  .evidence .evidence-check:not(.evidence-check--published) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    align-items: start;
+  }
+  .evidence .evidence-check:not(.evidence-check--published) > * {
+    grid-column: 1 / -1;
+  }
+  .evidence .evidence-check > .evidence-check__title {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0 0 0.4rem;
+    font-size: 1.0625rem;
+  }
+  .evidence .evidence-check > .evidence-check__status {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .evidence .evidence-check__finding {
+    margin-bottom: 0.25rem;
+    line-height: 1.45;
+  }
+  .evidence-check--published > p {
+    margin: 0 0 0.4rem;
+  }
+  .evidence-check__details summary {
+    padding: 0.5rem 0 0.25rem;
+    min-height: 24px;
+  }
 }

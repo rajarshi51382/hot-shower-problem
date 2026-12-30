@@ -6,9 +6,6 @@ What is computed, for every heat effect x potassium block x myelin loss:
    steps of Params.scan_step_c (0.02 C) until a run fails, then the gap is halved down to 0.001 C. The
    value written is a temperature that was itself simulated and failed; 0.001 C below it the signal
    arrived. A failing range narrower than the scan step can be stepped over.
-   hotshower.model.failure_temperature (used by the sensitivity runs) searches the same way but returns the
-   middle of its last bracket, under 0.001 C wide, which is then rounded. So for the same nerve the value
-   here is equal to the sensitivity value or 0.001 C above it. Neither is wrong at the stated resolution.
 2. arrives: one direct simulation at every temperature on the slider grid. The signal can fail, get
    through again over a narrow range and fail again, so this grid, not failure_temp_c, is the outcome.
    The scan in step 1 visits every grid temperature, so the grid is true below failure_temp_c.
@@ -248,7 +245,7 @@ def copy_results(out_dir=WEB_DATA, root=ROOT, log=print):
 
 
 def export(out_dir=WEB_DATA, coefficient_set="proposal", processes=8, loss_pct=LOSS_PCT, temps_c=TEMPS_C,
-           k_block_pct=K_BLOCK_PCT, mechanisms=MECHANISMS, provisional=True, log=print):  # fmt: skip
+           k_block_pct=K_BLOCK_PCT, mechanisms=MECHANISMS, provisional=False, log=print):  # fmt: skip
     """Compute and write failure_map.json and traces/**. Returns a summary dict."""
     out_dir = Path(out_dir)
     params = replace(Params(), coefficient_set=coefficient_set)
@@ -276,10 +273,7 @@ def export(out_dir=WEB_DATA, coefficient_set="proposal", processes=8, loss_pct=L
     map_meta = {
         **meta,
         "failure_temp_definition": "Lowest failing temperature found: stepped up from t_min_c by scan_step_c until a "
-        "run failed, then halved to failure_temp_resolution_c. A failing range narrower than the scan step can be missed. "
-        "The value is the lowest temperature, in steps of failure_temp_resolution_c, at which a run failed. "
-        "sensitivity.json reports the middle of its last search bracket instead, so its value for the same nerve "
-        "can be failure_temp_resolution_c lower.",
+        "run failed, then halved to failure_temp_resolution_c. A failing range narrower than the scan step can be missed.",
         "arrives_definition": "arrives[loss index][temperature index]: one direct simulation at each temps_c value. "
         "It can be true above failure_temp_c, where the signal gets through again over a narrow range.",
         "trace_thinning": "Recorded every %g ms, stored every %g ms. A stored value is the local peak or trough "

@@ -55,3 +55,41 @@ test('controls: Warm and Cool switch off only at the ends of the range', async (
   assert.match(src, /delta < 0 \? now <= temps\[0\] \+ 1e-9 : now >= temps\.at\(-1\) - 1e-9/);
   assert.doesNotMatch(src, /target\(\) < temps\[0\] - 1e-9 \|\| target\(\) > temps\.at\(-1\)/);
 });
+
+// ---------- challenges: the two scoring rules fixed on top of the round-3 rewrite ----------
+const CH = await import('../../web/js/challenges.js');
+const chSrc = await readFile(new URL('../../web/js/challenges.js', import.meta.url), 'utf8');
+
+test('challenges: a potassium-block rescue counts only at the temperature where the nerve failed', () => {
+  const start = { lossPct: 13, tempC: 38, kBlockPct: 0, mechanism: 'all' };
+  assert.equal(CH.rescueCredit(start, 25, 38, true), 'block');
+  assert.equal(CH.rescueCredit(start, 25, 38.5, true), null, 'a 38.5 °C rescue is not credited for the 38 °C nerve');
+  assert.equal(CH.rescueCredit(start, 25, 37.5, true), null, 'cooler and blocked at once: two things changed');
+  assert.equal(CH.rescueCredit(start, 0, 37.5, true), 'cooling');
+  assert.equal(CH.rescueCredit(start, 0, 38, true), null);
+  assert.equal(CH.rescueCredit(start, 0, 38.5, true), null);
+  for (const ok of [false, null, undefined]) {
+    assert.equal(CH.rescueCredit(start, 25, 38, ok), null);
+    assert.equal(CH.rescueCredit(start, 0, 37, ok), null);
+  }
+  // the card uses the rule, and the old "at least this warm" rule and hint are gone
+  assert.match(chSrc, /const credit = rescueCredit\(start, st\.kBlockPct, t, ok\);/);
+  assert.doesNotMatch(chSrc, /t >= start\.tempC/);
+  assert.doesNotMatch(chSrc, /keep at least/);
+});
+
+test('challenges: the heat-effect comparison counts only two looks at the same nerve', () => {
+  const looks = CH.effectLooks();
+  assert.equal(looks.see(13, 0, 'all', false).size, 0);
+  assert.equal(looks.see(13, 0, 'na_inactivation', true).size, 1);
+  // second effect, but with other damage: the first look no longer counts
+  assert.deepEqual([...looks.see(9, 0, 'k_channels', true)], ['k_channels']);
+  // back on the first nerve: starts again there too
+  assert.deepEqual([...looks.see(13, 0, 'k_channels', true)], ['k_channels']);
+  // another potassium block is another nerve
+  assert.deepEqual([...looks.see(13, 25, 'na_inactivation', true)], ['na_inactivation']);
+  assert.equal(looks.see(13, 25, 'all', false).size, 1); // "all" on the same nerve forgets nothing
+  assert.deepEqual([...looks.see(13, 25, 'k_channels', true)].sort(), ['k_channels', 'na_inactivation']);
+  assert.match(chSrc, /looks\.see\(snap\(st\.lossPct, index\.loss_pct\), st\.kBlockPct, st\.mechanism, mechs\.includes\(st\.mechanism\)\);/);
+  assert.doesNotMatch(chSrc, /if \(mechs\.includes\(st\.mechanism\)\) seen\.add/);
+});

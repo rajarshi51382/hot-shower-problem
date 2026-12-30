@@ -77,7 +77,7 @@ def test_small_export_files(small):
     out, summary, load = small
     index, fmap = load("traces/index.json"), load("failure_map.json")
     for d in (index, fmap):
-        assert d["meta"]["fixture"] is False and d["meta"]["provisional"] is True
+        assert d["meta"]["fixture"] is False and d["meta"]["provisional"] is False
         assert d["meta"]["coefficient_set"] == "proposal" and d["meta"]["model_version"] == model_version()
         assert (d["meta"]["t_min_c"], d["meta"]["t_max_c"]) == (37.0, 39.0)
         assert d["temps_c"] == TEMPS and d["loss_pct"] == LOSS

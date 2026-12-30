@@ -5,6 +5,7 @@ class FakeElement {
   constructor(tag) {
     this.tag = tag; this.children = []; this.textContent = ''; this.className = '';
     this.classList = { add() {} };
+    this.ownerDocument = fakeDocument;
   }
   append(...kids) { this.children.push(...kids); }
   prepend(...kids) { this.children.unshift(...kids); }
@@ -12,7 +13,8 @@ class FakeElement {
   setAttribute() {}
   text() { return [this.textContent, ...this.children.map((c) => c.text())].join('\n'); }
 }
-globalThis.document = { createElement: (tag) => new FakeElement(tag) };
+// No global document: like any non-browser caller, data.js then fetches fresh each time.
+const fakeDocument = { createElement: (tag) => new FakeElement(tag) };
 
 const { mount, readChecks, summarize } = await import('../../web/js/evidence.js');
 
@@ -73,4 +75,15 @@ test('a plain explanation is shown only for the status it was written for', asyn
   const passed = await render(json({ checks: [{ ...check, status: 'pass' }] }));
   assert.ok(failed.includes('do not rely on this model for timing'));
   assert.ok(!passed.includes('do not rely on this model for timing'));
+});
+
+test('fetches through data.js, has no live region, and names each details disclosure', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../../web/js/evidence.js', import.meta.url), 'utf8');
+  assert.match(src, /import \{ getJSON \} from "\.\/data\.js"/);
+  assert.doesNotMatch(src, /await fetch\(/);
+  assert.doesNotMatch(src, /role", "status"/);
+  const text = await render(json({ checks: [{ id: 'kblock', title: 'K block', status: 'pass', expectation: 'x', result: 'y', evidence: 'z' }] }));
+  assert.ok(text.includes('Technical details\n: K block'));
+  assert.ok(text.includes('with our main settings. How much it helps, and with some node settings whether it helps at all, depends on uncertain inputs.'));
 });

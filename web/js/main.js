@@ -39,7 +39,7 @@ async function exists(url) {
 }
 function broken(el, name, err) {
   console.error(`${name} did not load`, err);
-  el.textContent = "This part of the page didn't load. Refreshing the page usually fixes it.";
+  el.textContent = "This part of the page didn't load. Try refreshing the page.";
 }
 
 // A component that is missing or broken must not take the rest of the page down.

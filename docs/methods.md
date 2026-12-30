@@ -1,6 +1,6 @@
 # Methods report: The Hot Shower Problem
 
-Status: DRAFT. Results come from the model at commit 0079072 (branch `t2-model`) and a second agent reran the main ones. The checks and the 50-case sensitivity set come from the `data-preview` branch (commit 5280f7e, same model). They need one last comparison with the data that is published.
+Status: awaiting human review. All results come from model version `model-11d197d4`. The data files published in `web/data/` have the same model version and the same results as the ones this report was written from.
 
 Reference numbers match `docs/references.md`.
 
@@ -85,7 +85,7 @@ The model notes (`hotshower/model/NOTES.md`) list more cases. The frog gating fa
 
 ## 8. Comparison with the proposal
 
-The proposal (`docs/proposal.pdf`) reported preliminary results from an earlier model, whose code we do not have. They are targets to test, not facts. Any disagreement will be reported here.
+The proposal (`docs/proposal.pdf`) reported preliminary results from an earlier model, whose code we do not have. They are targets to test, not facts. Disagreements are reported here.
 
 | Preliminary result | Proposal | Rebuilt model |
 |---|---|---|
