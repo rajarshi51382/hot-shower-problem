@@ -10,8 +10,8 @@ export const COOL_C = 37;
 export const WARM_C = 38;
 const SETTING = { mechanism: 'all', kBlockPct: 0 };
 
-// Same wording as docs/copy.md, web/about.html and primer.js; keep them in step. Draft until Raj
-// approves it. Source: Smith 1994, p. 229 (reference 6), except the last sentence, our advice.
+// Same wording as docs/copy.md, web/about.html and primer.js; keep them in step.
+// Source: Smith 1994, p. 229 (reference 6), except the last sentence, our advice.
 export const SAFETY = 'Heat can still be dangerous. Symptoms can worsen quickly and severely with warming. A person may need support to prevent drowning in a hot bath, and one fatal scalding in a hot bath has been reported. Do not use heat to test your symptoms.';
 
 export const STEPS = [

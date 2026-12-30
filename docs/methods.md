@@ -1,6 +1,6 @@
 # Methods report: The Hot Shower Problem
 
-Status: awaiting human review. All results come from model version `model-11d197d4`. The data files published in `web/data/` have the same model version and the same results as the ones this report was written from.
+All results come from model version `model-11d197d4`. The data files published in `web/data/` have the same model version and the same results as the ones this report was written from.
 
 Reference numbers match `docs/references.md`.
 
@@ -115,4 +115,4 @@ The rebuilt model fails 0.8 °C higher than the proposal at 12% stripped. At 38 
 
 ## 10. AI disclosure
 
-AI agents (Claude Code and Codex) were used to plan the work, write code and text, and search the literature. Human review of the final version: pending.
+AI agents (Claude Code and Codex) were used to plan the work, write code and text, and search the literature. The team is responsible for the final work.

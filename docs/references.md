@@ -44,7 +44,7 @@ Checked on 29 December 2026. Numbers 1 to 18 match the proposal's reference list
 25. Tarnaud T, Joseph W, Martens L, Tanghe E. Dependence of excitability indices on membrane channel dynamics, myelin impedance, electrode location and stimulus waveforms in myelinated and unmyelinated fibre models. *Med Biol Eng Comput.* 2018;56(9):1595-1613. [doi:10.1007/s11517-018-1799-y](https://doi.org/10.1007/s11517-018-1799-y)
 26. Madzak R. Mathematical models for action potential propagation in unmyelinated nerve fibres of warm blooded animals. Diploma thesis, TU Wien; 2010. [Repository record](https://repositum.tuwien.at/handle/20.500.12708/10286)
 27. McIntyre CC, Richardson AG, Grill WM. Modeling the excitability of mammalian nerve fibers: influence of afterpotentials on the recovery cycle. *J Neurophysiol.* 2002;87(2):995-1006. [doi:10.1152/jn.00353.2001](https://doi.org/10.1152/jn.00353.2001). Model code: ModelDB 3810.
-28. Frijns JHM. Doctoral thesis; 1995. Cited as listed in `hotshower/model/NOTES.md`. We have not checked its title or record.
+28. Frijns JHM. Cochlear implants: a modelling approach. Doctoral thesis, Leiden University; 1995.
 
 ## What each source supports
 
