@@ -31,7 +31,8 @@ main > section:not(:empty):not(#controls) { border-top: var(--rule-w) solid var(
   main > section .ctl h2 { font-size: 1.75rem; }
 }
 /* The pane follows the nerve down the page. Only on tall screens, and never for readers who ask for less motion. */
-@media (min-width: 1100px) and (min-height: 700px) and (prefers-reduced-motion: no-preference) {
+/* 49rem: the pane is about 47rem tall, so on anything shorter it would become a scroller inside the page. */
+@media (min-width: 1100px) and (min-height: 49rem) and (prefers-reduced-motion: no-preference) {
   main:not(:has(> #nerve[hidden])) > #controls > .ctl { position: sticky; top: var(--sp-4); max-height: calc(100vh - 2rem); overflow: auto; }
 }
 @media (prefers-reduced-motion: reduce) { #controls > .ctl { position: static; } }

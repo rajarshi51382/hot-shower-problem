@@ -3,15 +3,17 @@
 //   showing  'cool' | 'warm'   which stored run the sheet states (sentence, numerals, drawing)
 //   until    0..1              how much of that run's time window has been written
 //   override boolean           the button, not the scroll position, chose `showing`
-// Three drivers change the state: the entry sweep (clock), the playhead (scroll, js/playhead.js) and the two
-// temperature buttons. The buttons (.hero-temp) belong to the hero demo that js/story.js runs: story.js labels
+// Two drivers change the state: the entry sweep (clock, when the sheet first comes on screen) and the two
+// temperature buttons. Scrolling does not drive this sheet and it is never pinned: the scroll story above it
+// (js/scrollstory.js) is the scroll-driven telling.
+// About the buttons: The buttons (.hero-temp) belong to the hero demo that js/story.js runs: story.js labels
 // them, keeps aria-pressed, the eye chart, the note and the live sentence. This file only listens to them and
 // draws the matching sheet, and presses the matching one when the scroll crosses the cut, so the two never disagree.
 // Everything shown is read from the data files; if they do not agree, the sheet makes no claim.
 import { pickLoss, COOL_C, WARM_C, resultAt } from './story.js';
 import { getJSON } from './data.js';
 import { pickRuns, drawPlate, outcomeSentence, summary } from './plate-draw.js';
-import { startPlayhead, motionAllowed } from './playhead.js';
+import { motionAllowed } from './playhead.js';
 
 const CUT = 0.40;          // playhead position of the hard cut from the cool sheet to the warm one
 const SCRUB_END = 0.80;    // the warm run is fully written here; the rest of the travel is a hold
@@ -248,11 +250,20 @@ async function mount() {
     };
     entry = true;
     window.addEventListener('scroll', onEntryScroll, { passive: true });
-  } else render();
+  } else {
+    render();
+    // Below the scroll story the sheet is off screen at load: it writes itself once, when the reader first reaches it.
+    if (motionAllowed() && !atTop && typeof IntersectionObserver === 'function') {
+      const seen = new IntersectionObserver((entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        seen.disconnect();
+        if (motionAllowed() && !state.override && !raf) sweep(ENTRY_MS);
+      }, { threshold: 0.35 });
+      seen.observe(el.svg);
+    }
+  }
 
-  playhead = startPlayhead({ run: el.run, frame: el.frame, ready: () => true, worstCase, onScroll: setScroll, onRelease: settle });
-
-  const resize = () => { if (render() && playhead) playhead.evaluate(); };
+  const resize = () => { render(); };
   if (typeof ResizeObserver === 'function') new ResizeObserver(resize).observe(el.svg);
   window.addEventListener('resize', resize);
   const onColumns = () => resize();

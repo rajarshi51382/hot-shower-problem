@@ -59,6 +59,12 @@ export const LOCAL_NOTE = "It shows damage in one stretch. Evenly spread damage 
 // Source: Smith 1994, p. 229 (reference 6), except the last sentence, our advice.
 export const SAFETY = "Heat can still be dangerous. Symptoms can worsen quickly and severely with warming. A person may need support to prevent drowning in a hot bath, and one fatal scalding in a hot bath has been reported. Do not use heat to test your symptoms.";
 
+// The summary is all a reader sees while the primer is closed, so it carries the reason to open it.
+export const SUMMARY = `Why can symptoms fade again after cooling down? 60-second primer (${STEPS.length} steps)`;
+const COUNT_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+// Source 23 is the number in docs/references.md and about.html#ref-23.
+export const LEAD = `Heat-related worsening is not usually due to new MS damage [23]. These ${COUNT_WORDS[STEPS.length] ?? STEPS.length} steps show how a stopped signal can start again.`;
+
 // Index of the last stop the signal sets off, or -1 if it never starts.
 export function lastStop(push) {
   if (!push) return -1;
@@ -87,6 +93,19 @@ function el(tag, attrs = {}, ...children) {
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
   node.append(...children);
   return node;
+}
+
+// A sentence with a source number such as "[23]": the bracket becomes a link to that entry in the
+// reference list on the About page.
+function cited(text) {
+  const out = [];
+  let last = 0;
+  for (const m of text.matchAll(/\[(\d+)(?:, \d+)*\]/g)) {
+    out.push(text.slice(last, m.index), el("a", { class: "cite", href: `about.html#ref-${m[1]}` }, m[0]));
+    last = m.index + m[0].length;
+  }
+  out.push(text.slice(last));
+  return out;
 }
 
 function svg(tag, attrs = {}, text) {
@@ -152,7 +171,11 @@ export function mount(element, _store) {
   let timer = null;
 
   const heading = el("h2", { class: "primer-heading" }, "How a nerve signal travels");
-  const count = el("p", { class: "primer-count" });
+  const lead = el("p", { class: "primer-lead" }, ...cited(LEAD));
+  // Progress: one pip per step beside the words (the pips are decoration; the words say it).
+  const pips = STEPS.map(() => el("span", { class: "primer-pip" }));
+  const countText = el("span", {});
+  const count = el("p", { class: "primer-count" }, el("span", { class: "primer-pips", "aria-hidden": "true" }, ...pips), countText);
   const title = el("h3", { class: "primer-title" });
   const body = el("p", { class: "primer-body" });
   const text = el("div", { class: "primer-text", "aria-live": "polite", "aria-atomic": "true" }, count, title, body);
@@ -177,12 +200,19 @@ export function mount(element, _store) {
   const nav = el("div", { class: "primer-row" }, back, replay, next);
 
   const inner = el("div", { class: "primer" },
-    heading, text, el("div", { class: "primer-figure" }, picture, key, note), status, temps, safety, nav);
+    heading, lead, text, el("div", { class: "primer-figure" }, picture, key, note), status, temps, safety, nav);
   // Kept out of the way of the demo: closed until the reader asks for it.
   const root = el("details", { class: "primer-wrap" },
-    el("summary", { class: "primer-summary" }, `New to nerve signals? 60-second primer (${STEPS.length} steps)`), inner);
+    el("summary", { class: "primer-summary" }, SUMMARY), inner);
   // Replay the signal when the primer is opened, so the reader sees it move.
   root.addEventListener("toggle", () => { if (root.open) play(); else clearTimeout(timer); });
+
+  // A link to #primer (the page's "How a signal travels") would land on a closed disclosure: open it.
+  // Focus is not moved. Opening is all this does; the reader can close it again.
+  const openForHash = () => { if (globalThis.location?.hash === "#primer") root.open = true; };
+  const onLinkClick = (e) => { if (e.target?.closest?.('a[href$="#primer"]')) root.open = true; };
+  globalThis.addEventListener?.("hashchange", openForHash);
+  globalThis.document?.addEventListener?.("click", onLinkClick);
 
   function draw(sceneName, reached, done) {
     picture.replaceChildren(drawFiber(sceneName, reached));
@@ -222,7 +252,8 @@ export function mount(element, _store) {
   // Cooler/Warmer would make screen readers read the whole step again.
   function renderStep() {
     const s = STEPS[step];
-    count.textContent = `Step ${step + 1} of ${STEPS.length}`;
+    countText.textContent = `Step ${step + 1} of ${STEPS.length}`;
+    pips.forEach((p, i) => { p.className = `primer-pip${i < step ? " is-done" : ""}${i === step ? " is-now" : ""}`; });
     title.textContent = s.title;
     body.textContent = s.body;
     key.hidden = replay.hidden = !SCENES[s.scene].push;
@@ -257,6 +288,12 @@ export function mount(element, _store) {
 
   // Fill the live regions before they join the page, so loading it announces nothing.
   renderStep();
+  openForHash();
   element.replaceChildren(root);
-  return () => { clearTimeout(timer); root.remove(); };
+  return () => {
+    clearTimeout(timer);
+    globalThis.removeEventListener?.("hashchange", openForHash);
+    globalThis.document?.removeEventListener?.("click", onLinkClick);
+    root.remove();
+  };
 }

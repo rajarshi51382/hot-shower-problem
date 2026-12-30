@@ -3,8 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Hot Shower Problem</title>
-<link rel="icon" href="data:,">
+<title>The Hot Shower Problem: why warmth can bring MS symptoms back</title>
+<meta name="description" content="For many people with MS, getting warm can bring symptoms back for a while. This interactive model of one nerve fiber shows one way that can happen.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The Hot Shower Problem: why warmth can bring MS symptoms back">
+<meta property="og:description" content="For many people with MS, getting warm can bring symptoms back for a while. This interactive model of one nerve fiber shows one way that can happen.">
+<meta name="theme-color" content="#EEF2F1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2313232D'/%3E%3Cpath d='M4 16h24' stroke='%23EEF2F1' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23A62F1F' stroke='%23EEF2F1' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="preload" href="data/failure_map.json" as="fetch" crossorigin>
 <link rel="preload" href="data/traces/index.json" as="fetch" crossorigin>
 <link rel="modulepreload" href="js/main.js">
@@ -39,6 +44,83 @@
     <line x1="0" y1="0" x2="0" y2="4.5" style="stroke:var(--ink)" stroke-width="1.1" opacity=".62"/>
   </pattern>
 </defs></svg>
+<!-- THE OPENING SCROLL STORY (#film). js/scrollstory.js plays it; js/story-timeline.js is its timeline; css/scrollstory.css styles it.
+     With html.is-story the section is a long scroll track and .film-stage stays on screen while the scenes change.
+     Without that class (reduced motion, no JavaScript, print, or the data did not load) the same scenes are plain sections.
+     With html.film-off (the reader skipped it, or the page was opened at a #section) only the "Play the scroll story" button shows.
+     Scenes marked hidden state model results: the script shows them only when the data files support them. -->
+<link rel="stylesheet" href="css/scrollstory.css">
+<script>(function(r){var still=false,off=false;try{still=matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
+try{off=location.hash.length>1||sessionStorage.getItem('film')==='off'}catch(e){}
+if(still){r.classList.add('film-still')}else if(off){r.classList.add('film-off')}else{r.classList.add('is-story');
+setTimeout(function(){if(!r.hasAttribute('data-film'))r.classList.remove('is-story')},6000)}})(document.documentElement)</script>
+<section class="film" id="film" aria-label="The story in eight scenes">
+  <div class="film-stage">
+    <canvas class="film-canvas" aria-hidden="true"></canvas>
+    <div class="film-wash" aria-hidden="true"></div>
+    <p class="film-brand" aria-hidden="true">The Hot Shower Problem</p>
+    <button type="button" class="film-skip">Skip to the model</button>
+    <div class="film-scenes">
+      <article class="film-scene" data-scene="hero">
+        <p class="film-eyebrow">Multiple sclerosis and heat · Interactive model</p>
+        <p class="film-title"><span>The Hot </span><span>Shower </span><span>Problem</span></p>
+        <p class="film-small">For many people with MS, getting warm can bring symptoms back for a while, and cooling down usually eases them <a class="film-cite" href="about.html#ref-1">[1, 2, 23]</a>.</p>
+      </article>
+      <article class="film-scene" data-scene="person">
+        <h2 class="film-line film-line-xl"><span>A hot shower. </span><span class="film-turn">Then the letters blur.</span></h2>
+        <p class="film-small">Maya is a made-up person with MS, and for many people with MS warmth can bring symptoms like this back for a while <a class="film-cite" href="about.html#ref-1">[1, 2, 23]</a>.</p>
+        <p class="film-small film-quiet">She cools down, and her sight clears. Heat-related worsening is not usually due to new MS damage, and it should settle within a few hours of cooling down <a class="film-cite" href="about.html#ref-23">[23]</a>.</p>
+      </article>
+      <article class="film-scene" data-scene="nerve" hidden>
+        <h2 class="film-line">Inside: one nerve fiber, missing some myelin</h2>
+        <p class="film-figure" data-slot="cool"></p>
+        <p class="film-word">the signal arrives</p>
+        <p class="film-small">Myelin is the wrapping that helps signals travel, and at <span data-slot="cool"></span> this model nerve still gets its signal through, with very little to spare.</p>
+      </article>
+      <article class="film-scene" data-scene="damage" hidden>
+        <h2 class="film-line">The damaged stretch</h2>
+        <p class="film-figure" data-slot="loss"></p>
+        <p class="film-word">of the myelin stripped from <span data-slot="where"></span></p>
+        <p class="film-small">In this model nerve, between node <span data-slot="first"></span> and node <span data-slot="last"></span>. Here the signal has the least to spare. At body temperature, in our model, it still gets through.</p>
+      </article>
+      <article class="film-scene" data-scene="degree" hidden>
+        <h2 class="film-line">One degree warmer</h2>
+        <p class="film-figure film-fail" data-slot="warm"></p>
+        <p class="film-word film-fail">the signal stops</p>
+        <p class="film-small">In our model, at <span data-slot="warm"></span> the same nerve with the same damage loses its signal in the damaged stretch. <span data-slot="stop"></span> With our main settings: other plausible settings move the tipping point by several degrees.</p>
+      </article>
+      <article class="film-scene" data-scene="cool" hidden>
+        <h2 class="film-line">One degree cooler</h2>
+        <p class="film-figure" data-slot="cool"></p>
+        <p class="film-word">it comes back</p>
+        <p class="film-small">In our model, cooling the nerve to <span data-slot="cool"></span> lets the signal through again with no new damage, which is a model result, not medical advice. A real body cools slowly, so this takes longer than in the model.</p>
+      </article>
+      <article class="film-scene" data-scene="honesty">
+        <h2 class="film-line">What this model can and cannot tell you</h2>
+        <p class="film-small">It shows how a little heat can stop a signal in one simplified, thick fiber. It cannot predict anyone's safe temperature or response to treatment. It has not been tested on people.</p>
+        <p class="film-checks" data-slot="checks" hidden></p>
+        <p class="film-small film-links"><a href="#evidence">See both failed checks</a> <a href="#sensitivity">How sure are we?</a></p>
+        <p class="film-small film-heed">Heat can still be dangerous. Do not use heat to test your symptoms. <a href="#story" data-film-to=".story-safety">Read the safety note</a></p>
+      </article>
+      <article class="film-scene" data-scene="finale">
+        <h2 class="film-line film-line-xl">Now try it on the model nerve.</h2>
+        <p class="film-small">Set the damage and the temperature yourself, and see when the signal gets through.</p>
+        <p class="film-ending"><a class="film-button film-button-main" href="#controls">Try it yourself</a> <button type="button" class="film-button film-again">Play again</button></p>
+      </article>
+    </div>
+    <div class="film-gauge" aria-hidden="true">
+      <p class="film-gauge-label">Nerve temperature in the model</p>
+      <p class="film-gauge-num" id="film-temp"></p>
+      <div class="film-gauge-track"><i class="film-gauge-fill"></i></div>
+      <p class="film-count" id="film-count"></p>
+    </div>
+    <p class="film-strip"><b>Model output, not a measurement.</b> <span id="film-time" aria-hidden="true"></span></p>
+    <p class="film-cue" aria-hidden="true">Scroll</p>
+    <p class="film-live visually-hidden" id="film-live" aria-live="polite"></p>
+  </div>
+  <p class="film-replay"><button type="button" class="film-play">Play the scroll story</button></p>
+</section>
+<script type="module" src="js/scrollstory.js"></script>
 <!-- THE OPENING SHEET. One hero, two scripts:
      js/story.js fills and runs the demo (.hero-demo: caption, the 37 / 38 °C buttons, the eye chart, the note, the live line);
      js/plate.js draws the figure (#plate-svg) from the stored traces and follows those same two buttons.
@@ -47,8 +129,9 @@
   <div class="frame plate-frame">
     <p id="sample-banner" class="sample-label notice notice-sample" role="status" hidden>Sample data: these numbers are made up and are not model results.</p>
     <div class="plate-inner">
-      <p class="hero-eyebrow">Interactive model · Multiple sclerosis</p>
-      <h1><span>The Hot </span><span>Shower </span><span>Problem</span></h1>
+      <p class="hero-eyebrow">Multiple sclerosis and heat · Interactive model</p>
+      <h1 tabindex="-1"><span>The Hot </span><span>Shower </span><span>Problem</span></h1>
+      <p class="hero-impact">For many people with MS, getting warm can bring symptoms back for a while, and cooling down usually eases them <a href="about.html#ref-1">[1</a>, <a href="about.html#ref-2">2</a>, <a href="about.html#ref-23">23]</a>.</p>
       <div class="plate-body">
         <p class="hero-hook plate-lede">In this model, one degree warmer and a damaged nerve goes silent; one degree cooler and it speaks again.</p>
         <p class="hero-qualifier">With our main settings. Other plausible settings move the tipping point by several degrees: <a href="#sensitivity">How sure are we?</a></p>
@@ -59,7 +142,7 @@
         </figure>
         <div class="hero-fiber">
           <div class="hero-demo">
-            <p class="hero-caption" id="hero-caption">Model nerve: 3 damaged segments, each with part of its myelin peeled back. Try one degree warmer:</p>
+            <p class="hero-caption" id="hero-caption">One model nerve with MS-like damage: 3 segments, each with part of its myelin peeled back. Try one degree warmer:</p>
             <div class="hero-toggle" role="group" aria-labelledby="hero-caption">
               <button type="button" class="story-button hero-temp" data-temp="37" aria-pressed="true" disabled>37&nbsp;°C (body)</button>
               <button type="button" class="story-button hero-temp" data-temp="38" aria-pressed="false" disabled>38&nbsp;°C (1° warmer)</button>
@@ -81,6 +164,7 @@
         <p class="plate-caption" id="plate-caption"></p>
         <p class="page-scope">Educational model of one simplified nerve fiber. It cannot predict anyone's safe temperature or response to treatment.</p>
       </div>
+      <p class="plate-safety">Heat can still be dangerous. Symptoms can worsen quickly and severely with warming. A person may need support to prevent drowning in a hot bath, and one fatal scalding in a hot bath has been reported. Do not use heat to test your symptoms.</p>
       <div class="plate-foot">
         <nav class="page-nav" aria-label="On this page">
           <a href="#story">Story</a>
@@ -96,7 +180,12 @@
   </div>
 </header>
 <!-- END PLATE HERO MOUNT POINT -->
+<script>if(document.documentElement.classList.contains('film-still')){(function(f,h){if(f&&h)h.after(f)})(document.getElementById('film'),document.querySelector('header.hero'))}</script>
 <main>
+  <noscript>
+    <p class="notice">This page needs JavaScript to run the model. The page on <a href="about.html">safety, limits and sources</a> works without it.</p>
+    <p class="story-safety">Heat can still be dangerous. Symptoms can worsen quickly and severely with warming. A person may need support to prevent drowning in a hot bath, and one fatal scalding in a hot bath has been reported. Do not use heat to test your symptoms.</p>
+  </noscript>
   <section id="story" aria-label="Step into the shower"></section>
   <section id="primer" aria-label="How a nerve signal travels"></section>
   <section id="controls" aria-label="Controls" tabindex="-1"></section>
@@ -109,8 +198,10 @@
   <section id="closing" aria-label="One degree" hidden></section>
 </main>
 <footer>
+  <p class="foot-for">Made for people living with MS, and the people who care about them, who want to see why warmth can bring symptoms back.</p>
   <p>Educational model of one simplified nerve fiber. It cannot predict anyone's safe temperature or response to treatment.</p>
-  <p><a href="about.html">About this model: safety, limits, sources and how it was made</a></p>
+  <p class="foot-safety">Do not use heat to test your symptoms.</p>
+  <p class="foot-links"><a href="about.html">Safety, limits, sources and how this model was made</a> <a href="#story">Back to the start of the story</a></p>
 </footer>
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/plate.js"></script>

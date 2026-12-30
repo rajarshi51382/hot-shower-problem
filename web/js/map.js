@@ -4,31 +4,34 @@
 
 import { getJSON } from './data.js';
 import { skeletonHTML } from './motion.js';
+import { iconHTML } from './icons.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MAP_URL = new URL('../data/failure_map.json', import.meta.url);
 const INDEX_URL = new URL('../data/traces/index.json', import.meta.url);
 
-// Plot geometry in viewBox units. The chart is redrawn at its container's width (300 to 600 px),
+// Plot geometry in viewBox units. The chart is redrawn at its container's width (260 to 900 px),
 // so one viewBox unit is about one CSS pixel and its text keeps its real size on a phone and a laptop.
 let W = 360;
 let H = 260;
 function fitTo(width) {
-  W = Math.min(600, Math.max(300, Math.round(width) || 360));
-  H = Math.round(Math.min(340, Math.max(240, W * 0.72)));
-  // Narrow charts split each curve label over two lines ("K⁺ 25%" / "blocked") in a slim gutter;
-  // wider ones keep it on one line in a wider gutter.
-  TWO_LINE = W < NARROW;
-  PAD.right = TWO_LINE ? 62 : 104;
+  // 260, not 300: on a 320 px phone the plot is 288 px wide, and a wider viewBox would shrink its 12 px text.
+  W = Math.min(900, Math.max(260, Math.round(width) || 360));
+  // A full-width drawing (tablet, one column) may be a little taller, but never a screen tall.
+  H = Math.round(Math.min(W > 600 ? 420 : 340, Math.max(240, W * 0.72)));
+  // Narrow charts use short curve labels ("K⁺ 25%", "no block") in a slim gutter, explained by one
+  // line under the plot; wider ones spell the label out in a wider gutter.
+  SHORT = W < NARROW;
+  PAD.right = SHORT ? 52 : 104;
 }
-const NARROW = 500; // below this chart width: two-line curve labels and the short band label
-let TWO_LINE = true;
+const NARROW = 500; // below this chart width: short curve labels and the short band label
+let SHORT = true;
 // The right padding is a gutter for the curve labels ("K⁺ 50% blocked"), so they never sit on a line.
 const PAD = { left: 46, right: 62, top: 20, bottom: 40 };
 // Temperature ticks: 37 and 38 get their own ticks so the gray band's edges are labelled.
 const TEMP_TICKS = [33, 35, 37, 38, 40, 42, 45];
 const LABEL_GAP = 14; // minimum vertical distance between stacked one-line curve labels
-const LINE_H = 13; // line height of a two-line curve label
+const LINE_H = 13; // line height, should a curve label ever need a second line
 const TICK_GAP = 14; // minimum vertical distance between temperature numbers
 const DASHED_OK = 9; // a label may cross thin dashed lines (cost 3 each, its halo keeps it readable), nothing else
 const NORMAL_BAND = [37, 38];
@@ -215,8 +218,8 @@ export function bandRange(map, curve) {
 export function takeaway(map) {
   const k = Math.min(...map.k_block_pct);
   const r = bandRange(map, findCurve(map, 'all', k));
-  if (!r) return 'One degree of warming can decide whether the signal arrives.';
-  return `Near ${Math.round((r.lo + r.hi) / 2)}% damage, one degree decides.`;
+  if (!r) return 'In our model, one degree of warming can decide whether the signal arrives.';
+  return `In our model, near ${Math.round((r.lo + r.hi) / 2)}% damage, one degree decides.`;
 }
 
 /** Text for the dashed gap line: "+0.6 °C" of warming left, or "−0.4 °C" of cooling needed. */
@@ -226,11 +229,15 @@ export function gapLabel(marginC) {
   return d < SMALL ? `${sign}<0.1\u00a0°C` : `${sign}${fmt(d)}\u00a0°C`;
 }
 
-/** Curve label for a potassium-block share: "no K⁺ block" or "K⁺ 25% blocked"; as lines if two. */
-export function curveLabel(k, twoLine = false) {
-  if (!k) return twoLine ? ['no K\u207a', 'block'] : ['no K\u207a block'];
-  return twoLine ? [`K\u207a ${k}%`, 'blocked'] : [`K\u207a ${k}% blocked`];
+/**
+ * Curve label for a potassium-block share: "no K⁺ block" or "K⁺ 25% blocked". Short form for a narrow
+ * chart: "no block" or "K⁺ 25%", one line each (K_NOTE under the plot says what K⁺ stands for).
+ */
+export function curveLabel(k, short = false) {
+  if (!k) return [short ? 'no block' : 'no K\u207a block'];
+  return [short ? `K\u207a ${k}%` : `K\u207a ${k}% blocked`];
 }
+export const K_NOTE = 'K\u207a = share of potassium channels blocked in the model.';
 
 /** Runs of at least `min` adjacent columns with this status: [{ from, to }] as loss-column indexes. */
 export function statusRuns(curve, status, min = 2) {
@@ -349,15 +356,14 @@ export function stackLabels(ys, gap, lo, hi) {
  */
 function placeCurveLabels(layer, labels) {
   if (!labels.length) return;
-  const extra = TWO_LINE ? LINE_H : 0; // height of the second line
-  const ys = stackLabels(labels.map(l => l.y + 4), LABEL_GAP + extra, PAD.top + 9, H - PAD.bottom - 2 - extra);
+  const ys = stackLabels(labels.map(l => l.y + 4), LABEL_GAP, PAD.top + 9, H - PAD.bottom - 2);
   const gx = W - PAD.right;
   labels.forEach((l, i) => {
     if (l.x < gx - 1 || Math.abs(ys[i] - 4 - l.y) > 2) {
       el('line', { class: 'map-label-leader', x1: l.x, y1: l.y, x2: gx + 3, y2: ys[i] - 4 }, layer);
     }
     const t = el('text', { class: l.cls, x: gx + 4, y: ys[i] }, layer);
-    const lines = curveLabel(l.k, TWO_LINE);
+    const lines = curveLabel(l.k, SHORT);
     // A space ends every line but the last, so the label's text reads as words, not "K⁺ 25%blocked".
     lines.forEach((line, j) => {
       const ts = el('tspan', { x: gx + 4, dy: j ? LINE_H : 0 }, t);
@@ -744,33 +750,69 @@ function setSpot(node, sp) {
 // ---------- component ----------
 
 export const MAP_LOADING_TEXT = 'Drawing the failure map…';
-export const MAP_ERROR_TEXT = 'We couldn\u2019t load the failure map. Try refreshing the page. If that doesn\u2019t help, check your connection.';
+export const MAP_ERROR_TEXT = 'We couldn\u2019t load the failure map. Try again. If that doesn\u2019t help, check your connection.';
+// Why this section matters to a person, before any instruction. No number about people, so no citation.
+export const MAP_IMPACT_TEXT = 'Symptoms can come and go with warmth because a damaged nerve can sit very close to its limit. This map shows how close, in our model.';
 
+/**
+ * Mounts the map. If the data will not load, the section keeps its heading and lead, says so in an
+ * alert and offers "Try again", which fetches again and rebuilds the section.
+ */
 export async function mount(element, store) {
+  let live = true, cleanup = () => {};
+  const start = async () => {
+    const stop = await build(element, store, async () => {
+      if (!live) return;
+      await start();
+      // The pressed button is gone: put keyboard focus on the section's heading, not back at the page top.
+      const h = element.querySelector('.map-title');
+      if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+    });
+    if (live) cleanup = stop; else stop();
+  };
+  await start();
+  return () => { live = false; cleanup(); };
+}
+
+async function build(element, store, retry) {
   element.classList.add('failure-map');
   element.innerHTML = `
     <h2 class="map-title">When does the damaged nerve fail?</h2>
-    <p class="map-takeaway" hidden></p>
-    <p class="map-sample" hidden>Sample data: these numbers are made up for testing, not model results.</p>
-    <p class="map-hint">Tap or drag on the map to move the model nerve. The gray band is one degree of warming, from 37 to 38\u00a0°C.</p>
-    <details class="map-howto">
-      <summary>How to read this map</summary>
-      <ul>
-        <li>Across: how much myelin is stripped from each of three neighboring damaged segments of the nerve. Up: temperature.</li>
-        <li>Above the line (shaded red) the signal fails; below it the signal arrives.</li>
-        <li>The bold red line is the failure line for the potassium setting chosen on the slider.</li>
-        <li>Dashed lines: the failure line for the other potassium (K\u207a) settings. Blocking some K\u207a channels lets the nerve get warmer before it fails.</li>
-        <li>A row of ^ marks along the top edge means the signal still arrives at 45 °C, the hottest temperature tested, so that nerve has no failure temperature on this map. A v mark along the bottom edge means it fails even at 33 °C, the coolest tested.</li>
-        <li>On a touchscreen, drag sideways to change the damage; a vertical swipe scrolls the page.</li>
-        <li>Keyboard: focus the map, then use left and right arrows for damage, up and down arrows for temperature (one tested step), Page Up and Page Down for 1 °C, Home and End for the least and most damage.</li>
-      </ul>
-    </details>
-    <p class="map-block-note">Block lines use our main settings; see <a href="#sensitivity">How sure are we?</a></p>
-    <div class="map-plot"></div>
-    <p class="map-status" id="map-status" aria-live="off" aria-atomic="true"></p>
-    <p class="map-sr" id="map-keys">Left and right arrow keys change myelin stripped. Up and down arrow keys change temperature by one tested step. Page Up and Page Down change it by 1 degree. Home and End jump to the least and most damage. The sliders do the same.</p>
-    <p class="map-caveat">The exact temperature is not a prediction: other plausible settings move it by several degrees (see <a href="#sensitivity">How sure are we?</a>).</p>
-    <p class="map-return-note" hidden>Small rings above the line mark settings where the model lets the signal through again after it first failed.</p>`;
+    <div class="map-cols">
+      <div class="map-lead">
+        <p class="map-impact"></p>
+        <p class="map-takeaway" hidden></p>
+        <p class="map-sample" hidden>Sample data: these numbers are made up for testing, not model results.</p>
+        <p class="map-caveat">These temperatures belong to one simulated fiber. They are not thresholds for a person. The exact temperature is not a prediction: other plausible settings move it by several degrees (see <a href="#sensitivity">How sure are we?</a>).</p>
+        <div class="map-how">
+          <p class="map-hint">Tap or drag on the map to move the model nerve. The gray band is one degree of warming, from 37 to 38\u00a0°C.</p>
+          <details class="map-howto">
+            <summary>How to read this map</summary>
+            <ul>
+              <li>Across: how much myelin is stripped from each of three neighboring damaged segments of the nerve. Up: temperature.</li>
+              <li>Above the line (shaded red) the signal fails; below it the signal arrives.</li>
+              <li>The bold red line is the failure line for the potassium setting chosen on the slider.</li>
+              <li>Dashed lines: the failure line for the other potassium (K\u207a) settings. In this model, blocking some K\u207a channels lets the nerve get warmer before it fails.</li>
+              <li>A row of ^ marks along the top edge means the signal still arrives at 45 °C, the hottest temperature tested, so that nerve has no failure temperature on this map. A v mark along the bottom edge means it fails even at 33 °C, the coolest tested.</li>
+              <li>On a touchscreen, drag sideways to change the damage; a vertical swipe scrolls the page.</li>
+              <li>Keyboard: focus the map, then use left and right arrows for damage, up and down arrows for temperature (one tested step), Page Up and Page Down for 1 °C, Home and End for the least and most damage.</li>
+            </ul>
+          </details>
+        </div>
+      </div>
+      <div class="map-figure">
+        <p class="map-fig-label">Failure map \u00b7 model output, not a measurement</p>
+        <div class="map-plot"></div>
+        <p class="map-k-note" hidden></p>
+        <p class="map-status" id="map-status" aria-live="off" aria-atomic="true"></p>
+        <p class="map-sr" id="map-keys">Left and right arrow keys change myelin stripped. Up and down arrow keys change temperature by one tested step. Page Up and Page Down change it by 1 degree. Home and End jump to the least and most damage. The sliders do the same.</p>
+        <p class="map-block-note">Block lines use our main settings; see <a href="#sensitivity">How sure are we?</a></p>
+        <p class="map-return-note" hidden>Small rings above the line mark settings where the model lets the signal through again after it first failed.</p>
+      </div>
+    </div>
+    <p class="map-next-row"><a class="map-next" href="#challenges">Next: predict, then test${iconHTML('arrow-down')}</a></p>`;
+  element.querySelector('.map-impact').textContent = MAP_IMPACT_TEXT;
+  element.querySelector('.map-k-note').textContent = K_NOTE;
   const plot = element.querySelector('.map-plot');
   const statusEl = element.querySelector('.map-status');
   plot.innerHTML = skeletonHTML('map', MAP_LOADING_TEXT);
@@ -782,9 +824,16 @@ export async function mount(element, store) {
       getJSON(INDEX_URL),
     ]);
   } catch (err) {
-    plot.replaceChildren();
-    statusEl.textContent = MAP_ERROR_TEXT;
     console.error('map.js: data load failed', err);
+    // Nothing to read the instructions against: keep the heading and the lead, say what failed, offer a retry.
+    element.innerHTML = `
+      <h2 class="map-title">When does the damaged nerve fail?</h2>
+      <p class="map-impact"></p>
+      <p class="map-error" role="alert"></p>
+      <button type="button" class="map-retry">Try again</button>`;
+    element.querySelector('.map-impact').textContent = MAP_IMPACT_TEXT;
+    element.querySelector('.map-error').textContent = MAP_ERROR_TEXT;
+    element.querySelector('.map-retry').addEventListener('click', retry, { once: true });
     return () => {};
   }
   plot.replaceChildren();
@@ -809,7 +858,9 @@ export async function mount(element, store) {
   svg.addEventListener('focus', () => statusEl.setAttribute('aria-live', 'polite'));
   svg.addEventListener('blur', () => statusEl.setAttribute('aria-live', 'off'));
   let layer, s;
-  const build = () => {
+  const kNote = element.querySelector('.map-k-note');
+  const draw = () => {
+    kNote.hidden = !SHORT; // the short labels need their key; the long ones say it themselves
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.replaceChildren();
     drawStatic(svg, map);
@@ -817,7 +868,7 @@ export async function mount(element, store) {
     svg.querySelector('.map-axes').setAttribute('aria-hidden', 'true');
     s = scales(map);
   };
-  build();
+  draw();
   const toPlot = evt => {
     const pt = svg.createSVGPoint();
     pt.x = evt.clientX; pt.y = evt.clientY;
@@ -886,7 +937,7 @@ export async function mount(element, store) {
   const resize = new ResizeObserver(() => {
     const before = W;
     fitTo(plot.clientWidth);
-    if (W !== before) { build(); render(); }
+    if (W !== before) { draw(); render(); }
   });
   resize.observe(plot);
   const unsubscribe = store.subscribe(render);

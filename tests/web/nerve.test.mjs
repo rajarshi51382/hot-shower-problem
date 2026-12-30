@@ -496,3 +496,83 @@ test('one real case, worked by hand: 13% stripped at 37 °C', async () => {
   assert.ok(end / base > 2 && end / base < 5, `ratio ${end / base}`);
   assert.match(slowingText(slowingParts(file, run, new Set(file.damaged_nodes)), base), /^End to end in \d\.\d\d\u00a0ms, about \d(\.\d)? times as long/);
 });
+
+// ---------- impact first: the takeaway sits under the outcome, above the drawing ----------
+test('stoppedText says where a failing signal gave out, from last_node and the stored voltages', async () => {
+  const { stoppedText } = await import('../../web/js/nerve.js');
+  const mvText = (v) => { const mv = Math.round(v); return `${mv < 0 ? '−' : '+'}${Math.abs(mv)}\u00a0mV`; };
+  let checked = 0;
+  for (const { loss, run } of ALL_RUNS) {
+    const file = traceAt(loss);
+    if (run.arrives) { assert.equal(stoppedText(file, run), ''); continue; }
+    const text = stoppedText(file, run);
+    const i = file.nodes.indexOf(run.last_node);
+    assert.ok(text.startsWith('In this model nerve, '), text); // a model result, said so
+    assert.doesNotMatch(text, /NaN|undefined|Infinity|null/);
+    if (i >= 0 && i < file.nodes.length - 1) {
+      const here = Math.max(...run.v_mv[i]), next = Math.max(...run.v_mv[i + 1]);
+      assert.equal(text, `In this model nerve, node\u00a0${file.nodes[i]} peaked at ${mvText(here)}. The next node, node\u00a0${file.nodes[i + 1]}, `
+        + `reached ${next < here ? 'only ' : ''}${mvText(next)}, and the signal went no further.`);
+    }
+    checked++;
+  }
+  if (FAILING) assert.ok(checked > 0);
+  // Made-up runs for the two edges: never started, and stopped at the last node.
+  const file = { nodes: [1, 2, 3] };
+  const v = [[-70, -60], [-70, -65], [-70, -68]];
+  assert.equal(stoppedText(file, { arrives: false, last_node: 0, v_mv: v }), 'In this model nerve, node\u00a01 reached only −60\u00a0mV, and the signal did not start.');
+  assert.equal(stoppedText(file, { arrives: false, last_node: 3, v_mv: v }), 'In this model nerve, node\u00a03 peaked at −68\u00a0mV, and the signal went no further.');
+});
+
+test('the takeaway is inside the result block, above the drawing, in both outcomes', { skip }, async () => {
+  const { stoppedText, slowingParts } = await import('../../web/js/nerve.js');
+  const order = `(() => { const r = document.querySelector('.nv-result'), s = document.querySelector('.nv-slow'), f = document.querySelector('.nv-figure');
+    return r.contains(s) && !!(s.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) && !s.hidden; })()`;
+  const slow = () => ev('document.querySelector(".nv-slow").textContent');
+  if (FAILING) {
+    await open('plain', { loss: FAILING.loss, temp: FAILING.temp });
+    await until(settled, 'failing result');
+    assert.equal(await slow(), stoppedText(traceAt(FAILING.loss), FAILING.run));
+    assert.ok(await ev(order), 'failing: takeaway under the outcome, before the figure');
+  }
+  const arriving = ALL_RUNS.find((x) => x.run.arrives && x.loss > 0 && slowingParts(traceAt(x.loss), x.run, new Set(traceAt(x.loss).damaged_nodes)));
+  if (arriving) {
+    await open('plain', { loss: arriving.loss, temp: arriving.temp });
+    await until(`${settled} && document.querySelector('.nv-slow').textContent.startsWith('End to end in')`, 'arriving takeaway');
+    assert.ok(await ev(order), 'arriving: takeaway under the outcome, before the figure');
+    assert.match(await slow(), /in this model/);
+  }
+  assert.deepEqual(exceptions, []);
+});
+
+test('heading, model label, table header and the way on to the map', { skip }, async () => {
+  await open('plain');
+  await until(settled, 'result');
+  assert.equal(await ev('document.querySelector("#nerve h2").textContent'), 'Does this nerve deliver its signal?');
+  assert.equal(await ev('document.querySelector(".nv-kicker").textContent'), 'Model output, not a measurement');
+  assert.deepEqual(await ev('[...document.querySelectorAll(".nv-details thead th")].map((t) => t.textContent)'),
+    ['Node', 'Damaged', 'Highest voltage', 'Reached at (ms)']);
+  // The last thing in the section that takes space is the link to the next part; it is a real link, 44 px tall or more.
+  const next = await ev(`(() => { const a = document.querySelector('.nv-next'); const kids = [...document.querySelector('.nv').children].filter((k) => !k.hidden && getComputedStyle(k).position !== 'fixed' && k.offsetHeight > 0);
+    return { href: a.getAttribute('href'), text: a.textContent, last: kids.at(-1).contains(a), h: a.offsetHeight, tab: a.tabIndex }; })()`);
+  assert.deepEqual({ href: next.href, text: next.text, last: next.last, tab: next.tab }, { href: '#map', text: 'Next: when does this nerve fail?', last: true, tab: 0 });
+  assert.ok(next.h >= 44, `next link is ${next.h}px tall`);
+  // Still there when the data fails: the reader is never left at a dead end.
+  await open(`missing.any.${Date.now()}x`);
+  await until(showsError, 'the error');
+  assert.equal(await ev('document.querySelector(".nv-next").offsetHeight >= 44'), true);
+});
+
+test('the result block keeps its height while the next signal travels', { skip }, async () => {
+  await open('plain', { reduced: false });
+  await until(settled, 'first result', 9000);
+  const h = await ev('document.querySelector(".nv-result").offsetHeight');
+  const t = tempsOf(START).find((x) => Math.abs(x - START_TEMP) > 1e-9);
+  await ev(`store.set({ tempC: ${t} })`);
+  await until(`document.querySelector('.nv-outcome').textContent === 'Signal travelling…'`, 'the signal to set off', 9000);
+  assert.equal(await ev('document.querySelector(".nv-result").style.minHeight'), `${h}px`);
+  assert.ok(await ev('document.querySelector(".nv-result").offsetHeight') >= h, 'no shorter while travelling');
+  assert.equal(await ev('document.querySelector(".nv-slow").hidden'), true, 'no stale takeaway while travelling');
+  await until(settled, 'second result', 9000);
+  assert.equal(await ev('document.querySelector(".nv-result").style.minHeight'), '', 'released with the result');
+});

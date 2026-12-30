@@ -24,7 +24,7 @@
   --muted: var(--ink-2); --line: var(--grid); --hairline: var(--hair);
   --shadow-1: none; --shadow-2: none; --radius: 0; --radius-s: var(--r-1);
   --font-display: var(--din); --font-body: var(--text); --font-num: var(--din); --ease: var(--ease-settle);
-  --fs-s: .8125rem; --fs-m: .9375rem; --fs-l: 1.125rem;
+  --fs-s: var(--fs-note); --fs-m: var(--fs-small); --fs-l: 1.125rem;   /* fewer adjacent sizes: 14, 15, 17, 18 */
 
   /* Type: two voices. DIN is the lettering of technical drawings; the text face disappears. */
   --din: Bahnschrift, "DIN Alternate", "DIN Condensed", "Roboto Condensed", "Arial Narrow", sans-serif-condensed, system-ui, sans-serif;
@@ -72,7 +72,7 @@ body {
   font: var(--fs-body)/1.6 var(--text); overflow-x: clip;
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 }
-h1, h2, h3 { color: var(--ink); line-height: 1.2; }
+h1, h2, h3 { color: var(--ink); line-height: 1.2; text-wrap: balance; }
 h3 { font-size: var(--fs-h3); }
 a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: .2em; }
 a:hover { text-decoration-thickness: 2px; }

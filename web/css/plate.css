@@ -109,6 +109,16 @@
 /* Failing: red, and always in words too (the sentence, the cross, flat rows). */
 .plate-readout.is-fail :is(.plate-temp-num, .plate-temp-unit, .plate-outcome) { color: var(--red); }
 
+/* ---------- The person first, and the safety statement: plain text in the page, never inside a scroll effect ---------- */
+.hero-impact { margin: clamp(.6rem, 1.6vh, 1rem) 0 0; max-width: 46rem; font-size: var(--fs-lede); font-weight: 600; line-height: 1.35; color: var(--ink); }
+.hero-impact a { font-weight: 700; }
+.plate-safety {
+  margin: .9rem 0 0; max-width: none; padding: var(--sp-3) var(--sp-4); border: var(--rule-w) solid var(--ink);
+  background: var(--red-tint); color: var(--ink); font-size: var(--fs-small); line-height: 1.5;
+}
+.plate-run :is(.hero-impact a):focus-visible { outline: var(--focus); outline-offset: 3px; }
+.plate-run h1:focus { outline: none; }
+
 /* ---------- Foot: page nav and the release-check count ---------- */
 .plate-foot {
   display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: .5rem 2.5rem; align-items: baseline;

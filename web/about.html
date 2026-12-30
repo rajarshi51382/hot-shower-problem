@@ -3,8 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>About, safety and references · The Hot Shower Problem</title>
-<link rel="icon" href="data:,">
+<title>Safety, limits and sources · The Hot Shower Problem</title>
+<meta name="description" content="What this model of MS heat sensitivity can and cannot tell you: safety, limits, sources and how it was made.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Safety, limits and sources · The Hot Shower Problem">
+<meta property="og:description" content="What this model of MS heat sensitivity can and cannot tell you: safety, limits, sources and how it was made.">
+<meta name="theme-color" content="#EEF2F1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2313232D'/%3E%3Cpath d='M4 16h24' stroke='%23EEF2F1' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23A62F1F' stroke='%23EEF2F1' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/base.css">
 <style>
   /* Page-local styles. This page loads css/base.css only: same sheet, same tokens, no hero, no motion. */
@@ -16,15 +21,28 @@
     margin: var(--sp-4) 0 var(--sp-4); font-family: var(--din); font-stretch: 75%; font-weight: 700;
     font-size: clamp(2.5rem, 6vw, 4.5rem); line-height: .9; text-transform: uppercase; overflow-wrap: break-word;
   }
-  .about header p { font-size: var(--fs-lede); line-height: 1.45; }
+  .about .eyebrow { margin: var(--sp-5) 0 0; font: 600 var(--fs-note)/1.3 var(--din); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+  .about .eyebrow + h1 { margin-top: var(--sp-2); }
+  .about header .lead { margin: 0 0 var(--sp-3); font-size: var(--fs-lede); font-weight: 600; line-height: 1.4; text-wrap: pretty; }
+  .about header .what { margin: 0; color: var(--ink-2); }
+  /* Contents: four plain links under an ink rule, each a 44px target. */
+  .about .toc { margin-top: var(--sp-5); border-top: var(--rule-w) solid var(--ink); border-bottom: 1px solid var(--grid); }
+  .about .toc ol { display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); margin: 0; padding: 0; list-style: none; counter-reset: toc; }
+  .about .toc a { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--fs-small); font-weight: 600; }
+  .about .toc li { counter-increment: toc; display: flex; align-items: center; gap: .45em; }
+  .about .toc li::before { content: counter(toc); font-family: var(--din); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+  .about main > section:first-child { margin-top: var(--sp-6); border-top: 0; padding-top: 0; }
+  .about .section-lead { margin: 0; font-weight: 600; }
+  .about h2 { text-wrap: balance; }
+  .about :is(h2, section):focus { outline: none; }
+  /* In-text source numbers and the links in the list: taller targets without moving the text. */
+  .about :is(section p, ol.limits) a { display: inline-block; padding: 11px 5px; margin: -11px -5px; }
+  .about ol.refs a { display: inline-block; padding-block: 12px; margin-block: -6px; }
   .about main > section { margin-top: var(--sp-8); padding-top: var(--sp-4); border-top: var(--rule-w) solid var(--ink); scroll-margin-top: var(--sp-4); }
   .about h2 {
     margin: 0 0 var(--sp-3); font-family: var(--din); font-stretch: 78%; font-weight: 700;
     font-size: var(--fs-h2); line-height: .95; letter-spacing: -.008em; text-transform: uppercase;
   }
-  /* Draft wording: dashed red, in words (base.css .sample-label). */
-  .about .sample-label { display: block; margin: var(--sp-2) 0 var(--sp-4); }
-  .about .placeholder { border: 1.5px dashed var(--red); background: var(--red-tint); color: var(--red); padding: 0 .25rem; font-weight: 600; }
   /* The safety box: a full plate, no left stripe. */
   .about .warning { max-width: none; margin: var(--sp-5) 0 0; padding: var(--sp-3) var(--sp-4); border: var(--rule-w) solid var(--ink); background: var(--red-tint); color: var(--ink); }
   /* Limits and references: plain numbered lists, a hairline between items. */
@@ -44,11 +62,22 @@
 </style>
 </head>
 <body>
+<a class="skip-link" href="#safety">Skip to safety</a>
 <div class="about">
 <header>
   <a class="back" href="index.html">← Back to the simulation</a>
+  <p class="eyebrow">Multiple sclerosis and heat · The Hot Shower Problem</p>
   <h1>About this model</h1>
-  <p>The Hot Shower Problem is an educational simulation of one simplified nerve fiber. It shows how losing myelin can leave a nerve so close to failing that a little warmth stops its signal.</p>
+  <p class="lead">If heat brings your MS symptoms back, this page says what our model can and cannot tell you, starting with safety.</p>
+  <p class="what">The Hot Shower Problem is an educational simulation of one simplified nerve fiber. It shows how losing myelin can leave a nerve so close to failing that a little warmth can stop its signal.</p>
+  <nav class="toc" aria-label="On this page">
+    <ol>
+      <li><a href="#safety">Safety</a></li>
+      <li><a href="#limits">Limits</a></li>
+      <li><a href="#ai">Use of AI</a></li>
+      <li><a href="#references">References</a></li>
+    </ol>
+  </nav>
 </header>
 
 <main>
@@ -60,7 +89,9 @@
 
   <section id="limits" aria-labelledby="limits-title">
     <h2 id="limits-title">Limits</h2>
+    <p class="section-lead">Read these before trusting any number on the site.</p>
     <ol class="limits">
+      <li>Failure temperatures are model results, not measurements from people.</li>
       <li>This is one simulated fiber. A real nerve contains many, with different sizes and damage.</li>
       <li>The model leaves out inflammation and repeated signals.</li>
       <li>Some inputs come from animal experiments, and some are uncertain.</li>
@@ -70,7 +101,6 @@
       <li>The healthy model fiber conducts at 57.7 m/s at 37 °C, 16% below the published range for a fiber of this size (69 to 85.5 m/s). We report this check as failed rather than tune the model to pass it.</li>
       <li>The exact failure temperature is uncertain. One choice about how potassium channels open moves it from 38.2 °C to 34.7 °C for the same nerve with 12% myelin loss. In every version we tested, more myelin loss still meant failure at a lower temperature. Trust the pattern more than the number.</li>
       <li>The benefit of blocking potassium channels is less certain. It shrinks, and in some cases nearly disappears, under some assumptions about the nodes.</li>
-      <li>Failure temperatures are model results, not measurements from people.</li>
     </ol>
   </section>
 
@@ -81,7 +111,7 @@
 
   <section id="references" aria-labelledby="refs-title">
     <h2 id="refs-title">References</h2>
-    <p>References 1 to 18 are the list in the project proposal; 19 to 26 were added while checking the model.</p>
+    <p>Every claim about people on this site points to a numbered source below. References 1 to 18 are the list in the project proposal; 19 to 28 were added while checking the model.</p>
     <ol class="refs">
       <li id="ref-1">Davis SL, Jay O, Wilson TE. Thermoregulatory dysfunction in multiple sclerosis. <i>Handb Clin Neurol</i> 2018;157:701–714. <a href="https://doi.org/10.1016/B978-0-444-64074-1.00042-2">doi:10.1016/B978-0-444-64074-1.00042-2</a></li>
       <li id="ref-2">Christogianni A, et al. Temperature sensitivity in multiple sclerosis: an overview of its impact on sensory and cognitive symptoms. <i>Temperature</i> 2018;5:208–223. <a href="https://doi.org/10.1080/23328940.2018.1475831">doi:10.1080/23328940.2018.1475831</a></li>
