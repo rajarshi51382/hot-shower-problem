@@ -1,4 +1,4 @@
-// T8 — Failure map with "you are here" point.
+// T8 — Failure map with a "model nerve" point.
 // Site contract: export mount(element, store). Reads web/data/failure_map.json
 // and web/data/traces/index.json. State: { lossPct, tempC, kBlockPct, mechanism }.
 
@@ -16,12 +16,19 @@ let H = 260;
 function fitTo(width) {
   W = Math.min(600, Math.max(300, Math.round(width) || 360));
   H = Math.round(Math.min(340, Math.max(240, W * 0.72)));
+  // Narrow charts split each curve label over two lines ("K⁺ 25%" / "blocked") in a slim gutter;
+  // wider ones keep it on one line in a wider gutter.
+  TWO_LINE = W < NARROW;
+  PAD.right = TWO_LINE ? 62 : 104;
 }
-// The right padding is a gutter for the curve labels ("50% block"), so they never sit on a line.
-const PAD = { left: 46, right: 66, top: 20, bottom: 40 };
+const NARROW = 500; // below this chart width: two-line curve labels and the short band label
+let TWO_LINE = true;
+// The right padding is a gutter for the curve labels ("K⁺ 50% blocked"), so they never sit on a line.
+const PAD = { left: 46, right: 62, top: 20, bottom: 40 };
 // Temperature ticks: 37 and 38 get their own ticks so the gray band's edges are labelled.
 const TEMP_TICKS = [33, 35, 37, 38, 40, 42, 45];
-const LABEL_GAP = 14; // minimum vertical distance between stacked curve labels
+const LABEL_GAP = 14; // minimum vertical distance between stacked one-line curve labels
+const LINE_H = 13; // line height of a two-line curve label
 const TICK_GAP = 14; // minimum vertical distance between temperature numbers
 const DASHED_OK = 9; // a label may cross thin dashed lines (cost 3 each, its halo keeps it readable), nothing else
 const NORMAL_BAND = [37, 38];
@@ -207,6 +214,30 @@ export function gapLabel(marginC) {
   return d < SMALL ? `${sign}<0.1\u00a0°C` : `${sign}${fmt(d)}\u00a0°C`;
 }
 
+/** Curve label for a potassium-block share: "no K⁺ block" or "K⁺ 25% blocked"; as lines if two. */
+export function curveLabel(k, twoLine = false) {
+  if (!k) return twoLine ? ['no K\u207a', 'block'] : ['no K\u207a block'];
+  return twoLine ? [`K\u207a ${k}%`, 'blocked'] : [`K\u207a ${k}% blocked`];
+}
+
+/** Runs of at least `min` adjacent columns with this status: [{ from, to }] as loss-column indexes. */
+export function statusRuns(curve, status, min = 2) {
+  const runs = [];
+  let from = -1;
+  curve.status.forEach((st, i) => {
+    if (st === status && from < 0) from = i;
+    if (st !== status && from >= 0) { if (i - from >= min) runs.push({ from, to: i - 1 }); from = -1; }
+  });
+  if (from >= 0 && curve.status.length - from >= min) runs.push({ from, to: curve.status.length - 1 });
+  return runs;
+}
+
+/** Words under a run of edge marks, from the tested range: "Arrives even at 45 °C" / "Fails even at 33 °C". */
+export function edgeRunText(status, meta) {
+  return status === 'conducts_to_max' ? `Arrives even at ${round1(meta.t_max_c)}\u00a0°C`
+    : `Fails even at ${round1(meta.t_min_c)}\u00a0°C`;
+}
+
 // ---------- drawing ----------
 
 function el(name, attrs = {}, parent) {
@@ -276,7 +307,7 @@ function drawStatic(svg, map) {
   }
   if (b1 - b0 >= 0.5) {
     const bl = el('text', { class: 'map-band-label', x: PAD.left + 5, y: (s.py(b0) + s.py(b1)) / 2 + 3.5 }, g);
-    bl.textContent = '1\u00a0°C of warming';
+    bl.textContent = W < NARROW ? '+1\u00a0°C' : '1\u00a0°C of warming';
   }
   el('rect', { class: 'map-frame', x: PAD.left, y: PAD.top, width: W - PAD.left - PAD.right, height: H - PAD.top - PAD.bottom }, g);
   const xl = el('text', { class: 'map-axis-label', x: (PAD.left + W - PAD.right) / 2, y: H - 6, 'text-anchor': 'middle' }, g);
@@ -306,14 +337,20 @@ export function stackLabels(ys, gap, lo, hi) {
  */
 function placeCurveLabels(layer, labels) {
   if (!labels.length) return;
-  const ys = stackLabels(labels.map(l => l.y + 3.5), LABEL_GAP, PAD.top + 8, H - PAD.bottom - 2);
+  const extra = TWO_LINE ? LINE_H : 0; // height of the second line
+  const ys = stackLabels(labels.map(l => l.y + 4), LABEL_GAP + extra, PAD.top + 9, H - PAD.bottom - 2 - extra);
   const gx = W - PAD.right;
   labels.forEach((l, i) => {
-    if (l.x < gx - 1 || Math.abs(ys[i] - 3.5 - l.y) > 2) {
-      el('line', { class: 'map-label-leader', x1: l.x, y1: l.y, x2: gx + 3, y2: ys[i] - 3.5 }, layer);
+    if (l.x < gx - 1 || Math.abs(ys[i] - 4 - l.y) > 2) {
+      el('line', { class: 'map-label-leader', x1: l.x, y1: l.y, x2: gx + 3, y2: ys[i] - 4 }, layer);
     }
     const t = el('text', { class: l.cls, x: gx + 4, y: ys[i] }, layer);
-    t.textContent = l.text;
+    const lines = curveLabel(l.k, TWO_LINE);
+    // A space ends every line but the last, so the label's text reads as words, not "K⁺ 25%blocked".
+    lines.forEach((line, j) => {
+      const ts = el('tspan', { x: gx + 4, dy: j ? LINE_H : 0 }, t);
+      ts.textContent = j < lines.length - 1 ? `${line} ` : line;
+    });
   });
 }
 
@@ -331,7 +368,7 @@ function drawOtherBlocks(layer, map, state, s, labels) {
       if (c.status[i] === 'ok' && t != null) { seg.push(`${s.px(v)},${s.py(t)}`); last = { x: s.px(v), y: s.py(t) }; } else flush();
     });
     flush();
-    if (last) labels.push({ ...last, cls: 'map-other-label', text: `${k}% block` });
+    if (last) labels.push({ ...last, cls: 'map-other-label', k });
   }
 }
 
@@ -369,7 +406,7 @@ function drawDynamic(layer, map, curve, state, o) {
     else flush();
   });
   flush();
-  if (end) labels.push({ ...end, cls: 'map-curve-label', text: `${state.kBlockPct}% block` });
+  if (end) labels.push({ ...end, cls: 'map-curve-label', k: state.kBlockPct });
   placeCurveLabels(layer, labels);
   // edge arrows (chevrons): no exact failure temperature inside the tested range
   map.loss_pct.forEach((v, i) => {
@@ -393,7 +430,7 @@ function drawDynamic(layer, map, curve, state, o) {
       });
     });
   }
-  // you-are-here point (clamped into the plot, though snapped values are always in range)
+  // model-nerve point (clamped into the plot, though snapped values are always in range)
   const t = Math.min(s.t1, Math.max(s.t0, state.tempC));
   const cx = s.px(state.lossPct), cy = s.py(t);
   const arriving = !!(o && o.arrives);
@@ -428,9 +465,10 @@ function drawDynamic(layer, map, curve, state, o) {
   if (margin) obstacles.segs.push({ x0: cx, y0: margin.y1, x1: cx, y1: margin.y2, w: 20 });
   if (bracket) obstacles.boxes.push({ x0: bracket.xa - 1, y0: bracket.ym - 5, x1: bracket.xb + 1, y1: bracket.ym + 1, w: 20, bracket: true });
 
-  // "You are here": arrives -> below-left, in the open "arrives" space; fails -> above-right.
+  // "Model nerve": arrives -> below-left, in the open "arrives" space; fails -> above-right.
+  // (Not a second-person label: readers with MS could take the point for their own limit.)
   const you = el('text', { class: 'map-you-label' }, g);
-  you.textContent = 'You are here';
+  you.textContent = 'Model nerve';
   const ywid = textWidth(you, 75);
   const flip = cx + 10 + ywid > bounds.x1; // would run into the gutter labels: anchor at its end
   const spot = (dx, dy) => ({ x: cx + dx, y: cy + dy, a: dx < 0 ? 'end' : dx > 0 ? 'start' : 'middle' });
@@ -441,6 +479,38 @@ function drawDynamic(layer, map, curve, state, o) {
   youSpots.push(spot(-12, 4), spot(12, 4));
   if (flip) youSpots = youSpots.filter(p => p.a !== 'start');
   place(you, youSpots, obstacles, bounds, 12);
+
+  // Words under each run of two or more edge marks, so the ^ and v rows do not look like stray marks.
+  // Hidden from screen readers like the rest of the drawing: the status sentence says the same.
+  for (const st of ['conducts_to_max', 'fails_at_min']) {
+    const top = st === 'conducts_to_max';
+    for (const run of statusRuns(curve, st)) {
+      const xa = s.px(map.loss_pct[run.from]), xb = s.px(map.loss_pct[run.to]);
+      const t = el('text', { class: 'map-edge-label', 'aria-hidden': 'true' }, layer);
+      const text = edgeRunText(st, map.meta);
+      const cut = text.lastIndexOf(' at ');
+      const one = [text], two = [`${text.slice(0, cut)} `, text.slice(cut + 1)];
+      const x0 = Math.max(xa - 3, bounds.x0 + 2), x1 = Math.min(xb + 3, bounds.x1 - 2);
+      const spots = [];
+      for (const lines of [one, two]) {
+        const up = (lines.length - 1) * 12; // a two-line label above the bottom marks starts one line higher
+        const ys = top ? [PAD.top + 19, PAD.top + 31, PAD.top + 43]
+          : [H - PAD.bottom - 11 - up, H - PAD.bottom - 23 - up, H - PAD.bottom - 35 - up];
+        for (const y of ys) {
+          spots.push({ x: (xa + xb) / 2, y, a: 'middle', lines }, { x: x0, y, a: 'start', lines }, { x: x1, y, a: 'end', lines });
+        }
+      }
+      // Inside the plot first; for the top row, the strip above the frame is the fallback (it is
+      // clear of every line, and on a phone the bold curve leaves no room beside the marks).
+      let put = place(t, spots, obstacles, bounds, 2, 0);
+      if (!put && top) {
+        const strip = { ...bounds, y0: 0, y1: PAD.top };
+        put = place(t, [{ x: x0, y: PAD.top - 6, a: 'start', lines: one }], obstacles, strip, 0, DASHED_OK);
+      }
+      if (!put) put = place(t, spots, obstacles, bounds, 2, DASHED_OK);
+      if (!put) t.remove();
+    }
+  }
 
   // The region labels give way to the point's label: they take the first clear spot in their region.
   const rx = W - PAD.right - 6, ry = PAD.top + 13, ay = H - PAD.bottom - 7;
@@ -466,9 +536,10 @@ function drawDynamic(layer, map, curve, state, o) {
   if (bracket) {
     const bl = el('text', { class: 'map-bracket-label' }, bracket.g);
     const { xa, xb, ym, yt, yb } = bracket;
+    // Every line but the last ends in a space, so the label's text reads "arrives, 38 °C", not "arrives,38 °C".
     const one = ['Here, 37\u00a0°C arrives, 38\u00a0°C fails'];
-    const two = ['Here, 37\u00a0°C arrives,', '38\u00a0°C fails'];
-    const three = ['Here,', '37\u00a0°C arrives,', '38\u00a0°C fails'];
+    const two = ['Here, 37\u00a0°C arrives, ', '38\u00a0°C fails'];
+    const three = ['Here, ', '37\u00a0°C arrives, ', '38\u00a0°C fails'];
     const spots = [];
     for (const lines of [one, two, three]) {
       const up = (lines.length - 1) * 12; // baseline of the first line when stacking upward
@@ -661,7 +732,7 @@ function setSpot(node, sp) {
 // ---------- component ----------
 
 export const MAP_LOADING_TEXT = 'Drawing the failure map…';
-export const MAP_ERROR_TEXT = 'We couldn\u2019t load the failure map. Check your connection, then refresh the page.';
+export const MAP_ERROR_TEXT = 'We couldn\u2019t load the failure map. Try refreshing the page. If that doesn\u2019t help, check your connection.';
 
 export async function mount(element, store) {
   element.classList.add('failure-map');
@@ -669,18 +740,20 @@ export async function mount(element, store) {
     <h2 class="map-title">When does the damaged nerve fail?</h2>
     <p class="map-takeaway" hidden></p>
     <p class="map-sample" hidden>Sample data: these numbers are made up for testing, not model results.</p>
-    <p class="map-hint">Tap or drag on the map to move your nerve. The gray band is one degree of warming, from 37 to 38\u00a0°C.</p>
+    <p class="map-hint">Tap or drag on the map to move the model nerve. The gray band is one degree of warming, from 37 to 38\u00a0°C.</p>
     <details class="map-howto">
       <summary>How to read this map</summary>
       <ul>
         <li>Across: how much myelin is stripped from each of three neighboring damaged segments of the nerve. Up: temperature.</li>
         <li>Above the line (shaded red) the signal fails; below it the signal arrives.</li>
-        <li>The bold red line is your potassium-block setting; the thin dashed lines show the other settings.</li>
+        <li>The bold red line is the failure line for the potassium setting chosen on the slider.</li>
+        <li>Dashed lines: the failure line for the other potassium (K\u207a) settings. Blocking some K\u207a channels lets the nerve get warmer before it fails.</li>
         <li>A row of ^ marks along the top edge means the signal still arrives at 45 °C, the hottest temperature tested, so that nerve has no failure temperature on this map. A v mark along the bottom edge means it fails even at 33 °C, the coolest tested.</li>
         <li>On a touchscreen, drag sideways to change the damage; a vertical swipe scrolls the page.</li>
         <li>Keyboard: focus the map, then use left and right arrows for damage, up and down arrows for temperature (one tested step), Page Up and Page Down for 1 °C, Home and End for the least and most damage.</li>
       </ul>
     </details>
+    <p class="map-block-note">Block lines use our main settings; see <a href="#sensitivity">How sure are we?</a></p>
     <div class="map-plot"></div>
     <p class="map-status" id="map-status" aria-live="off" aria-atomic="true"></p>
     <p class="map-sr" id="map-keys">Left and right arrow keys change myelin stripped. Up and down arrow keys change temperature by one tested step. Page Up and Page Down change it by 1 degree. Home and End jump to the least and most damage. The sliders do the same.</p>

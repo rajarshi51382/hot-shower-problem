@@ -12,7 +12,11 @@
 }
 .ch-card.is-solved { border-color: var(--slate, #34495e); border-width: 2px; padding: calc(.8rem - 1px) calc(.9rem - 1px); }
 .ch-title { margin: 0 0 .25rem; font-size: 1.05rem; color: var(--slate, #34495e); }
-.ch-card.is-solved .ch-title::after { content: " ✓ solved"; font-size: var(--fs-s, .8125rem); font-weight: 600; }
+.ch-badge {
+  display: inline-flex; align-items: center; gap: .25rem; margin-left: .25rem; padding: .05rem .5rem;
+  border-radius: 999px; background: var(--sage); color: #fff; font-family: var(--font-body);
+  font-size: var(--fs-s, .8125rem); font-weight: 600; vertical-align: middle;
+}
 .ch-goal { margin: 0 0 .6rem; }
 .ch-predict { border: 0; margin: 0 0 .5rem; padding: 0; min-width: 0; }
 .ch-predict legend { font-weight: 600; margin-bottom: .35rem; padding: 0; }
@@ -44,3 +48,18 @@
 }
 .ch-goto:hover { background: var(--bg, #fdfcfa); }
 .ch-goto:focus-visible { outline: 3px solid var(--slate, #34495e); outline-offset: 2px; }
+
+/* Progress pips: decorative; the text beside them says the same thing. */
+.ch-progress { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.ch-pips { display: inline-flex; gap: .35rem; flex: 0 0 auto; }
+.ch-pip { width: .7rem; height: .7rem; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--slate) 40%, transparent); background: transparent; }
+.ch-pip.is-on { background: var(--sage); border-color: var(--sage); }
+.ch-progress-text { flex: 1 1 12rem; }
+
+/* "What you found": two end-state strips with plain-text captions. */
+.ch-found { margin: .8rem 0 0; padding-top: .7rem; border-top: 1px solid var(--hairline); }
+.ch-found-title { margin: 0 0 .4rem; font-weight: 600; font-size: var(--fs-m, .9375rem); color: var(--slate); }
+.ch-found-strips { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .6rem 1rem; }
+.ch-found-item { margin: 0; min-width: 0; }
+.ch-found-item .fs-label { display: none; } /* the caption says it in words */
+.ch-found-item figcaption { margin-top: .2rem; font-size: var(--fs-m, .9375rem); line-height: 1.35; }
