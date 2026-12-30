@@ -27,8 +27,20 @@
 .ch-button:focus-visible, .ch-option input:focus-visible { outline: 3px solid var(--slate, #34495e); outline-offset: 2px; }
 .ch-msg { min-height: 1.2em; margin: .3rem 0 0; color: var(--red, #b03a2e); font-size: .9rem; }
 .ch-try { margin: .6rem 0 0; padding: .5rem .6rem; background: var(--bg, #fdfcfa); border-left: 3px solid var(--band, #d5dce4); }
-.ch-status { margin: .6rem 0 0; line-height: 1.45; }
-.ch-status:empty { display: none; }
+.ch-try p { margin: 0 0 .45rem; }
+.ch-try p:last-child { margin-bottom: 0; }
+.ch-now { font-weight: 600; }
+.ch-more { font-size: .9rem; }
+.ch-more a { color: var(--slate, #34495e); }
+.ch-tools { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .45rem; }
+.ch-tool {
+  min-height: 44px; padding: .4rem .7rem; border: 2px solid var(--slate, #34495e); border-radius: 6px;
+  background: #fff; color: var(--slate, #34495e); font: inherit; font-weight: 600; cursor: pointer;
+}
+.ch-tool:focus-visible, .ch-more a:focus-visible { outline: 3px solid var(--slate, #34495e); outline-offset: 2px; }
+.ch-say:focus-visible, .ch-status:focus-visible { outline: 2px dashed var(--slate, #34495e); outline-offset: 3px; }
+/* The status stays in the page when empty, so screen readers register the live region before its first message. */
+.ch-status { margin: .6rem 0 0; line-height: 1.45; min-height: 1.45em; }
 @media (max-width: 400px) {
   .ch-card { padding: .7rem; }
 }

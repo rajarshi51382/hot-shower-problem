@@ -72,3 +72,9 @@
 @media (prefers-reduced-motion: reduce) {
   .map-you circle { transition: none; }
 }
+
+/* No result for this setting (the two data files disagree): neutral marker, not the failing color. */
+.map-you.is-unknown circle { fill: var(--map-bg); stroke: var(--map-slate); }
+.map-hint[hidden] { display: none; }
+/* Spoken result for screen readers while the map has focus; the visible sentence is .map-status. */
+.map-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }

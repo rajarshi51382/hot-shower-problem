@@ -25,10 +25,13 @@
 .primer-bar { fill: var(--slate); }
 .primer-bar-short { fill: #fff; stroke: var(--red); stroke-width: 2; }
 .primer-needed { stroke: var(--red); stroke-width: 1.5; stroke-dasharray: 5 4; }
-.primer-mark { fill: var(--red); font-size: 12px; font-weight: 700; }
+/* In viewBox units (360 wide), so about 13 px on a 360 px phone. */
+.primer-mark { fill: var(--red); font-size: 15px; font-weight: 700; }
 
 .primer-status { min-height: 1.5em; margin: 0 0 0.75rem; font-weight: 700; }
 .primer-status-fail { color: var(--red); }
+/* On narrow screens the failure sentence takes two lines: hold that room so the buttons below do not jump. */
+@media (max-width: 34rem) { .primer-status { min-height: 3em; } }
 
 .primer-safety { margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; border-left: 4px solid var(--red); background: var(--red-tint); color: var(--ink); }
 

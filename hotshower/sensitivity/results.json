@@ -1,0 +1,1926 @@
+{
+ "meta": {
+  "fixture": false,
+  "model_version": "model-11d197d4",
+  "generated_utc": "2026-12-29T21:09:58Z",
+  "command": "python -m hotshower.sensitivity",
+  "t_min_c": 28.0,
+  "t_max_c": 45.0,
+  "target_c": 37.5,
+  "k_block_pct": 0,
+  "note": "No drug in any case. A null failure_temp_c means the failure lies outside t_min_c to t_max_c; status says on which side. loss_at_37_5c is a straight-line interpolation between tested losses.",
+  "groups": {
+   "mechanism": 18,
+   "channels": 7,
+   "passive": 20,
+   "lesion": 5
+  },
+  "dropped_copies": [
+   {
+    "id": "baseline",
+    "group": "channels",
+    "kept_id": "baseline",
+    "kept_group": "mechanism",
+    "same_numbers": true
+   },
+   {
+    "id": "node_g_k_double",
+    "group": "channels",
+    "kept_id": "node_gk_double",
+    "kept_group": "mechanism",
+    "same_numbers": true
+   },
+   {
+    "id": "baseline",
+    "group": "lesion",
+    "kept_id": "baseline",
+    "kept_group": "mechanism",
+    "same_numbers": true
+   }
+  ],
+  "disagreements": [],
+  "crashed": {},
+  "summary": {
+   "cases": 50,
+   "loss_grid_step_pct": [
+    2
+   ],
+   "more_damage_always_lowers_failure_temp_on_grid": true,
+   "cases_not_falling_on_grid": [],
+   "flagged": {
+    "node_g_na_half": "Not a single threshold: in direct runs at 37.5 °C the outcome changes 3 times as loss grows (near 13.925, 14.475, 14.725% loss), so the line wiggles between the 2% steps and the interpolated loss is only approximate.",
+    "exposed_g_k_half": "Not a single threshold: in direct runs at 37.5 °C the outcome changes 3 times as loss grows (near 19.025, 19.125, 19.925% loss), so the line wiggles between the 2% steps and the interpolated loss is only approximate."
+   },
+   "cases_with_several_outcome_changes_at_37_5c": [
+    "node_g_na_half",
+    "exposed_g_k_half"
+   ],
+   "baseline_loss_at_37_5c": 13.2,
+   "loss_at_37_5c_min": {
+    "id": "exposed_capacitance_1_5",
+    "value": 8.37
+   },
+   "loss_at_37_5c_max": {
+    "id": "exposed_g_k_half",
+    "value": 19.69
+   },
+   "cases_with_loss_at_37_5c": 43,
+   "loss_at_37_5c_null": {
+    "exposed_g_na_double": "never_falls_to_37_5c",
+    "exposed_capacitance_0_5": "never_falls_to_37_5c",
+    "exposed_capacitance_2": "already_below_37_5c",
+    "exposed_leak_x10": "already_below_37_5c",
+    "axial_resistivity_35": "never_falls_to_37_5c",
+    "axial_resistivity_140": "already_below_37_5c",
+    "segments_1": "never_falls_to_37_5c"
+   }
+  },
+  "seconds": {
+   "mechanism": 182.6,
+   "channels": 108.1,
+   "passive": 184.6,
+   "lesion": 68.1
+  },
+  "total_seconds": 184.9
+ },
+ "cases": [
+  {
+   "id": "baseline",
+   "label": "Main settings",
+   "change": "Heat acts on everything. Speed-up per 10 °C: sodium opening 2.2, sodium closing 2.9, potassium 3.0, conductances 1.4",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.475,
+    39.655,
+    38.206,
+    37.027,
+    36.058,
+    35.268,
+    34.635
+   ],
+   "loss_at_37_5c": 13.2,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "The factors are those of Howells 2013. This is also the case with conductance factor 1.4 and gate power 4.",
+   "group": "mechanism",
+   "switches_at_37_5c": [
+    13.125
+   ],
+   "flag": null
+  },
+  {
+   "id": "heat_na_inactivation",
+   "label": "Heat on sodium closing only",
+   "change": "Heat speeds only the closing (inactivation) of sodium channels",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    null,
+    42.722,
+    39.933,
+    37.067,
+    34.633,
+    32.727,
+    31.258
+   ],
+   "loss_at_37_5c": 13.7,
+   "status": [
+    "conducts_to_max",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Isolates one of the two mechanisms the proposal compares. A thought experiment, not a real nerve.",
+   "group": "mechanism"
+  },
+  {
+   "id": "heat_k_channels",
+   "label": "Heat on potassium channels only",
+   "change": "Heat speeds only the potassium channels",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    null,
+    41.567,
+    38.989,
+    37.042,
+    35.535,
+    34.378,
+    33.557
+   ],
+   "loss_at_37_5c": 13.53,
+   "status": [
+    "conducts_to_max",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Isolates the other mechanism the proposal compares. A thought experiment, not a real nerve.",
+   "group": "mechanism"
+  },
+  {
+   "id": "q10_na_activation_low",
+   "label": "Sodium opening: weaker heat effect",
+   "change": "Speed-up per 10 °C: 1.8 instead of 2.2",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.424,
+    39.63,
+    38.196,
+    37.027,
+    36.065,
+    35.279,
+    34.65
+   ],
+   "loss_at_37_5c": 13.19,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Schwarz 1986 (abstract) measured 1.8-2.1 for sodium kinetics in rat nodes at 20-40 C; this is the low end.",
+   "group": "mechanism"
+  },
+  {
+   "id": "q10_na_activation_high",
+   "label": "Sodium opening: stronger heat effect",
+   "change": "Speed-up per 10 °C: 2.6 instead of 2.2",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.515,
+    39.675,
+    38.214,
+    37.027,
+    36.053,
+    35.258,
+    34.621
+   ],
+   "loss_at_37_5c": 13.2,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: 20% above or below the default, a fixed step and not a measured error.",
+   "group": "mechanism"
+  },
+  {
+   "id": "q10_na_inactivation_low",
+   "label": "Sodium closing: weaker heat effect",
+   "change": "Speed-up per 10 °C: 1.8 instead of 2.9",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    42.619,
+    40.289,
+    38.478,
+    37.032,
+    35.865,
+    34.928,
+    34.197
+   ],
+   "loss_at_37_5c": 13.35,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Schwarz 1986 (abstract) measured 1.8-2.1 for sodium kinetics in rat nodes at 20-40 C, well below the default 2.9; this is the low end.",
+   "group": "mechanism"
+  },
+  {
+   "id": "q10_na_inactivation_high",
+   "label": "Sodium closing: stronger heat effect",
+   "change": "Speed-up per 10 °C: 3.5 instead of 2.9",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.142,
+    39.468,
+    38.125,
+    37.025,
+    36.118,
+    35.375,
+    34.778
+   ],
+   "loss_at_37_5c": 13.14,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: 20% above or below the default, a fixed step and not a measured error.",
+   "group": "mechanism"
+  },
+  {
+   "id": "q10_k_low",
+   "label": "Potassium channels: weaker heat effect",
+   "change": "Speed-up per 10 °C: 2.4 instead of 3.0",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    42.093,
+    40.031,
+    38.379,
+    37.03,
+    35.92,
+    35.01,
+    34.276
+   ],
+   "loss_at_37_5c": 13.3,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: 20% above or below the default, a fixed step and not a measured error.",
+   "group": "mechanism"
+  },
+  {
+   "id": "q10_k_high",
+   "label": "Potassium channels: stronger heat effect",
+   "change": "Speed-up per 10 °C: 3.6 instead of 3.0",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.075,
+    39.413,
+    38.094,
+    37.024,
+    36.148,
+    35.435,
+    34.867
+   ],
+   "loss_at_37_5c": 13.11,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: 20% above or below the default, a fixed step and not a measured error.",
+   "group": "mechanism"
+  },
+  {
+   "id": "q10_conductance_1_1",
+   "label": "Conductances: heat factor 1.1",
+   "change": "Increase per 10 °C: 1.1 instead of 1.4",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.45,
+    39.655,
+    38.21,
+    37.027,
+    36.051,
+    35.252,
+    34.613
+   ],
+   "loss_at_37_5c": 13.2,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Schwarz 1986 (abstract) measured 1.1 for peak sodium current in rat nodes at 20-40 C. Applying it to every conductance is an assumption.",
+   "group": "mechanism"
+  },
+  {
+   "id": "q10_conductance_1_2",
+   "label": "Conductances: heat factor 1.2",
+   "change": "Increase per 10 °C: 1.2 instead of 1.4",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.462,
+    39.655,
+    38.209,
+    37.027,
+    36.054,
+    35.258,
+    34.62
+   ],
+   "loss_at_37_5c": 13.2,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Requested step between the measured 1.1 and the default 1.4.",
+   "group": "mechanism"
+  },
+  {
+   "id": "q10_conductance_1_3",
+   "label": "Conductances: heat factor 1.3",
+   "change": "Increase per 10 °C: 1.3 instead of 1.4",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.47,
+    39.655,
+    38.207,
+    37.027,
+    36.057,
+    35.263,
+    34.628
+   ],
+   "loss_at_37_5c": 13.2,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Requested step between the measured 1.1 and the default 1.4.",
+   "group": "mechanism"
+  },
+  {
+   "id": "q10_conductance_1_7",
+   "label": "Conductances: heat factor 1.7",
+   "change": "Increase per 10 °C: 1.7 instead of 1.4",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.483,
+    39.652,
+    38.202,
+    37.027,
+    36.064,
+    35.28,
+    34.652
+   ],
+   "loss_at_37_5c": 13.19,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: 20% above or below the default, a fixed step and not a measured error.",
+   "group": "mechanism"
+  },
+  {
+   "id": "q10_axial_resistivity",
+   "label": "Heat also lowers resistance inside the fiber",
+   "change": "Resistance inside the fiber falls 1.3-fold per 10 °C instead of staying fixed",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    42.841,
+    40.486,
+    38.59,
+    37.035,
+    35.753,
+    34.703,
+    33.863
+   ],
+   "loss_at_37_5c": 13.4,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "The value in Frijns 1995. The default follows the proposal, which leaves it out.",
+   "group": "mechanism"
+  },
+  {
+   "id": "k_gate_power_2",
+   "label": "Potassium gate power 2",
+   "change": "Potassium current follows n² instead of n⁴, everywhere on the fiber",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    38.121,
+    36.238,
+    34.743,
+    33.527,
+    32.525,
+    31.698,
+    31.022
+   ],
+   "loss_at_37_5c": 8.66,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "The potassium rates come from a family of models that uses n^2; the exposed-membrane density was defined with n^4. The sources do not settle which is right.",
+   "group": "mechanism"
+  },
+  {
+   "id": "node_gk_0",
+   "label": "No potassium channels at the nodes",
+   "change": "Node potassium density 0 instead of 0.08 S/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    42.007,
+    40.08,
+    38.55,
+    37.304,
+    36.28,
+    35.437,
+    34.753
+   ],
+   "loss_at_37_5c": 13.69,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Lower limit. Schwarz, Reid & Bostock 1995 (abstract) found very small potassium currents in intact human nodes.",
+   "group": "mechanism"
+  },
+  {
+   "id": "node_gk_double",
+   "label": "Twice the potassium channels at the nodes",
+   "change": "Node potassium density 0.16 instead of 0.08 S/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.302,
+    39.526,
+    38.112,
+    36.962,
+    36.023,
+    35.263,
+    34.669
+   ],
+   "loss_at_37_5c": 13.06,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: doubling. The default density was published for a different, slow channel.",
+   "group": "mechanism",
+   "switches_at_37_5c": [
+    13.025
+   ],
+   "flag": null
+  },
+  {
+   "id": "node_gk_x4",
+   "label": "Four times the potassium channels at the nodes",
+   "change": "Node potassium density 0.32 instead of 0.08 S/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.106,
+    39.393,
+    38.033,
+    36.938,
+    36.067,
+    35.423,
+    35.317
+   ],
+   "loss_at_37_5c": 12.97,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: a deliberately wide upper limit, since the default density is poorly known.",
+   "group": "mechanism"
+  },
+  {
+   "id": "node_g_na_half",
+   "label": "Half the sodium channels at the nodes",
+   "change": "Node sodium density 1.5 instead of 3 S/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.325,
+    39.686,
+    38.408,
+    37.475,
+    36.7,
+    35.548,
+    34.51
+   ],
+   "loss_at_37_5c": 13.95,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: a factor of two, not a measured error. The default is the value in the MRG model of a human node, which was published with different channel kinetics from the ones used here.",
+   "switches_at_37_5c": [
+    13.925,
+    14.475,
+    14.725
+   ],
+   "flag": "Not a single threshold: in direct runs at 37.5 °C the outcome changes 3 times as loss grows (near 13.925, 14.475, 14.725% loss), so the line wiggles between the 2% steps and the interpolated loss is only approximate.",
+   "group": "channels"
+  },
+  {
+   "id": "node_g_na_double",
+   "label": "Twice the sodium channels at the nodes",
+   "change": "Node sodium density 6 instead of 3 S/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    42.126,
+    40.119,
+    38.53,
+    37.239,
+    36.175,
+    35.298,
+    34.58
+   ],
+   "loss_at_37_5c": 13.6,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: a factor of two, not a measured error. The default is the value in the MRG model of a human node, which was published with different channel kinetics from the ones used here.",
+   "switches_at_37_5c": [
+    13.575
+   ],
+   "flag": null,
+   "group": "channels"
+  },
+  {
+   "id": "node_g_k_half",
+   "label": "Half the potassium channels at the nodes",
+   "change": "Node potassium density 0.04 instead of 0.08 S/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.633,
+    39.778,
+    38.302,
+    37.1,
+    36.112,
+    35.303,
+    34.65
+   ],
+   "loss_at_37_5c": 13.33,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: a factor of two, not a measured error. The default is the value in the MRG model of a human node, which was published with different channel kinetics from the ones used here. That value belongs to a slow potassium channel; here it drives a fast one.",
+   "switches_at_37_5c": [
+    13.275
+   ],
+   "flag": null,
+   "group": "channels"
+  },
+  {
+   "id": "exposed_g_na_half",
+   "label": "Half the sodium channels on exposed membrane",
+   "change": "Exposed-membrane sodium density 0.06 instead of 0.12 S/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    39.061,
+    37.153,
+    35.635,
+    34.393,
+    33.362,
+    32.5,
+    31.78
+   ],
+   "loss_at_37_5c": 9.64,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: a factor of two, not a measured error. The default is the squid value, assumed for human membrane that has lost its myelin; the real density there is not known to this model's authors.",
+   "switches_at_37_5c": [
+    9.575
+   ],
+   "flag": null,
+   "group": "channels"
+  },
+  {
+   "id": "exposed_g_na_double",
+   "label": "Twice the sodium channels on exposed membrane",
+   "change": "Exposed-membrane sodium density 0.24 instead of 0.12 S/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    44.156,
+    42.366,
+    40.95,
+    39.814,
+    38.908,
+    38.21,
+    37.728
+   ],
+   "loss_at_37_5c": null,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: a factor of two, not a measured error. The default is the squid value, assumed for human membrane that has lost its myelin; the real density there is not known to this model's authors.",
+   "switches_at_37_5c": [],
+   "flag": null,
+   "group": "channels"
+  },
+  {
+   "id": "exposed_g_k_half",
+   "label": "Half the potassium channels on exposed membrane",
+   "change": "Exposed-membrane potassium density 0.018 instead of 0.036 S/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    43.457,
+    41.717,
+    40.334,
+    39.217,
+    38.323,
+    37.673,
+    37.468
+   ],
+   "loss_at_37_5c": 19.69,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: a factor of two, not a measured error. The default is the squid value, assumed for human membrane that has lost its myelin; the real density there is not known to this model's authors. Halving it is the same as a 50% potassium block.",
+   "switches_at_37_5c": [
+    19.025,
+    19.125,
+    19.925
+   ],
+   "flag": "Not a single threshold: in direct runs at 37.5 °C the outcome changes 3 times as loss grows (near 19.025, 19.125, 19.925% loss), so the line wiggles between the 2% steps and the interpolated loss is only approximate.",
+   "group": "channels"
+  },
+  {
+   "id": "exposed_g_k_double",
+   "label": "Twice the potassium channels on exposed membrane",
+   "change": "Exposed-membrane potassium density 0.072 instead of 0.036 S/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    39.512,
+    37.662,
+    36.193,
+    35.0,
+    34.019,
+    33.214,
+    32.562
+   ],
+   "loss_at_37_5c": 10.22,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: a factor of two, not a measured error. The default is the squid value, assumed for human membrane that has lost its myelin; the real density there is not known to this model's authors. Halving it is the same as a 50% potassium block.",
+   "switches_at_37_5c": [
+    10.225
+   ],
+   "flag": null,
+   "group": "channels"
+  },
+  {
+   "id": "node_capacitance_1",
+   "label": "Nodes: lower capacitance",
+   "change": "Node capacitance 1 instead of 2 µF/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.515,
+    39.687,
+    38.234,
+    37.052,
+    36.083,
+    35.292,
+    34.658
+   ],
+   "loss_at_37_5c": 13.24,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: half the default, a fixed factor of two and not a measured error. It is also the value the model uses for bare axon membrane.",
+   "group": "passive"
+  },
+  {
+   "id": "node_capacitance_4_2",
+   "label": "Nodes: higher capacitance",
+   "change": "Node capacitance 4.2 instead of 2 µF/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.39,
+    39.585,
+    38.145,
+    36.971,
+    36.007,
+    35.217,
+    34.583
+   ],
+   "loss_at_37_5c": 13.1,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Schwarz & Eikhof 1987 give 1.4 pF per node, against 0.66 pF in this model (hotshower/model/NOTES.md). On this model's node area that is 4.2 µF/cm².",
+   "group": "passive"
+  },
+  {
+   "id": "exposed_capacitance_0_5",
+   "label": "Bare membrane: lower capacitance",
+   "change": "Capacitance of stripped membrane 0.5 instead of 1 µF/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    null,
+    null,
+    44.312,
+    43.145,
+    42.185,
+    41.398,
+    40.767
+   ],
+   "loss_at_37_5c": null,
+   "status": [
+    "conducts_to_max",
+    "conducts_to_max",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: half the default, a fixed factor of two and not a measured error. The default is itself an assumption (the squid value).",
+   "group": "passive"
+  },
+  {
+   "id": "exposed_capacitance_1_5",
+   "label": "Bare membrane: higher capacitance",
+   "change": "Capacitance of stripped membrane 1.5 instead of 1 µF/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    37.836,
+    36.02,
+    34.577,
+    33.405,
+    32.444,
+    31.663,
+    31.045
+   ],
+   "loss_at_37_5c": 8.37,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: halfway between the default and the node value of 2. This is the strongest single lever in the model.",
+   "group": "passive"
+  },
+  {
+   "id": "exposed_capacitance_2",
+   "label": "Bare membrane: capacitance of a node",
+   "change": "Capacitance of stripped membrane 2 instead of 1 µF/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    35.222,
+    33.417,
+    31.986,
+    30.825,
+    29.878,
+    29.116,
+    28.54
+   ],
+   "loss_at_37_5c": null,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "The value Frijns 1995 gives for node membrane of the same axon. Using it for stripped membrane is an assumption.",
+   "group": "passive"
+  },
+  {
+   "id": "myelin_capacitance_0_1",
+   "label": "Myelin: much lower capacitance",
+   "change": "Myelin capacitance 0.1 instead of 1 µF/cm² per membrane",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.597,
+    39.746,
+    38.28,
+    37.091,
+    36.119,
+    35.33,
+    34.706
+   ],
+   "loss_at_37_5c": 13.31,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "The value in the MRG model code. It belongs to a model with a separate space under the myelin; in this single cable it makes healthy conduction too fast (about 129 m/s). A lower limit, not a likely value.",
+   "group": "passive"
+  },
+  {
+   "id": "myelin_capacitance_0_5",
+   "label": "Myelin: lower capacitance",
+   "change": "Myelin capacitance 0.5 instead of 1 µF/cm² per membrane",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.547,
+    39.709,
+    38.25,
+    37.065,
+    36.095,
+    35.305,
+    34.675
+   ],
+   "loss_at_37_5c": 13.27,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: half the default, a fixed factor of two and not a measured error.",
+   "group": "passive"
+  },
+  {
+   "id": "myelin_capacitance_1_17",
+   "label": "Myelin: capacitance from Frijns",
+   "change": "Myelin capacitance 1.17 instead of 1 µF/cm² per membrane",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.451,
+    39.637,
+    38.191,
+    37.013,
+    36.047,
+    35.255,
+    34.622
+   ],
+   "loss_at_37_5c": 13.17,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Frijns 1995 quotes 2.4 pF per segment, against 2.05 pF in this model; that ratio gives 1.17.",
+   "group": "passive"
+  },
+  {
+   "id": "myelin_capacitance_2",
+   "label": "Myelin: higher capacitance",
+   "change": "Myelin capacitance 2 instead of 1 µF/cm² per membrane",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.324,
+    39.545,
+    38.118,
+    36.952,
+    35.991,
+    35.202,
+    34.566
+   ],
+   "loss_at_37_5c": 13.06,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: twice the default, a fixed factor of two and not a measured error.",
+   "group": "passive"
+  },
+  {
+   "id": "node_leak_half",
+   "label": "Nodes: less leak",
+   "change": "Node leak 0.0035 instead of 0.007 S/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.557,
+    39.722,
+    38.261,
+    37.072,
+    36.096,
+    35.297,
+    34.657
+   ],
+   "loss_at_37_5c": 13.28,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: half the default, a fixed factor of two and not a measured error.",
+   "group": "passive"
+  },
+  {
+   "id": "node_leak_0_0728",
+   "label": "Nodes: leak measured at 20 °C",
+   "change": "Node leak 0.0728 instead of 0.007 S/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    40.062,
+    38.513,
+    37.287,
+    36.32,
+    35.663,
+    34.911,
+    33.963
+   ],
+   "loss_at_37_5c": 11.65,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Schwarz & Eikhof 1987 measured 24 nS per node at 20 °C, ten times this model's value. They read such high values as damage to the dissected fiber, so this is an upper limit.",
+   "group": "passive"
+  },
+  {
+   "id": "node_leak_0_130",
+   "label": "Nodes: leak measured at 37 °C",
+   "change": "Node leak 0.13 instead of 0.007 S/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    38.963,
+    37.368,
+    35.902,
+    34.635,
+    33.519,
+    32.522,
+    31.621
+   ],
+   "loss_at_37_5c": 9.83,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Schwarz & Eikhof 1987 give 43 nS per node at 37 °C, 19 times this model's value. An upper limit, as above.",
+   "group": "passive"
+  },
+  {
+   "id": "exposed_leak_half",
+   "label": "Bare membrane: less leak",
+   "change": "Leak of stripped membrane 0.00015 instead of 0.0003 S/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.853,
+    40.066,
+    38.644,
+    37.488,
+    36.539,
+    35.765,
+    35.146
+   ],
+   "loss_at_37_5c": 13.98,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: half the default, a fixed factor of two and not a measured error. The default is itself an assumption (the squid value).",
+   "group": "passive"
+  },
+  {
+   "id": "exposed_leak_double",
+   "label": "Bare membrane: more leak",
+   "change": "Leak of stripped membrane 0.0006 instead of 0.0003 S/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    40.758,
+    38.88,
+    37.383,
+    36.164,
+    35.164,
+    34.347,
+    33.693
+   ],
+   "loss_at_37_5c": 11.84,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: twice the default, a fixed factor of two and not a measured error. The default is itself an assumption (the squid value).",
+   "group": "passive"
+  },
+  {
+   "id": "exposed_leak_x10",
+   "label": "Bare membrane: ten times the leak",
+   "change": "Leak of stripped membrane 0.003 instead of 0.0003 S/cm²",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    35.775,
+    33.523,
+    31.72,
+    30.251,
+    29.047,
+    28.064,
+    null
+   ],
+   "loss_at_37_5c": null,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "fails_at_min"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: a deliberately wide upper limit, because node leak in the sources spans a similar tenfold range.",
+   "group": "passive"
+  },
+  {
+   "id": "myelin_leak_half",
+   "label": "Myelin: less leak",
+   "change": "Myelin leak 0.0005 instead of 0.001 S/cm² per membrane",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.562,
+    39.727,
+    38.267,
+    37.078,
+    36.103,
+    35.305,
+    34.665
+   ],
+   "loss_at_37_5c": 13.29,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: half the default, a fixed factor of two and not a measured error.",
+   "group": "passive"
+  },
+  {
+   "id": "myelin_leak_frijns",
+   "label": "Myelin: leak from Frijns",
+   "change": "Myelin leak 0.0035 instead of 0.001 S/cm² per membrane",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.055,
+    39.305,
+    37.91,
+    36.775,
+    35.847,
+    35.092,
+    34.497
+   ],
+   "loss_at_37_5c": 12.72,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Frijns 1995 quotes 139 MΩ per segment, against 488 MΩ in this model; that ratio is 3.5.",
+   "group": "passive"
+  },
+  {
+   "id": "axial_resistivity_35",
+   "label": "Inside the fiber: lower resistance",
+   "change": "Resistivity inside the fiber 35 instead of 70 Ω·cm",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    null,
+    null,
+    44.426,
+    43.327,
+    42.428,
+    41.704,
+    41.162
+   ],
+   "loss_at_37_5c": null,
+   "status": [
+    "conducts_to_max",
+    "conducts_to_max",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: half the default, a fixed factor of two and not a measured error. It is close to the usual squid-axon figure, quoted from general knowledge, not from a paper read here.",
+   "group": "passive"
+  },
+  {
+   "id": "axial_resistivity_100",
+   "label": "Inside the fiber: higher resistance",
+   "change": "Resistivity inside the fiber 100 instead of 70 Ω·cm",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    38.225,
+    36.364,
+    34.887,
+    33.689,
+    32.712,
+    31.918,
+    31.29
+   ],
+   "loss_at_37_5c": 8.78,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: a round value 43% above the default. It is the value one of this project's earlier prototypes used, and that value was not traced to a source.",
+   "group": "passive"
+  },
+  {
+   "id": "axial_resistivity_140",
+   "label": "Inside the fiber: twice the resistance",
+   "change": "Resistivity inside the fiber 140 instead of 70 Ω·cm",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    35.089,
+    33.205,
+    31.716,
+    30.515,
+    29.539,
+    28.755,
+    28.141
+   ],
+   "loss_at_37_5c": null,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: twice the default, a fixed factor of two and not a measured error.",
+   "group": "passive"
+  },
+  {
+   "id": "segments_1",
+   "label": "One damaged segment",
+   "change": "1 damaged segment (number 8) instead of 3",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    null,
+    44.488,
+    42.717,
+    41.203,
+    39.885,
+    38.718,
+    37.672
+   ],
+   "loss_at_37_5c": null,
+   "status": [
+    "conducts_to_max",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: the proposal says three neighboring segments and gives no range, and no measured number of damaged segments was looked up. One to five is a whole-number bracket around three that keeps the damage at least four nodes away from both ends of the 15-node fiber. One is the smallest possible lesion.",
+   "group": "lesion"
+  },
+  {
+   "id": "segments_2",
+   "label": "Two damaged segments",
+   "change": "2 damaged segments (7 and 8) instead of 3",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.815,
+    39.963,
+    38.483,
+    37.273,
+    36.278,
+    35.46,
+    34.802
+   ],
+   "loss_at_37_5c": 13.63,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: the proposal says three neighboring segments and gives no range, and no measured number of damaged segments was looked up. One to five is a whole-number bracket around three that keeps the damage at least four nodes away from both ends of the 15-node fiber. One fewer than the default. Which end to drop is arbitrary; 9 was dropped.",
+   "group": "lesion"
+  },
+  {
+   "id": "segments_4",
+   "label": "Four damaged segments",
+   "change": "4 damaged segments (7 to 10) instead of 3",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.472,
+    39.652,
+    38.203,
+    37.025,
+    36.057,
+    35.267,
+    34.633
+   ],
+   "loss_at_37_5c": 13.19,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: the proposal says three neighboring segments and gives no range, and no measured number of damaged segments was looked up. One to five is a whole-number bracket around three that keeps the damage at least four nodes away from both ends of the 15-node fiber. One more than the default. Which end to extend is arbitrary; 10 was added.",
+   "group": "lesion"
+  },
+  {
+   "id": "segments_5",
+   "label": "Five damaged segments",
+   "change": "5 damaged segments (6 to 10) instead of 3",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    41.472,
+    39.652,
+    38.203,
+    37.025,
+    36.057,
+    35.267,
+    34.633
+   ],
+   "loss_at_37_5c": 13.19,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Assumption: the proposal says three neighboring segments and gives no range, and no measured number of damaged segments was looked up. One to five is a whole-number bracket around three that keeps the damage at least four nodes away from both ends of the 15-node fiber. Two more than the default, one at each end.",
+   "group": "lesion"
+  },
+  {
+   "id": "coefficients_woo2010",
+   "label": "Rate coefficients as printed in Woo 2010",
+   "change": "Two rate coefficients as printed in Woo 2010 (3.793 in sodium opening, 35 mV offset in potassium closing) instead of the proposal's",
+   "loss_pct": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "failure_temp_c": [
+    43.143,
+    41.191,
+    39.679,
+    38.457,
+    37.46,
+    36.653,
+    36.02
+   ],
+   "loss_at_37_5c": 15.92,
+   "status": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "falls_with_loss": true,
+   "justification": "Not a chosen step: these are the only two coefficient sets the model has, and the proposal promised this comparison. Which two numbers differ is partly inferred; see hotshower/model/NOTES.md.",
+   "group": "lesion"
+  }
+ ]
+}

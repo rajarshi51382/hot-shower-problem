@@ -1,1 +1,22 @@
-/* evidence.css: owned by its task, see the board */
+/* evidence.css: the checks panel (web/js/evidence.js). Status is always given in words, never by color alone. */
+.ev { color: var(--ink); }
+.ev-heading { margin: 0 0 .5rem; font-size: 1.375rem; line-height: 1.25; }
+@media (max-width: 400px) { .ev-heading { font-size: 1.25rem; } }
+.ev-intro, .ev-proposal, .ev-more { margin: 0 0 .75rem; }
+.ev-more a { color: var(--slate); font-weight: 600; display: inline-block; padding-block: .25rem; }
+.ev-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .75rem; }
+.ev-check { padding: .7rem .9rem; border: 1px solid var(--line); border-left: 4px solid var(--slate); border-radius: 6px; background: #fff; min-width: 0; }
+.ev-check.ev-fail { border-left-color: var(--red); }
+.ev-check.ev-reported { border-left-style: dashed; }
+.ev-title { margin: 0 0 .25rem; font-size: 1.0625rem; }
+.ev-status { margin: 0 0 .35rem; font-weight: 700; color: var(--slate); }
+.ev-fail .ev-status { color: var(--red); }
+.ev-note { margin: 0 0 .35rem; }
+.ev-note:empty { display: none; }
+.ev-directions { margin: 0 0 .35rem; padding-left: 1.2rem; }
+.ev-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--slate); font-weight: 600; }
+.ev-details summary::before { content: "+"; display: inline-block; width: 1.1rem; font-weight: 700; }
+.ev-details[open] summary::before { content: "−"; }
+.ev-details p { margin: 0 0 .5rem; font-size: .9375rem; overflow-wrap: anywhere; }
+.ev-details code { overflow-wrap: anywhere; }
+@media (forced-colors: active) { .ev-check { border-left-color: CanvasText; } }

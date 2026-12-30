@@ -62,12 +62,12 @@ function build(grid, index, store) {
     slider({
       id: 'ctl-loss', key: 'lossPct', stops: ascending(index.loss_pct), label: 'Myelin stripped',
       show: (x) => `${tidy(x)}%`, say: (x) => `${tidy(x)} percent of each damaged segment`,
-      note: 'Share of each damaged segment.',
+      note: 'Share of the myelin removed from each segment of the damaged stretch in the drawing.',
     }),
     slider({
       id: 'ctl-k', key: 'kBlockPct', stops: ascending(index.k_block_pct), label: 'Potassium channels blocked',
       show: (x) => (x === 0 ? 'None' : `${tidy(x)}%`), say: (x) => (x === 0 ? 'None' : `${tidy(x)} percent of channels`),
-      note: 'A share of channels, not a drug dose.',
+      note: 'A share of the channels on the bared membrane, not a drug dose.',
     }),
     slider({
       id: 'ctl-temp', key: 'tempC', stops: temps, label: 'Nerve temperature',
@@ -91,7 +91,11 @@ function build(grid, index, store) {
       store.set({ tempC: temps[nearest(temps, target())] });
     });
     steps.append(b);
-    return () => b.setAttribute('aria-disabled', String(target() < temps[0] - 1e-9 || target() > temps.at(-1) + 1e-9));
+    // Off only at the end of the range: a last partial step still lands on the end stop.
+    return () => {
+      const now = store.get().tempC;
+      b.setAttribute('aria-disabled', String(delta < 0 ? now <= temps[0] + 1e-9 : now >= temps.at(-1) - 1e-9));
+    };
   });
   sliders.at(-1).root.append(steps);
 

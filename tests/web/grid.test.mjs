@@ -33,8 +33,9 @@ test('the arrives grid decides, including the band where the signal gets through
 test('the band is described honestly, in words', () => {
   const o = M.outcome(grid, c, 20, 36.5);
   const text = M.describe(o, 36.5, grid);
-  assert.match(text, /arrives here, but only just: this nerve first fails at 36\.0 °C/);
+  assert.match(text, /arrives here, although this nerve first fails at 36\.0 °C/);
   assert.match(text, /through again; it fails again at 37\.0 °C/);
+  assert.doesNotMatch(text, /only just|narrow/);
 });
 
 test('if the signal never fails again, it says so instead of "fails again"', () => {
@@ -81,8 +82,64 @@ test('rescue start skips a temperature where the grid says the signal gets throu
   assert.equal(C.rescueStart(C.withTraces(blocked), idx).tempC, 37);
 });
 
-test('repo sample data without a grid uses the fallback', async () => {
-  const map = C.withTraces(await rj('failure_map.json'));
-  assert.equal(C.hasGrid(map) , Array.isArray(map.temps_c) && map.curves.every(c => Array.isArray(c.arrives)));
+test('hasGrid is true only when every curve carries a grid', () => {
+  assert.equal(C.hasGrid(C.withTraces(grid)), true);
+  const old = structuredClone(grid);
+  delete old.temps_c; delete old.curves[0].arrives;
+  assert.equal(C.hasGrid(C.withTraces(old)), false);
   assert.equal(C.hasGrid(C.withTraces({ ...grid, curves: [] })), false);
+});
+
+// The grid (one run per tested temperature) and the status (a 0.02 °C search that can step over
+// a narrow range) may disagree. The sentence must then follow the grid, like the marker does.
+const T4 = [33, 34, 35, 36];
+const odd = rows => ({
+  meta: { t_min_c: 33, t_max_c: 36 }, loss_pct: [0, 10, 20], temps_c: T4, k_block_pct: [0],
+  curves: [{ mechanism: 'all', k_block_pct: 0, failure_temp_c: [null, 35.5, null],
+    status: ['conducts_to_max', 'ok', 'fails_at_min'], arrives: rows }],
+});
+
+test('fails_at_min column where the grid lets the signal through says it arrives', () => {
+  const g = odd([[true, true, true, true], [true, true, true, false], [false, true, true, false]]);
+  const o = M.outcome(g, g.curves[0], 20, 34);
+  assert.deepEqual([o.arrives, o.returnsAbove, o.failsAgainAtC], [true, true, 36]);
+  const text = M.describe(o, 34, g);
+  assert.match(text, /^The signal arrives here, although this nerve first fails at 33\.0 °C, the coolest temperature tested/);
+  assert.doesNotMatch(text, /The signal fails/);
+  assert.match(M.describe(M.outcome(g, g.curves[0], 20, 33), 33, g), /^The signal fails\. It fails even at 33\.0/);
+});
+
+test('conducts_to_max column with a failing grid cell says it fails there', () => {
+  const g = odd([[true, false, true, true], [true, true, true, false], [false, false, false, false]]);
+  const o = M.outcome(g, g.curves[0], 0, 34);
+  assert.deepEqual([o.arrives, o.failsBelow], [false, true]);
+  const text = M.describe(o, 34, g);
+  assert.match(text, /^The signal fails at this tested temperature, although .* found none up to 36\.0 °C/);
+  assert.doesNotMatch(text, /The signal arrives/);
+  assert.match(M.describe(M.outcome(g, g.curves[0], 0, 35), 35, g), /^The signal arrives\. It still arrives at 36\.0/);
+});
+
+test('grid failure below failure_temp_c is not described as being above it', () => {
+  const g = odd([[true, true, true, true], [true, false, true, false], [false, false, false, false]]);
+  const o = M.outcome(g, g.curves[0], 10, 34);
+  assert.deepEqual([o.arrives, o.failsBelow], [false, true]);
+  const text = M.describe(o, 34, g);
+  assert.match(text, /^The signal fails at this tested temperature, although .* first found a failure at 35\.5 °C, 1\.5 °C warmer/);
+  assert.doesNotMatch(text, /above that|cooling/i);
+});
+
+test('for every setting in the repo data the sentence agrees with the marker', async () => {
+  const map = await rj('failure_map.json');
+  const temps = Array.isArray(map.temps_c) ? map.temps_c : index.temps_c;
+  let n = 0;
+  for (const curve of map.curves) for (const l of map.loss_pct) for (const t of temps) {
+    const o = M.outcome(map, curve, l, t);
+    const text = M.describe(o, t, map);
+    const where = JSON.stringify({ m: curve.mechanism, k: curve.k_block_pct, l, t, text });
+    assert.equal(/^The signal arrives/.test(text), o.arrives, where);
+    assert.equal(/^The signal fails/.test(text), !o.arrives, where);
+    assert.doesNotMatch(text, /-\d|NaN|undefined|null/, where);
+    n++;
+  }
+  assert.ok(n > 0);
 });

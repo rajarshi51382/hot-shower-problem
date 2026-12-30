@@ -12,12 +12,27 @@ export const NEEDED = 0.4; // push needed to set off the next stop (drawing unit
 const full = Array(STOPS).fill(0.9);
 
 export const SCENES = {
-  rest: { myelin: "none", push: null, stepMs: 0 },
-  bare: { myelin: "none", push: full, stepMs: 420 },
-  wrapped: { myelin: "full", push: full, stepMs: 150 },
-  damaged: { myelin: "stripped", push: [0.9, 0.9, 0.7, 0.56, 0.5, 0.8, 0.9], stepMs: 210 },
-  damagedWarm: { myelin: "stripped", push: [0.8, 0.8, 0.55, 0.42, 0.28, 0, 0], stepMs: 210 },
+  rest: { myelin: "none", push: null, stepMs: 0,
+    alt: "A fiber with no wrapping." },
+  bare: { myelin: "none", push: full, stepMs: 420,
+    alt: "A fiber with no wrapping. The push is high at every patch along it." },
+  wrapped: { myelin: "full", push: full, stepMs: 150,
+    alt: "A fiber wrapped in sections of myelin with small gaps between them. The push is high at every gap." },
+  damaged: { myelin: "stripped", push: [0.9, 0.9, 0.7, 0.56, 0.5, 0.8, 0.9], stepMs: 210,
+    alt: "Three sections in the middle have lost most of their myelin. The push drops across them to just above the level needed, then recovers." },
+  damagedWarm: { myelin: "stripped", push: [0.8, 0.8, 0.55, 0.42, 0.28, 0, 0], stepMs: 210,
+    alt: "Three sections in the middle have lost most of their myelin. The push drops across them and falls below the level needed at the fifth gap." },
 };
+
+// The words under the drawing that say what its parts are. One name per thing: "gap" where
+// there is myelin, "patch" where there is none.
+export function keyText(sceneName) {
+  const { myelin } = SCENES[sceneName];
+  const dashed = "The dashed line across the bars is the push needed to keep going.";
+  if (myelin === "none") return `Circles are patches of the fiber. Bars show the push reaching each patch. ${dashed}`;
+  const lost = myelin === "stripped" ? " Dashed outlines mark sections that have lost most of their myelin." : "";
+  return `Dark blocks are myelin; circles are the gaps between them (the nodes).${lost} Bars show the push reaching each gap. ${dashed}`;
+}
 
 export const STEPS = [
   {
@@ -42,7 +57,7 @@ export const STEPS = [
   },
   {
     title: "Warmth can tip the balance",
-    body: "Warmth makes channels work faster, so each pulse is shorter and gives less push. A healthy fiber has plenty to spare. A damaged one may not, and the signal can stop. Cool the fiber and the signal may get through again: a stopped signal does not have to mean new injury.",
+    body: "Warmth makes channels open and shut faster. Each pulse is then shorter and is thought to give less push. Which channel matters more is not settled, and our model does not settle it either, as you can test further down. A healthy fiber has plenty to spare. A damaged one may not, and the signal can stop. Cool the fiber and the signal may get through again: a stopped signal does not have to mean new injury.",
     scene: "damagedWarm",
     temperature: true,
   },
@@ -105,7 +120,8 @@ function drawFiber(sceneName, reached) {
 
   if (myelin !== "none") {
     for (let i = 0; i < STOPS - 1; i++) {
-      // Damage strips both ends of a section, leaving a short piece in the middle.
+      // A damaged section is drawn as a shorter dashed outline: most of its myelin is gone.
+      // The key under the drawing says so (keyText).
       const stripped = myelin === "stripped" && DAMAGED.includes(i + 1);
       const inset = stripped ? 17 : 6;
       g.append(svg("rect", {
@@ -152,8 +168,7 @@ export function mount(element, _store) {
   const text = el("div", { class: "primer-text", "aria-live": "polite", "aria-atomic": "true" }, count, title, body);
 
   const picture = svg("svg", { class: "primer-svg", role: "img" });
-  const key = el("p", { class: "primer-key" },
-    "Bars show the push reaching each point. The dashed line is the push needed to keep going.");
+  const key = el("p", { class: "primer-key" });
   const note = el("p", { class: "primer-note" },
     "This is a simplified drawing, not a result from our model. ");
   const local = el("span", {}, LOCAL_NOTE);
@@ -168,7 +183,8 @@ export function mount(element, _store) {
   const back = el("button", { type: "button", class: "primer-button" }, "Back");
   const replay = el("button", { type: "button", class: "primer-button" }, "Send a signal");
   const next = el("button", { type: "button", class: "primer-button primer-button-main" }, "Next");
-  const nav = el("div", { class: "primer-row" }, back, replay, next);
+  // Next comes before "Send a signal" so it stays in the same place across steps.
+  const nav = el("div", { class: "primer-row" }, back, next, replay);
 
   const root = el("div", { class: "primer" },
     heading, text, el("div", { class: "primer-figure" }, picture, key, note), status, temps, safety, nav);
@@ -179,18 +195,25 @@ export function mount(element, _store) {
     // With no bars to show, crop the empty space above the fiber.
     picture.setAttribute("viewBox", push ? `0 0 ${W} 142` : `0 ${FIBER - 24} ${W} 44`);
     const words = done ? outcomeText(sceneName) : "The signal is travelling.";
-    picture.setAttribute("aria-label", `Drawing of a nerve fiber. ${words}`);
+    picture.setAttribute("aria-label", `Drawing of a nerve fiber. ${SCENES[sceneName].alt} ${words}`);
     // Announce the outcome only, so a screen reader is not interrupted mid-animation.
     status.textContent = done ? words : "";
     status.classList.toggle("primer-status-fail", done && !!push && !arrives(push));
   }
 
-  function play() {
+  function play(fromButton) {
     clearTimeout(timer);
     const sceneName = sceneFor(step, warm);
     const { push, stepMs } = SCENES[sceneName];
     // Include the first stop that falls short, so the reader sees where the push runs out.
     const end = push ? Math.min(lastStop(push) + 1, STOPS - 1) : -1;
+    if (push && fromButton === true && reduced?.matches) {
+      // No moving picture, but blank the outcome briefly so the press visibly does something
+      // and a screen reader announces the result afresh.
+      status.textContent = "";
+      timer = setTimeout(() => draw(sceneName, end, true), 150);
+      return;
+    }
     if (!push || reduced?.matches) return draw(sceneName, end, true);
     let i = 0;
     (function tick() {
@@ -207,6 +230,7 @@ export function mount(element, _store) {
     count.textContent = `Step ${step + 1} of ${STEPS.length}`;
     title.textContent = s.title;
     body.textContent = s.body;
+    key.textContent = keyText(s.scene);
     key.hidden = replay.hidden = !SCENES[s.scene].push;
     temps.hidden = safety.hidden = !s.temperature;
     local.hidden = SCENES[s.scene].myelin !== "stripped";
@@ -229,9 +253,11 @@ export function mount(element, _store) {
     renderStep();
   }
 
-  back.addEventListener("click", () => go(step - 1));
-  next.addEventListener("click", () => go(step + 1));
-  replay.addEventListener("click", play);
+  // A step can add rows above the buttons and push the focused one off the screen.
+  const keepInView = (button) => { if (globalThis.document?.activeElement === button) button.scrollIntoView?.({ block: "nearest" }); };
+  back.addEventListener("click", () => { go(step - 1); keepInView(back); });
+  next.addEventListener("click", () => { go(step + 1); keepInView(next); });
+  replay.addEventListener("click", () => play(true));
   cooler.addEventListener("click", () => setWarm(false));
   warmer.addEventListener("click", () => setWarm(true));
 

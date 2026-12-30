@@ -4,9 +4,13 @@
 //
 //   node scripts/check-site.mjs https://<user>.github.io/hot-shower-problem/
 //   node scripts/check-site.mjs --self-test     (serves web/ under /hot-shower-problem/ locally)
-//   add --allow-missing while some components are not written yet
+//   add --allow-missing while the site is unfinished: a component not written yet, or sample data,
+//   is then a SKIP, not a failure. --allow-sample forgives sample data only.
 //
-// Uses only Node 18+ built-ins. It never deploys or changes anything.
+// Without those flags it fails if any data file is made-up sample data (meta.fixture: true),
+// so sample data cannot be published by accident.
+//
+// Uses only Node built-ins (Node 22 or newer, like the other checks). It never deploys or changes anything.
 
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -16,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 const args = process.argv.slice(2);
 const ALLOW_MISSING = args.includes('--allow-missing');
 const SELF_TEST = args.includes('--self-test');
+const ALLOW_SAMPLE = args.includes('--allow-sample') || ALLOW_MISSING;
 const SUBFOLDER = '/hot-shower-problem/';
 
 let server = null;
@@ -39,7 +44,7 @@ if (SELF_TEST) {
   base = `http://127.0.0.1:${server.address().port}${SUBFOLDER}`;
 }
 if (!base) {
-  console.error('Usage: node scripts/check-site.mjs <site URL> [--allow-missing] | --self-test');
+  console.error('Usage: node scripts/check-site.mjs <site URL> | --self-test   [--allow-missing] [--allow-sample]');
   process.exit(2);
 }
 if (!base.endsWith('/')) base += '/';
@@ -109,8 +114,13 @@ for (const [url, text] of mainJs) {
     const u = new URL(`data/${f}`, base);
     const r = await get(u);
     let ok = r.status === 200;
-    if (ok) { try { JSON.parse(r.text); } catch { ok = false; } }
+    let json = null;
+    if (ok) { try { json = JSON.parse(r.text); } catch { ok = false; } }
     if (ok) pass(`data/${f} loads and is valid JSON`); else fail(`data/${f} loads and is valid JSON`, `HTTP ${r.status}`);
+    if (json?.meta?.fixture) {
+      if (ALLOW_SAMPLE) note(`data/${f} is model output`, 'it is made-up sample data (allowed by flag)');
+      else fail(`data/${f} is model output`, 'it is made-up sample data (meta.fixture is true); do not publish it');
+    }
   }
 }
 

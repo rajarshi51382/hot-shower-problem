@@ -31,3 +31,9 @@
 .story-done:empty { margin: 0; }
 .story-about { margin: 0.75rem 0; font-size: 0.875rem; }
 .story-safety { margin: 0 0 1rem; padding: 0.5rem 0.75rem; border-left: 4px solid var(--red); background: var(--red-tint); color: var(--ink); }
+/* The live text and one hidden copy of each step share a grid cell: the box keeps the height of the
+   longest step, so Back and Next stay put from step to step. */
+.story-text { display: grid; }
+.story-live, .story-sizer { grid-area: 1 / 1; min-width: 0; }
+.story-sizer { visibility: hidden; pointer-events: none; }
+.story-sizer .story-title { font-weight: 700; }

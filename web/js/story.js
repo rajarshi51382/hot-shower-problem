@@ -6,6 +6,7 @@ import { findCurve, outcome } from './map.js';
 export const COOL_C = 37;
 export const WARM_C = 38;
 const SETTING = { mechanism: 'all', kBlockPct: 0 };
+const LOAD_TIMEOUT_MS = 15000;
 
 // Same wording as docs/copy.md, web/about.html and primer.js; keep them in step. Draft until Raj
 // approves it. Source: Smith 1994, p. 229 (reference 6), except the last sentence, our advice.
@@ -19,7 +20,7 @@ export const STEPS = [
   },
   {
     title: 'The warm water runs',
-    body: 'The shower slowly warms Maya up, and her nerves warm too. Her signal still gets through, but this nerve has one degree or less to spare.',
+    body: 'Maya steps under the warm water. Her nerve is still at its usual temperature and the signal gets through, but in this model it would fail if the nerve warmed by one degree.',
     tempC: COOL_C, water: true,
   },
   {
@@ -34,7 +35,7 @@ export const STEPS = [
   },
   {
     title: 'Her sight clears',
-    body: 'It is the same nerve, with the same myelin missing. In this story the heat caused no new damage. Only the temperature changed.',
+    body: 'It is the same nerve, with the same myelin missing. In this story the heat caused no new damage: the model assumes warming leaves no lasting change, so at the same temperature it gives the same answer. Only the temperature changed. You can now try Maya\'s nerve yourself.',
     tempC: COOL_C, water: false, explore: true,
   },
 ];
@@ -42,12 +43,18 @@ export const STEPS = [
 /**
  * The myelin loss for the story: a tested value whose signal arrives at 37 °C and fails at 38 °C.
  * If several qualify, the middle one. null if none does, so the story never makes one up.
+ * A nerve that already failed at a cooler temperature (status fails_at_min, or 37 °C lying in a
+ * band where the signal gets through again) does not qualify: "she can see clearly" and "cooling
+ * brings the signal back" would not be true of it, and the map below would say otherwise.
  */
 export function pickLoss(map) {
   const curve = findCurve(map, SETTING.mechanism, SETTING.kBlockPct);
   if (!curve) return null;
-  const fits = map.loss_pct.filter((loss) => outcome(map, curve, loss, COOL_C)?.arrives === true
-    && outcome(map, curve, loss, WARM_C)?.arrives === false);
+  const fits = map.loss_pct.filter((loss) => {
+    const cool = outcome(map, curve, loss, COOL_C);
+    return cool?.arrives === true && cool.status !== 'fails_at_min' && cool.returnsAbove !== true
+      && outcome(map, curve, loss, WARM_C)?.arrives === false;
+  });
   return fits.length ? fits[(fits.length - 1) >> 1] : null;
 }
 
@@ -77,22 +84,24 @@ export async function mount(element, store) {
   const heading = el('h2', { class: 'story-heading' }, 'Step into the shower');
   const safety = el('p', { class: 'story-safety' }, SAFETY);
   const cleanup = () => element.replaceChildren();
-  element.replaceChildren(el('div', { class: 'story' }, heading, el('p', {}, 'Loading the story…')));
+  element.replaceChildren(el('div', { class: 'story' }, heading, el('p', {}, 'Loading the story…'), safety));
 
-  let map;
+  let map, loss, isSample;
   try {
-    const res = await fetch('data/failure_map.json');
+    // A stalled request, or a file that parses but has the wrong shape, ends in the message below.
+    const res = await fetch('data/failure_map.json', { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     map = await res.json();
+    loss = pickLoss(map);
+    isSample = !!map.meta.fixture;
   } catch (err) {
     console.error('story:', err);
     element.replaceChildren(el('div', { class: 'story' }, heading, el('p', {}, 'The story could not be loaded.'), safety));
     return cleanup;
   }
 
-  const sample = map.meta?.fixture
+  const sample = isSample
     ? [el('p', { class: 'sample-label' }, 'Sample data: this result is made up, not a model result.')] : [];
-  const loss = pickLoss(map);
   if (loss === null) {
     element.replaceChildren(el('div', { class: 'story' }, heading, ...sample,
       el('p', { class: 'story-none' }, `This story needs a nerve whose signal arrives at ${COOL_C} °C and fails at ${WARM_C} °C. None of the myelin-loss values we tested does this, so there is no story to show. You can still explore the results below.`),
@@ -105,10 +114,16 @@ export async function mount(element, store) {
   const title = el('h3', { class: 'story-title' });
   const body = el('p', { class: 'story-body' });
   const result = el('p', { class: 'story-result' });
-  const text = el('div', { 'aria-live': 'polite', 'aria-atomic': 'true' }, count, title, body, result);
+  const live = el('div', { class: 'story-live', 'aria-live': 'polite', 'aria-atomic': 'true' }, count, title, body, result);
+  // Invisible copies of every step share one grid cell with the live text, so the box is always as
+  // tall as the longest step and Back / Next do not move under the visitor's finger.
+  const sizers = STEPS.map((s, i) => el('div', { class: 'story-sizer', 'aria-hidden': 'true' },
+    el('p', { class: 'story-count' }, `Step ${i + 1} of ${STEPS.length}`), el('p', { class: 'story-title' }, s.title),
+    el('p', { class: 'story-body' }, s.body), el('p', { class: 'story-result' }, `Nerve at ${s.tempC} °C: the signal arrives.`)));
+  const text = el('div', { class: 'story-text' }, live, ...sizers);
   const scene = el('div', { class: 'story-scene' });
   const about = el('p', { class: 'story-about' },
-    `Maya's nerve: ${loss}% of the myelin is stripped from each of three neighboring segments. The temperatures are those of the nerve, not of the water.`);
+    `Maya's nerve: ${loss}% of the myelin is stripped from each of three neighboring segments. The model follows one fiber, which stands in for the many fibers of a real nerve. The model fiber is much thicker than the fibers in the nerve of the eye. The temperatures are those of the nerve, not of the water.`);
   const back = el('button', { type: 'button', class: 'story-button' }, 'Back');
   const next = el('button', { type: 'button', class: 'story-button story-button-main' }, 'Next');
   const explore = el('button', { type: 'button', class: 'story-button story-button-main' }, "Try Maya's nerve");
@@ -127,7 +142,7 @@ export async function mount(element, store) {
     back.setAttribute('aria-disabled', String(step === 0));
     next.setAttribute('aria-disabled', String(step === STEPS.length - 1));
     explore.hidden = !s.explore;
-    done.textContent = '';
+    done.replaceChildren();
   }
 
   function go(to) {
@@ -138,14 +153,21 @@ export async function mount(element, store) {
 
   back.addEventListener('click', () => go(step - 1));
   next.addEventListener('click', () => go(step + 1));
+  const target = { ...SETTING, lossPct: loss, tempC: COOL_C };
   explore.addEventListener('click', () => {
-    store.set({ ...SETTING, lossPct: loss, tempC: COOL_C });
-    done.textContent = `The nerve below is now Maya's, at ${COOL_C} °C, with heat acting on everything and no potassium channels blocked. Warm it by one degree and see what happens.`;
+    store.set(target);
+    done.replaceChildren(
+      `The nerve below is now Maya's, at ${COOL_C} °C, with heat acting on everything and no potassium channels blocked. `,
+      el('a', { href: '#controls' }, 'Go to the controls'), ' and press “Warm 1 °C” to see what happens.');
+  });
+  // Once the visitor moves a control, the nerve below is no longer Maya's: take the line down.
+  const unsubscribe = store.subscribe((state) => {
+    if (Object.keys(target).some((k) => state[k] !== target[k])) done.replaceChildren();
   });
 
   // Fill the live region before it joins the page, so loading it announces nothing.
   render();
   element.replaceChildren(el('div', { class: 'story' }, heading, ...sample, scene, text,
-    el('div', { class: 'story-row' }, back, next, explore), done, about, safety));
-  return cleanup;
+    el('div', { class: 'story-row', role: 'group', 'aria-label': 'Story steps' }, back, next, explore), done, about, safety));
+  return () => { unsubscribe(); cleanup(); };
 }
